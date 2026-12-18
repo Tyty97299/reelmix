@@ -28,9 +28,13 @@ actor ScanEngine {
     private var isScanning = false
 
     func scan(store: AssetIndexStore, progress: @escaping @Sendable (ScanUpdate) -> Void) async -> ScanOutcome {
-        guard !isScanning else {
-            let total = await store.recordCount()
-            return ScanOutcome(total: total, indexed: total, scanned: 0, cancelled: false, alreadyRunning: true)
+        // If another scan is already running, wait for it, then finish anything left.
+        while isScanning {
+            if Task.isCancelled {
+                let total = await store.recordCount()
+                return ScanOutcome(total: total, indexed: total, scanned: 0, cancelled: true, alreadyRunning: true)
+            }
+            try? await Task.sleep(nanoseconds: 150_000_000)
         }
         isScanning = true
         defer { isScanning = false }
@@ -182,9 +186,8 @@ actor ScanEngine {
             let time = CMTime(seconds: seconds, preferredTimescale: 600)
             if let generated = try? await generator.image(at: time) {
                 let cgImage = generated.image
-                if let analysis = autoreleasepool(invoking: { VisionAnalyzer.analyze(cgImage: cgImage, orientation: .up) }) {
-                    samples.append(analysis)
-                }
+                let analysis: VisionAnalysisResult = autoreleasepool(invoking: { VisionAnalyzer.analyze(cgImage: cgImage, orientation: .up) })
+                samples.append(analysis)
             }
         }
         guard let merged = merge(samples) else { return nil }
@@ -192,7 +195,8 @@ actor ScanEngine {
     }
 
     private func merge(_ samples: [VisionAnalysisResult]) -> VisionAnalysisResult? {
-        guard let middle = samples[samples.count / 2].self as VisionAnalysisResult? else { return nil }
+        guard !samples.isEmpty else { return nil }
+        let middle = samples[samples.count / 2]
         var labels: [String] = []
         for sample in samples {
             for label in sample.labels where !labels.contains(label) && labels.count < 12 { labels.append(label) }
