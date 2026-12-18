@@ -49,7 +49,7 @@ struct ReferenceSection: View {
                 .padding(Theme.Space.card)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .solidCard()
-            } else if let reference {
+            } else if let analysis = reference {
                 VStack(alignment: .leading, spacing: Theme.Space.tight) {
                     HStack(spacing: Theme.Space.tight) {
                         Image(systemName: "checkmark.seal.fill")
@@ -58,9 +58,9 @@ struct ReferenceSection: View {
                             .font(Theme.TypeScale.headline)
                             .foregroundStyle(Theme.textPrimary)
                         Spacer(minLength: 8)
-                        if !reference.palette.isEmpty {
+                        if !analysis.palette.isEmpty {
                             HStack(spacing: 4) {
-                                ForEach(Array(reference.palette.prefix(5).enumerated()), id: \.offset) { pair in
+                                ForEach(Array(analysis.palette.prefix(5).enumerated()), id: \.offset) { pair in
                                     Circle()
                                         .fill(pair.element.color)
                                         .frame(width: 16, height: 16)
@@ -70,14 +70,14 @@ struct ReferenceSection: View {
                             .accessibilityLabel("Reference colours")
                         }
                     }
-                    Text(referenceSummary ?? reference.summaryLine)
+                    Text(referenceSummary ?? analysis.summaryLine)
                         .font(Theme.TypeScale.bodyMedium)
                         .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if !reference.labels.isEmpty {
+                    if !analysis.labels.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
-                                ForEach(reference.labels.prefix(6), id: \.self) { label in
+                                ForEach(analysis.labels.prefix(6), id: \.self) { label in
                                     BadgePill(text: label)
                                 }
                             }

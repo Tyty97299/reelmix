@@ -49,7 +49,7 @@ enum TestFixtures {
                     longitude: longitude)
     }
 
-    static func wants(template: ReelTemplate = .goldenHour,
+    static func wants(template: ReelTemplate = TemplateLibrary.goldenHour,
                       filters: FilterRules = FilterRules(),
                       count: Int = 6,
                       calendar: Calendar = TestCalendar.utc()) -> SelectionRequest {

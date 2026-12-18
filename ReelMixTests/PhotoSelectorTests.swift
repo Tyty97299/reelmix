@@ -110,7 +110,7 @@ final class PhotoSelectorTests: XCTestCase {
         XCTAssertEqual(picked.count, 3)
         let ids = Set(picked.map(\.id))
         XCTAssertEqual(ids, Set(["dupA", "dupC", "dupD"]))
-        XCTAssertFalse(ids.contains("dupA") && ids.contains("dupB"))
+        XCTAssertTrue(!(ids.contains("dupA") && ids.contains("dupB")))
     }
 
     func testYearRecapSpreadsAcrossMonthsWithSeasonCaptions() {
@@ -121,7 +121,7 @@ final class PhotoSelectorTests: XCTestCase {
             TestFixtures.record(id: "may", labels: ["mountain"], date: TestCalendar.date(2026, 5, 10)),
             TestFixtures.record(id: "old", labels: ["mountain"], date: TestCalendar.date(2025, 12, 10))
         ]
-        var request = TestFixtures.wants(template: .yearRecap, count: 3, calendar: TestCalendar.utc())
+        var request = TestFixtures.wants(template: TemplateLibrary.yearRecap, count: 3, calendar: TestCalendar.utc())
         request.year = 2026
         request.dateStart = TestCalendar.date(2026, 1, 1, hour: 0)
         request.dateEnd = TestCalendar.date(2027, 1, 1, hour: 0)
