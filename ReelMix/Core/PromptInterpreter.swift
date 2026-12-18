@@ -316,13 +316,13 @@ enum PromptInterpreter {
         }
 
         // Hard scene filters.
-        if filters.onlySelfies || filters.onlyPeople || filters.requireGroups.contains("people") { return .mainCharacter }
-        if filters.requireGroups.contains("food") { return .foodie }
-        if filters.requireGroups.contains("pets") || filters.requireGroups.contains("dogs") || filters.requireGroups.contains("cats") || filters.requireGroups.contains("animals") { return .pawfect }
-        if filters.requireGroups.contains("night") { return .nightOut }
-        if filters.requireGroups.contains("landscape") || filters.requireGroups.contains("nature") { return tripQuery == nil ? .goldenHour : .wanderlust }
-        if filters.requireGroups.contains("beach") || filters.requireGroups.contains("mountains") || filters.requireGroups.contains("sunset") { return tripQuery == nil ? .goldenHour : .wanderlust }
-        if filters.requireGroups.contains("architecture") || filters.requireGroups.contains("minimal") { return .cleanCanvas }
+        if filters.onlySelfies || filters.onlyPeople || filters.requireGroups.contains("people") { return TemplateLibrary.mainCharacter }
+        if filters.requireGroups.contains("food") { return TemplateLibrary.foodie }
+        if filters.requireGroups.contains("pets") || filters.requireGroups.contains("dogs") || filters.requireGroups.contains("cats") || filters.requireGroups.contains("animals") { return TemplateLibrary.pawfect }
+        if filters.requireGroups.contains("night") { return TemplateLibrary.nightOut }
+        if filters.requireGroups.contains("landscape") || filters.requireGroups.contains("nature") { return tripQuery == nil ? TemplateLibrary.goldenHour : TemplateLibrary.wanderlust }
+        if filters.requireGroups.contains("beach") || filters.requireGroups.contains("mountains") || filters.requireGroups.contains("sunset") { return tripQuery == nil ? TemplateLibrary.goldenHour : TemplateLibrary.wanderlust }
+        if filters.requireGroups.contains("architecture") || filters.requireGroups.contains("minimal") { return TemplateLibrary.cleanCanvas }
 
         // Subject keywords.
         let food = contains("\\b(food|foodie|eat|eating|meal|meals|dish|dishes|restaurant|cafe|coffee|breakfast|lunch|dinner|dessert|cake|pizza|burger|sushi|recipe|snack|brunch)\\b", in: text)
@@ -335,17 +335,17 @@ enum PromptInterpreter {
         let travel = contains("\\b(travel|trip|vacation|holiday|adventure|wanderlust|road trip|explore|exploring|journey|passport|abroad)\\b", in: text)
         let golden = contains("\\b(golden|sunset|sunrise|summer|warm|spring|autumn|fall|sunny|light)\\b", in: text)
 
-        if food { return .foodie }
-        if pets { return .pawfect }
-        if night { return .nightOut }
-        if action { return .hypeCut }
-        if people { return .mainCharacter }
-        if minimal { return .cleanCanvas }
-        if tripQuery != nil || travel { return .wanderlust }
-        if day { return .dayInLife }
-        if golden { return .goldenHour }
-        if yearContext { return .yearRecap }
-        return .goldenHour
+        if food { return TemplateLibrary.foodie }
+        if pets { return TemplateLibrary.pawfect }
+        if night { return TemplateLibrary.nightOut }
+        if action { return TemplateLibrary.hypeCut }
+        if people { return TemplateLibrary.mainCharacter }
+        if minimal { return TemplateLibrary.cleanCanvas }
+        if tripQuery != nil || travel { return TemplateLibrary.wanderlust }
+        if day { return TemplateLibrary.dayInLife }
+        if golden { return TemplateLibrary.goldenHour }
+        if yearContext { return TemplateLibrary.yearRecap }
+        return TemplateLibrary.goldenHour
     }
 
     private static func ruleHook(for template: ReelTemplate, year: Int?, tripQuery: String?) -> String? {
