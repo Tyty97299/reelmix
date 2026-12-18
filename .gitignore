@@ -1,0 +1,15 @@
+build/
+build-test/
+build-sim/
+derived/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+*.ipa
+*.log
+.ci-samples/
+.ref/
+ReelMix/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+ReelMix/Assets.xcassets/AppIcon.appiconset/AppIcon1024-dark.png
+ReelMix/Assets.xcassets/AppIcon.appiconset/AppIcon1024-tinted.png
