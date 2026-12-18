@@ -57,7 +57,7 @@ final class AppModel: ObservableObject {
     private var launchOpenScan = false
     private var didBootstrap = false
     private var scanWorkTask: Task<Void, Never>?
-    var buildTask: Task<Void, Never>?
+    var buildTask: Task<BuildOutcome, Never>?
     private var libraryObserver: LibraryChangeObserver?
     private var foregroundObserver: NSObjectProtocol?
 
