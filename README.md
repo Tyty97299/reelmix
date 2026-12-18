@@ -6,7 +6,9 @@ ReelMix turns the photos already on your iPhone into TikTok-ready videos. It use
 
 - Scans every photo and video with Vision: scene labels, faces, people, animals, text, attention focus, aesthetics score and utility flag. Feature prints and metadata stay in a local index.
 - Picks photos for you with hard rules, quality ranking and duplicate suppression. Every slot says why it was picked in one plain line.
-- Ships 10 real templates, each 1080x1920 at 30 fps, H.264 MP4, with a fixed shot plan, motion, transitions, text safe zones and a Core Image color grade.
+- Ships 12 real templates, including Slow Living and City Beat, each 1080x1920 at 30 fps, H.264 MP4, with a fixed shot plan, motion, transitions, text safe zones and a Core Image color grade.
+- Keeps a Saved reels tab on the iPhone: every built reel stores its plan and a local MP4 copy so it can be reopened, re-edited, shared again or deleted.
+- Draws three caption type styles into the video: Bold, Clean and Editorial. Silent, no stickers and no sound.
 - Builds from a reference video: shot cuts, cut rate, palette, brightness, labels, OCR and audio energy pick the closest template and pacing.
 - Handles portrait and landscape photos with fill, fit, landscape card and portrait card framing. Drag and pinch to nudge any crop.
 - Understands trips from photo locations with a bundled offline gazetteer. No online geocoder is used.
@@ -19,7 +21,7 @@ python3 Tools/make_icon.py
 xcodebuild test -project ReelMix.xcodeproj -scheme ReelMix -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-GitHub Actions builds an unsigned archive on every push and attaches `ReelMix_v1.0.0.ipa` to the `v1.0.0` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
+GitHub Actions builds an unsigned archive on every push and attaches `ReelMix_v1.1.0.ipa` to the `v1.1.0` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
 
 ## Honest limits
 
