@@ -79,7 +79,7 @@ enum ShotComposer {
     }
 
     static func prepare(index: Int, shot: ReelShot, template: ReelTemplate, source: CIImage?, imageAspect: Double, record: AssetRecord?) -> PreparedShot {
-        let resolved = template.resolveFrame(chosen: shot.frame, preference: shot.preferredFrame, imageAspect: imageAspect, template: template)
+        let resolved = ReelTemplate.resolveFrame(chosen: shot.frame, preference: shot.preferredFrame, imageAspect: imageAspect, template: template)
         let focusX = clamp(record?.focusX ?? 0.5, 0.05, 0.95)
         let focusY = clamp(record?.focusY ?? 0.5, 0.05, 0.95)
         let caption = shot.lowerCaption.flatMap { TextOverlayRenderer.captionOverlay(text: $0) }
