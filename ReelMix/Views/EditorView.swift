@@ -98,7 +98,7 @@ struct EditorView: View {
     }
 
     private var canAddShot: Bool {
-        plan.shots.count < 15 && (15.0 - plan.template.endCardDuration - plan.shotDuration) >= 0.4
+        plan.shots.count < 15 && (15.0 - plan.template.endCardDuration - plan.slotDuration) >= 0.4
     }
 
     private var instructionTrimmed: String {
