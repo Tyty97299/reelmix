@@ -13,6 +13,9 @@ struct RootView: View {
                 TemplatesView()
                     .tabItem { Label("Templates", systemImage: "rectangle.stack.fill") }
                     .tag(RootTab.templates)
+                SavedReelsView()
+                    .tabItem { Label("Reels", systemImage: "film.stack.fill") }
+                    .tag(RootTab.reels)
                 SettingsView()
                     .tabItem { Label("Settings", systemImage: "gearshape.fill") }
                     .tag(RootTab.settings)

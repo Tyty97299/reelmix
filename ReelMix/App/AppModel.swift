@@ -5,7 +5,7 @@ import SwiftUI
 import Combine
 
 enum RootTab: Hashable {
-    case library, templates, settings
+    case library, templates, reels, settings
 }
 
 struct EditorExtras: Sendable {
@@ -87,6 +87,7 @@ final class AppModel: ObservableObject {
         if let index = args.firstIndex(of: "-reelmix.tab"), index + 1 < args.count {
             switch args[index + 1].lowercased() {
             case "templates": selectedTab = .templates
+            case "reels": selectedTab = .reels
             case "settings": selectedTab = .settings
             case "library", "home": selectedTab = .library
             default: break
