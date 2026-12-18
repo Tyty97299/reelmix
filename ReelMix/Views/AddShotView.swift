@@ -84,7 +84,7 @@ struct AddShotView: View {
     }
 
     private var remaining: Double {
-        max(0, 15.0 - plan.template.endCardDuration - plan.shotDuration)
+        max(0, 15.0 - plan.template.endCardDuration - plan.slotDuration)
     }
 
     private var shotDuration: Double {
@@ -112,7 +112,7 @@ struct AddShotView: View {
             message = "A reel can hold up to 15 photos."
             return
         }
-        let remainingNow = max(0, 15.0 - plan.template.endCardDuration - plan.shotDuration)
+        let remainingNow = max(0, 15.0 - plan.template.endCardDuration - plan.slotDuration)
         let duration = min(plan.meanShotSeconds ?? plan.template.shotSeconds, remainingNow)
         guard duration >= 0.35 else {
             message = "The reel is already 15 seconds long. Remove a shot before adding another."

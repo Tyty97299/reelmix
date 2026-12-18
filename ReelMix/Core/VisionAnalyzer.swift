@@ -64,7 +64,7 @@ enum VisionAnalyzer {
         // Animals.
         let animalObservations = animals.results ?? []
         let hasAnimal = animalObservations.contains { !$0.labels.isEmpty }
-            || labels.contains(where: { LabelCatalog.matches(AssetRecord(id: "probe", labels: labels), groupID: "animals") })
+            || LabelCatalog.matches(AssetRecord(id: "probe", labels: labels), groupID: "animals")
 
         // On-screen text.
         let ocrPieces = (textRequest.results ?? []).compactMap { $0.topCandidates(1).first?.string }
