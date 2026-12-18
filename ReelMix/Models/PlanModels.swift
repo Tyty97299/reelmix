@@ -195,6 +195,7 @@ struct ReelPlan: Codable, Hashable, Sendable {
     var endSubtitle: String
     var shots: [ReelShot]
     var createdAt: Date = Date()
+    var captionStyle: CaptionStyle = .bold
 
     var template: ReelTemplate { TemplateLibrary.template(id: templateID) ?? TemplateLibrary.fallback }
 

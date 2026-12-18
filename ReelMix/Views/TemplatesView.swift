@@ -10,7 +10,7 @@ struct TemplatesView: View {
                     Text("Templates")
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundStyle(Theme.textPrimary)
-                    Text("Ten ready-made recipes. Every reel renders at 1080×1920, 30 fps, H.264 and silent.")
+                    Text("Twelve ready-made recipes, including Slow Living and City Beat. Every reel renders at 1080×1920, 30 fps, H.264 and silent.")
                         .font(Theme.TypeScale.secondary)
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

@@ -1,9 +1,9 @@
 import Foundation
 
-/// The ten built-in ReelMix templates. Each one is a full renderable recipe.
+/// The twelve built-in ReelMix templates. Each one is a full renderable recipe.
 enum TemplateLibrary {
     static let all: [ReelTemplate] = [
-        goldenHour, wanderlust, yearRecap, foodie, pawfect,
+        goldenHour, wanderlust, slowLiving, cityBeat, yearRecap, foodie, pawfect,
         hypeCut, nightOut, cleanCanvas, mainCharacter, dayInLife
     ]
     static let fallback = goldenHour
@@ -47,6 +47,38 @@ enum TemplateLibrary {
         preferredLabels: ["beach", "ocean", "mountain", "city", "architecture", "sky", "landmark"],
         energy: 0.5, ordering: .bestFirst,
         preview: TemplatePreview(topHex: 0x4057D8, bottomHex: 0x1AA6A0, accentHex: 0xBDEBFF))
+
+    static let slowLiving = ReelTemplate(
+        id: "slow-living", name: "Slow Living",
+        bestFor: "Cozy mornings, coffee, books and quiet indoor light.",
+        symbol: "cup.and.saucer.fill", shotCount: 8, shotSeconds: 1.1,
+        rhythm: [1.1, 1.0, 0.9, 1.1, 0.9, 1.1, 1.0, 0.9],
+        motionPattern: [.kenBurns, .zoomIn, .panRight, .zoomOut, .kenBurns, .panLeft, .zoomIn, .zoomOut],
+        transitionPattern: [.slide, .cut, .cut, .slide, .cut, .cut, .slide, .cut],
+        framePattern: [.fill, .portraitCard, .fill, .landscapeCard, .fill, .portraitCard, .fill, .landscapeCard],
+        cardAspect: 4.0 / 3.0, grade: .filmWarm,
+        hook: "SLOW MORNING", lowerCaption: "nowhere else to be",
+        endTitle: "Slow Living", endSubtitle: "a quieter pace",
+        sceneGroups: ["minimal", "warm"],
+        preferredLabels: ["coffee", "cup", "book", "table", "window", "interior", "plant", "breakfast", "candle", "food"],
+        energy: 0.25, ordering: .bestFirst,
+        preview: TemplatePreview(topHex: 0xF3D9B8, bottomHex: 0x8E9B78, accentHex: 0xFFF3DF))
+
+    static let cityBeat = ReelTemplate(
+        id: "city-beat", name: "City Beat",
+        bestFor: "Streets, skylines, outfits and fast city days.",
+        symbol: "building.2.fill", shotCount: 10, shotSeconds: 0.7,
+        rhythm: [1.1, 0.9, 1.0, 0.8, 1.1, 0.9, 1.0, 0.8, 1.2, 1.2],
+        motionPattern: [.zoomIn, .panLeft, .kenBurns, .panRight, .zoomOut, .zoomIn, .panLeft, .kenBurns, .zoomOut, .panRight],
+        transitionPattern: [.whipPan, .cut, .zoomPunch, .cut, .slide, .cut, .whipPan, .cut, .zoomPunch, .cut],
+        framePattern: [.fill, .portraitCard, .fill, .landscapeCard, .fill, .fill, .portraitCard, .fill, .landscapeCard, .fill],
+        cardAspect: 16.0 / 9.0, grade: .coolTravel,
+        hook: "CITY BEAT", lowerCaption: "the city never slows down",
+        endTitle: "City Beat", endSubtitle: "same time tomorrow",
+        sceneGroups: ["travel", "architecture"],
+        preferredLabels: ["city", "street", "building", "skyline", "architecture", "car", "traffic", "neon", "urban", "crosswalk"],
+        energy: 0.65, ordering: .bestFirst,
+        preview: TemplatePreview(topHex: 0x2D3A8C, bottomHex: 0xFF6B5A, accentHex: 0xBDEBFF))
 
     static let yearRecap = ReelTemplate(
         id: "year-recap", name: "Year in Review",

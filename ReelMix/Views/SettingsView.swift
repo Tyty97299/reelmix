@@ -220,7 +220,7 @@ struct SettingsView: View {
     // MARK: - About
 
     private var aboutCard: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
         return VStack(alignment: .leading, spacing: Theme.Space.tight) {
             Text("ReelMix")
