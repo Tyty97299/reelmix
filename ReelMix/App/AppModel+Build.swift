@@ -170,7 +170,7 @@ extension AppModel {
                 records = recordMap
                 trips = TripDetector.detectTrips(records: allRecords)
             }
-            let template = TemplateLibrary.template(id: request.intent.templateID) ?? .fallback
+            let template = TemplateLibrary.template(id: request.intent.templateID) ?? TemplateLibrary.fallback
             var intent = request.intent
             intent.filters = PhotoSelector.normalizedFilters(intent.filters)
             var count = intent.count ?? template.shotCount
