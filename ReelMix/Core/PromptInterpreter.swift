@@ -99,7 +99,7 @@ enum PromptInterpreter {
     static func clampCount(_ value: Int) -> Int { max(3, min(15, value)) }
 
     private static func parseCount(_ text: String) -> Int? {
-        guard let raw = capture("\\b(\\d{1,3})\\s*(?:photos?|pictures?|pics?|shots?|images?|moments?)\\b", in: text),
+        guard let raw = capture("\\b(\\d{1,3})\\s+(?:[a-z'-]+\\s+){0,3}(?:photos?|pictures?|pics?|shots?|images?|moments?)\\b", in: text),
               let value = Int(raw) else { return nil }
         return clampCount(value)
     }
