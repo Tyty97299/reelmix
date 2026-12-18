@@ -14,7 +14,7 @@ final class PhotoSelectorTests: XCTestCase {
             TestFixtures.record(id: "screenshot", labels: ["mountain"], isScreenshot: true, date: TestCalendar.date(2026, 1, 11)),
             TestFixtures.record(id: "document", labels: ["mountain"], isDocument: true, date: TestCalendar.date(2026, 1, 12)),
             TestFixtures.record(id: "video", labels: ["mountain"], isVideo: true, date: TestCalendar.date(2026, 1, 13)),
-            TestFixtures.record(id: "small", labels: ["mountain"], width: 320, height: 240, date: TestCalendar.date(2026, 1, 14))
+            TestFixtures.record(id: "small", labels: ["mountain"], date: TestCalendar.date(2026, 1, 14), width: 320, height: 240)
         ]
     }
 
@@ -110,7 +110,7 @@ final class PhotoSelectorTests: XCTestCase {
         XCTAssertEqual(picked.count, 3)
         let ids = Set(picked.map(\.id))
         XCTAssertEqual(ids, Set(["dupA", "dupC", "dupD"]))
-        XCTAssertTrue(!(ids.contains("dupA") && ids.contains("dupB")))
+        XCTAssertFalse(ids.contains("dupA") && ids.contains("dupB"))
     }
 
     func testYearRecapSpreadsAcrossMonthsWithSeasonCaptions() {

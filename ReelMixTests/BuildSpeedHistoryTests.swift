@@ -14,17 +14,17 @@ final class BuildSpeedHistoryTests: XCTestCase {
     }
 
     func testNoHistorySaysEstimating() {
-        XCTAssertEqual(BuildETA.text(nil), "Estimating...")
+        XCTAssertEqual(BuildETA.text(seconds: nil), "Estimating...")
         XCTAssertNil(BuildETA.secondsRemaining(remainingFrames: 100, secondsPerFrame: nil))
         XCTAssertNil(BuildETA.secondsRemaining(remainingFrames: 0, secondsPerFrame: 0.2))
         XCTAssertNil(BuildETA.secondsRemaining(remainingFrames: 10, secondsPerFrame: 0))
     }
 
     func testETATextUsesPlainLanguage() {
-        XCTAssertEqual(BuildETA.text(0.4), "Almost done")
-        XCTAssertEqual(BuildETA.text(45.2), "About 45 s left")
-        XCTAssertEqual(BuildETA.text(60), "About 1 min left")
-        XCTAssertEqual(BuildETA.text(61), "About 2 min left")
+        XCTAssertEqual(BuildETA.text(seconds: 0.4), "Almost done")
+        XCTAssertEqual(BuildETA.text(seconds: 45.2), "About 45 s left")
+        XCTAssertEqual(BuildETA.text(seconds: 60), "About 1 min left")
+        XCTAssertEqual(BuildETA.text(seconds: 61), "About 2 min left")
         let remaining = BuildETA.secondsRemaining(remainingFrames: 30, secondsPerFrame: 0.25)
         XCTAssertEqual(remaining ?? 0, 7.5, accuracy: 0.0001)
     }
