@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXContainerItemProxy section */
-		AA0000000000000000000010 /* PBXContainerItemProxy */ = {
+		AA0000000000000000000014 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA0000000000000000000001 /* Project object */;
 			proxyType = 1;
@@ -147,7 +147,7 @@
 		AA0000000000000000000013 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = AA0000000000000000000002 /* ReelMix */;
-			targetProxy = AA0000000000000000000010 /* PBXContainerItemProxy */;
+			targetProxy = AA0000000000000000000014 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
