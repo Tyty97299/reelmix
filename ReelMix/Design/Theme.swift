@@ -29,15 +29,15 @@ enum Theme {
     static let danger = Color(light: 0xB32636, dark: 0xFF6B7A)
 
     // MARK: Glass and surfaces
-    static let glassEdgeTop = Color(light: 0xFFFFFF, lightAlpha: 0.92, dark: 0xFFFFFF, darkAlpha: 0.26)
-    static let glassEdgeSoft = Color(light: 0x2B140B, lightAlpha: 0.08, dark: 0xFFFFFF, darkAlpha: 0.06)
-    static let glassFill = Color(light: 0xFFFFFF, lightAlpha: 0.68, dark: 0xFFFFFF, darkAlpha: 0.06)
-    static let fallbackShadow = Color(light: 0x5A2412, lightAlpha: 0.12, dark: 0x000000, darkAlpha: 0.5)
-    static let hairline = Color(light: 0x2B140B, lightAlpha: 0.10, dark: 0xFFFFFF, darkAlpha: 0.12)
-    static let chipFill = Color(light: 0x2B140B, lightAlpha: 0.06, dark: 0xFFFFFF, darkAlpha: 0.08)
-    static let chipStroke = Color(light: 0xFFFFFF, lightAlpha: 0.85, dark: 0xFFFFFF, darkAlpha: 0.14)
-    static let skeleton = Color(light: 0x2B140B, lightAlpha: 0.09, dark: 0xFFFFFF, darkAlpha: 0.10)
-    static let skeletonSoft = Color(light: 0x2B140B, lightAlpha: 0.05, dark: 0xFFFFFF, darkAlpha: 0.06)
+    static let glassEdgeTop = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.92, darkAlpha: 0.26)
+    static let glassEdgeSoft = Color(light: 0x2B140B, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.06)
+    static let glassFill = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.68, darkAlpha: 0.06)
+    static let fallbackShadow = Color(light: 0x5A2412, dark: 0x000000, lightAlpha: 0.12, darkAlpha: 0.5)
+    static let hairline = Color(light: 0x2B140B, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.12)
+    static let chipFill = Color(light: 0x2B140B, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.08)
+    static let chipStroke = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.85, darkAlpha: 0.14)
+    static let skeleton = Color(light: 0x2B140B, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.10)
+    static let skeletonSoft = Color(light: 0x2B140B, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
 
     // MARK: Photo overlays (fixed, because they sit over photos)
     static let photoOverlayText = Color.white

@@ -26,7 +26,7 @@ enum MakeLogic {
         if !hasSpecificTemplateIntent(intent), let match = referenceMatch, let template = TemplateLibrary.template(id: match.templateID) {
             return template
         }
-        return TemplateLibrary.template(id: intent.templateID) ?? .fallback
+        return TemplateLibrary.template(id: intent.templateID) ?? TemplateLibrary.fallback
     }
 
     static func maxCount(template: ReelTemplate, referenceMatch: TemplateMatch?) -> Int {
