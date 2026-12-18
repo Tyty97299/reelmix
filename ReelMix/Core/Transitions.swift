@@ -1,0 +1,108 @@
+import Foundation
+import CoreImage
+
+/// Blends outgoing and incoming frames for every shot handover. All work stays at 1080x1920.
+enum Transitions {
+    static let canvas = CGRect(x: 0, y: 0, width: CGFloat(ReelTemplate.outputWidth), height: CGFloat(ReelTemplate.outputHeight))
+    static let black = CIImage(color: CIColor(red: 0, green: 0, blue: 0)).cropped(to: canvas)
+    static let white = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: canvas)
+
+    static func frameCount(for kind: TransitionKind) -> Int {
+        switch kind {
+        case .cut: return 0
+        case .flash: return 6
+        case .slide: return 8
+        case .whipPan: return 7
+        case .zoomPunch: return 6
+        }
+    }
+
+    static func blend(outgoing: CIImage, incoming: CIImage, kind: TransitionKind, progress: Double) -> CIImage {
+        let p = max(0, min(1, progress))
+        let a = outgoing.cropped(to: canvas)
+        let b = incoming.cropped(to: canvas)
+        let width = canvas.width
+        switch kind {
+        case .cut:
+            return p < 0.5 ? a : b
+        case .flash:
+            let eased = p < 0.5 ? (p * 2) * (p * 2) : (1 - p) * 2 * ((1 - p) * 2)
+            if p < 0.5 {
+                return dissolve(a, white, t: eased)
+            }
+            return dissolve(white, b, t: 1 - eased)
+        case .slide:
+            let ease = p * p * (3 - 2 * p)
+            let outX = -width * CGFloat(ease)
+            let inX = width * CGFloat(1 - ease)
+            let outImage = a.transformed(by: CGAffineTransform(translationX: outX, y: 0)).cropped(to: canvas)
+            let inImage = b.transformed(by: CGAffineTransform(translationX: inX, y: 0)).cropped(to: canvas)
+            return over(inImage, over(outImage, black)).cropped(to: canvas)
+        case .whipPan:
+            let ease = p * p * (3 - 2 * p)
+            let blurRadius = max(0.01, 30 * sin(Double.pi * p))
+            let blurredOut = a.applyingFilter("CIMotionBlur", parameters: [kCIInputRadiusKey: blurRadius, kCIInputAngleKey: 0])
+            let blurredIn = b.applyingFilter("CIMotionBlur", parameters: [kCIInputRadiusKey: blurRadius, kCIInputAngleKey: 0])
+            let outImage = blurredOut.transformed(by: CGAffineTransform(translationX: -width * CGFloat(ease), y: 0)).cropped(to: canvas)
+            let inImage = blurredIn.transformed(by: CGAffineTransform(translationX: width * CGFloat(1 - ease), y: 0)).cropped(to: canvas)
+            return over(inImage, over(outImage, black)).cropped(to: canvas)
+        case .zoomPunch:
+            let outScale: CGFloat = 1 + 0.24 * CGFloat(p)
+            let inScale: CGFloat = 1.16 - 0.16 * CGFloat(p)
+            let outImage = scaleAboutCenter(a, outScale)
+            let inImage = scaleAboutCenter(b, inScale)
+            return dissolve(outImage, inImage, t: p)
+        }
+    }
+
+    static func scaleAboutCenter(_ image: CIImage, _ scale: CGFloat) -> CIImage {
+        let cx = canvas.midX
+        let cy = canvas.midY
+        let transform = CGAffineTransform(translationX: cx, y: cy)
+            .scaledBy(x: scale, y: scale)
+            .translatedBy(x: -cx, y: -cy)
+        return image.transformed(by: transform).cropped(to: canvas)
+    }
+
+    static func dissolve(_ from: CIImage, _ to: CIImage, t: Double) -> CIImage {
+        let clamped = max(0, min(1, t))
+        if clamped <= 0.001 { return from.cropped(to: canvas) }
+        if clamped >= 0.999 { return to.cropped(to: canvas) }
+        let parameters: [String: Any] = [
+            kCIInputImageKey: from.cropped(to: canvas),
+            kCIInputTargetImageKey: to.cropped(to: canvas),
+            kCIInputTimeKey: clamped
+        ]
+        if let output = CIFilter(name: "CIDissolveTransition", parameters: parameters)?.outputImage {
+            return output.cropped(to: canvas)
+        }
+        return to.cropped(to: canvas)
+    }
+
+    /// Proper premultiplied fade for overlays and accents.
+    static func fade(_ image: CIImage, _ alpha: Double) -> CIImage {
+        let a = CGFloat(max(0, min(1, alpha)))
+        guard a < 0.999 else { return image }
+        return image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: a, y: 0, z: 0, w: 0),
+            "inputGVector": CIVector(x: 0, y: a, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: a, w: 0),
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: a),
+            "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 0)
+        ])
+    }
+
+    static func over(_ top: CIImage, _ bottom: CIImage) -> CIImage {
+        top.applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: bottom])
+    }
+
+    /// Applies the first-2-seconds hook text with a quick fade in and out.
+    static func hook(_ overlay: OverlayImage, on image: CIImage, frame: Int) -> CIImage {
+        guard frame >= 0, frame < TextOverlayRenderer.hookFrames else { return image }
+        let fadeIn = min(1, Double(frame + 1) / 5.0)
+        let fadeOutStart = TextOverlayRenderer.hookFrames - 6
+        let fadeOut = frame >= fadeOutStart ? max(0, Double(TextOverlayRenderer.hookFrames - frame) / 6.0) : 1.0
+        let alpha = min(fadeIn, fadeOut)
+        return over(fade(overlay.ciImage, alpha), image).cropped(to: canvas)
+    }
+}
