@@ -20,8 +20,7 @@ enum ReferenceAnalyzer {
 
         let videoTracks = (try? await asset.loadTracks(withMediaType: .video)) ?? []
         guard let videoTrack = videoTracks.first else { return nil }
-        let hasVideo = !videoTracks.isEmpty
-        guard hasVideo else { return nil }
+        _ = videoTrack
 
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
@@ -105,7 +104,7 @@ enum ReferenceAnalyzer {
             let cmTime = CMTime(seconds: max(0, min(duration - 0.03, time)), preferredTimescale: 600)
             guard let generated = try? await keyGenerator.image(at: cmTime) else { continue }
             let cgImage = generated.image
-            let analysis = autoreleasepool(invoking: { VisionAnalyzer.analyze(cgImage: cgImage, orientation: .up) })
+            let analysis: VisionAnalysisResult = autoreleasepool(invoking: { VisionAnalyzer.analyze(cgImage: cgImage, orientation: .up) })
             for label in analysis.labels where !labels.contains(label) && labels.count < 14 { labels.append(label) }
             if !analysis.ocrText.isEmpty { ocrPieces.append(analysis.ocrText) }
             if !analysis.featureVector.isEmpty { keyVectors.append(analysis.featureVector) }
@@ -217,7 +216,11 @@ enum ReferenceAnalyzer {
             let length = CMBlockBufferGetDataLength(blockBuffer)
             guard length >= 4 else { continue }
             var bytes = [UInt8](repeating: 0, count: length)
-            CMBlockBufferCopyDataBytes(blockBuffer, atOffset: 0, dataLength: length, destination: &bytes)
+            let status = bytes.withUnsafeMutableBytes { raw -> OSStatus in
+                guard let base = raw.baseAddress else { return -1 }
+                return CMBlockBufferCopyDataBytes(blockBuffer, atOffset: 0, dataLength: length, destination: base)
+            }
+            guard status == kCMBlockBufferNoErr else { continue }
             var offset = 0
             while offset + 4 <= length {
                 let bits = UInt32(bytes[offset]) | (UInt32(bytes[offset + 1]) << 8) | (UInt32(bytes[offset + 2]) << 16) | (UInt32(bytes[offset + 3]) << 24)
