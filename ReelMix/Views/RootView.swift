@@ -18,14 +18,14 @@ struct RootView: View {
                     .tag(RootTab.settings)
             }
             .tint(Theme.accent)
+            .sheet(isPresented: $model.showMake) {
+                MakeView(initialPrompt: model.makePrefill)
+                    .environmentObject(model)
+            }
         }
         .task { await model.bootstrap() }
         .onChange(of: model.showMake) { _, isShowing in
             if !isShowing { model.presentPendingEditorIfNeeded() }
-        }
-        .sheet(isPresented: $model.showMake) {
-            MakeView(initialPrompt: model.makePrefill)
-                .environmentObject(model)
         }
         .sheet(isPresented: $model.showScan) {
             ScanProgressView()
