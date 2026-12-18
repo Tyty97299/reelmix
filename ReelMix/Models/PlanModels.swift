@@ -94,7 +94,7 @@ struct BuildIntent: Codable, Hashable, Sendable {
     var customHook: String?
     var engine: IntelligenceEngine
 
-    var template: ReelTemplate { TemplateLibrary.template(id: templateID) ?? .fallback }
+    var template: ReelTemplate { TemplateLibrary.template(id: templateID) ?? TemplateLibrary.fallback }
     var resolvedCount: Int { count ?? template.shotCount }
 
     func understoodLine(calendar: Calendar = .current) -> String {
@@ -196,7 +196,7 @@ struct ReelPlan: Codable, Hashable, Sendable {
     var shots: [ReelShot]
     var createdAt: Date = Date()
 
-    var template: ReelTemplate { TemplateLibrary.template(id: templateID) ?? .fallback }
+    var template: ReelTemplate { TemplateLibrary.template(id: templateID) ?? TemplateLibrary.fallback }
 
     var slotDuration: Double { shots.reduce(0) { $0 + $1.duration } }
     var totalDuration: Double { slotDuration + template.endCardDuration }
