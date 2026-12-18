@@ -127,7 +127,7 @@ enum LabelCatalog {
     }
 
     static func matchesAny(_ record: AssetRecord, groups: [String]) -> Bool {
-        groups.contains { matches($0, groupID: $0) }
+        groups.contains { matches(record, groupID: $0) }
     }
 
     static func matchesAll(_ record: AssetRecord, groups: [String]) -> Bool {
