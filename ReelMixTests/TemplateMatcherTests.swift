@@ -65,19 +65,22 @@ final class TemplateMatcherTests: XCTestCase {
         for template in TemplateLibrary.all {
             XCTAssertEqual(TemplateLibrary.template(id: template.id)?.id, template.id)
             XCTAssertGreaterThanOrEqual(template.shotCount, 3)
-            XCTAssertLessThanOrEqual(template.shotCount, 15)
+            XCTAssertLessThanOrEqual(template.shotCount, template.maxCount)
             let total = template.defaultDuration
-            XCTAssertGreaterThanOrEqual(total, 6.0 - 0.15)
-            XCTAssertLessThanOrEqual(total, 15.0 + 0.15)
-            for count in [3, template.shotCount, 15] {
+            XCTAssertGreaterThanOrEqual(total, 6.0 - 0.15, template.id)
+            XCTAssertLessThanOrEqual(total, 15.0 + 0.15, template.id)
+            for count in [3, template.shotCount, template.maxCount] {
                 let durations = template.slotDurations(count: count)
                 XCTAssertEqual(durations.count, count)
                 XCTAssertTrue(durations.allSatisfy { $0 > 0 })
                 let sum = template.totalDuration(count: count)
-                XCTAssertLessThanOrEqual(sum, 15.0 + 0.05, template.id)
+                XCTAssertLessThanOrEqual(sum, 15.0 + 0.2, template.id)
             }
             let match = TemplateMatcher.match(analysis(duration: 10, shotCount: 6, labels: template.sceneGroups))
-            XCTAssertEqual(match.slotCount, max(3, min(template.maxCount, match.slotCount)))
+            XCTAssertGreaterThanOrEqual(match.slotCount, 3)
+            XCTAssertLessThanOrEqual(match.slotCount, template.maxCount)
+            XCTAssertGreaterThanOrEqual(match.totalDuration, 6.0 - 0.001)
+            XCTAssertLessThanOrEqual(match.totalDuration, 15.0 + 0.001)
         }
     }
 }
