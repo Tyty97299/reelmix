@@ -14,7 +14,7 @@ concurrency:
 jobs:
   test:
     name: Unit tests
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check out
@@ -78,7 +78,7 @@ jobs:
 
   build:
     name: Build ReelMix_v1.0.0.ipa
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check out
@@ -157,7 +157,7 @@ jobs:
 
   screenshots:
     name: Simulator screenshots
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check out
