@@ -28,3 +28,9 @@ GitHub Actions builds an unsigned archive on every push and attaches `ReelMix_v1
 - Apple Intelligence needs iOS 26 and Apple Intelligence turned on, on iPhone 15 Pro or later. Without it the app uses on-device keyword rules and works fully.
 - Vision, scanning, Apple Intelligence output and video rendering need a real iPhone to test end to end. CI compiles every target, runs the pure unit tests and takes simulator screenshots.
 - Rendered videos are silent. Add your own sound in TikTok or another editor.
+
+## Version 1.1.0 (build 2)
+
+- Saved reels with a local project store: reopen, re-edit, share again or delete.
+- Three caption styles (Bold, Clean, Editorial) drawn into the hook, shot captions and end card.
+- Two new templates, Slow Living and City Beat, with rule fallback keywords and prompt counts that allow descriptive words such as `8 cozy photos`.
