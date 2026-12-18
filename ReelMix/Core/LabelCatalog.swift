@@ -60,7 +60,7 @@ enum LabelCatalog {
             "person", "people", "human", "portrait", "selfie", "face", "friends", "friend", "crowd", "child", "kid", "woman", "man",
             "smile", "family", "couple", "group", "student", "boy", "girl", "baby", "toddler"
         ], needsFace: true, needsPerson: true),
-        LabelGroup(id: "faces", name: "faces", labels: ["face", "selfie", "portrait", "close up portrait"], needsFace: true, needsPerson: true),
+        LabelGroup(id: "faces", name: "faces", labels: ["face", "selfie", "portrait", "close up portrait"], needsFace: true),
         LabelGroup(id: "night", name: "night", labels: [
             "night", "nighttime", "night time", "dark", "moon", "stars", "star", "milky way", "fireworks", "concert", "stage", "neon",
             "nightclub", "city lights", "after dark", "lights", "party", "lantern", "bonfire", "dusk"
@@ -127,7 +127,7 @@ enum LabelCatalog {
     }
 
     static func matchesAny(_ record: AssetRecord, groups: [String]) -> Bool {
-        groups.contains { matches(record, groupID: $0) }
+        groups.contains { matches($0, groupID: $0) }
     }
 
     static func matchesAll(_ record: AssetRecord, groups: [String]) -> Bool {
