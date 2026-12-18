@@ -1,0 +1,312 @@
+import Foundation
+import Photos
+import UIKit
+import SwiftUI
+import Combine
+
+enum RootTab: Hashable {
+    case library, templates, settings
+}
+
+struct EditorExtras: Sendable {
+    var request: ReelBuildRequest
+}
+
+struct EditorSession: Identifiable, Sendable {
+    let id: UUID = UUID()
+    let plan: ReelPlan
+    let videoURL: URL
+    let extras: EditorExtras
+}
+
+enum BuildOutcome: Sendable {
+    case success(plan: ReelPlan, url: URL, missingImages: Int)
+    case failure(String)
+    case cancelled
+}
+
+/// The one place that holds library state, permissions, scan progress and high-level presentation.
+@MainActor
+final class AppModel: ObservableObject {
+    let store: AssetIndexStore
+    let speedHistory: BuildSpeedHistory
+
+    @Published var selectedTab: RootTab = .library
+    @Published var authStatus: PHAuthorizationStatus = PhotoLibraryService.readStatus
+    @Published var assets: [PHAsset] = []
+    @Published var records: [String: AssetRecord] = [:]
+    @Published var trips: [Trip] = []
+    @Published var scanUpdate: ScanUpdate?
+    @Published var isScanning = false
+    @Published var lastScanDate: Date?
+    @Published var indexSizeBytes: Int64 = 0
+    @Published var datasetVersion = 0
+    @Published var appearance: Appearance = AppearanceStore.load()
+    @Published var aiStatus: AppleIntelligenceStatus = LocalIntelligence.status
+
+    @Published var showMake = false
+    @Published var makePrefill = ""
+    @Published var showScan = false
+
+    @Published var buildProgress: BuildProgressState?
+    @Published var editorSession: EditorSession?
+    @Published var pendingEditorSession: EditorSession?
+    @Published var alertMessage: String?
+
+    private var launchOpenMake = false
+    private var launchOpenScan = false
+    private var didBootstrap = false
+    private var scanWorkTask: Task<Void, Never>?
+    private var buildTask: Task<Void, Never>?
+    private var libraryObserver: LibraryChangeObserver?
+    private var foregroundObserver: NSObjectProtocol?
+
+    init(store: AssetIndexStore) {
+        self.store = store
+        self.speedHistory = BuildSpeedHistory.shared
+        self.authStatus = PhotoLibraryService.readStatus
+        parseLaunchArguments()
+
+        let observer = LibraryChangeObserver()
+        observer.onChange = { [weak self] in
+            Task { @MainActor [weak self] in self?.libraryDidChange() }
+        }
+        libraryObserver = observer
+        PHPhotoLibrary.shared().register(observer)
+
+        foregroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.appBecameActive() }
+        }
+        refreshLibrary()
+    }
+
+    // MARK: - Launch arguments (used by screenshots and tests)
+
+    private func parseLaunchArguments() {
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "-reelmix.tab"), index + 1 < args.count {
+            switch args[index + 1].lowercased() {
+            case "templates": selectedTab = .templates
+            case "settings": selectedTab = .settings
+            case "library", "home": selectedTab = .library
+            default: break
+            }
+        }
+        if let index = args.firstIndex(of: "-reelmix.open"), index + 1 < args.count {
+            switch args[index + 1].lowercased() {
+            case "make": launchOpenMake = true
+            case "scan": launchOpenScan = true
+            default: break
+            }
+        }
+        if let index = args.firstIndex(of: "-reelmix.prompt"), index + 1 < args.count {
+            makePrefill = args[index + 1]
+        }
+    }
+
+    func bootstrap() async {
+        guard !didBootstrap else { return }
+        didBootstrap = true
+        refreshLibrary()
+        refreshAIStatus()
+        await refreshFromStore()
+        if launchOpenScan {
+            launchOpenScan = false
+            showScan = true
+            startScan()
+        }
+        if launchOpenMake {
+            launchOpenMake = false
+            showMake = true
+        }
+    }
+
+    // MARK: - Library
+
+    var authorizedForLibrary: Bool {
+        authStatus == .authorized || authStatus == .limited
+    }
+
+    var recordList: [AssetRecord] { Array(records.values) }
+
+    func refreshLibrary() {
+        let status = PhotoLibraryService.readStatus
+        authStatus = status
+        if status == .authorized || status == .limited {
+            assets = PhotoLibraryService.fetchAllAssets()
+        } else {
+            assets = []
+        }
+    }
+
+    func refreshAIStatus() {
+        aiStatus = LocalIntelligence.status
+    }
+
+    func refreshFromStore() async {
+        let all = await store.allRecords()
+        let last = await store.lastScanDate()
+        let size = await store.indexSizeBytes()
+        var map: [String: AssetRecord] = [:]
+        for record in all { map[record.id] = record }
+        records = map
+        lastScanDate = last
+        indexSizeBytes = size
+        trips = TripDetector.detectTrips(records: all)
+        datasetVersion += 1
+    }
+
+    func requestPhotoAccess() {
+        guard authStatus == .notDetermined else {
+            refreshLibrary()
+            return
+        }
+        Task { @MainActor [weak self] in
+            let status = await PhotoLibraryService.requestReadAccess()
+            guard let self else { return }
+            self.authStatus = status
+            self.refreshLibrary()
+            if status == .authorized || status == .limited {
+                self.startScan()
+            }
+        }
+    }
+
+    func openLimitedPicker() {
+        PhotoLibraryService.presentLimitedPicker()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            self?.refreshLibrary()
+        }
+    }
+
+    func openSettings() {
+        PhotoLibraryService.openSettings()
+    }
+
+    func appBecameActive() {
+        let previous = authStatus
+        refreshLibrary()
+        refreshAIStatus()
+        let allowedNow = authStatus == .authorized || authStatus == .limited
+        let wasAllowed = previous == .authorized || previous == .limited
+        if allowedNow {
+            if !wasAllowed || previous != authStatus {
+                startScan()
+            } else if !isScanning {
+                checkForPendingAndScan()
+            }
+        }
+    }
+
+    private func libraryDidChange() {
+        refreshLibrary()
+        guard authorizedForLibrary else { return }
+        if UIApplication.shared.applicationState == .active {
+            checkForPendingAndScan()
+        } else {
+            BackgroundWork.scheduleIfNeeded(store: store)
+        }
+    }
+
+    private func checkForPendingAndScan() {
+        guard authorizedForLibrary, !isScanning else { return }
+        let snapshot = assets
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let all = await self.store.allRecords()
+            var byID: [String: AssetRecord] = [:]
+            for record in all { byID[record.id] = record }
+            let pending = snapshot.contains { asset in
+                guard let record = byID[asset.localIdentifier] else { return true }
+                return !record.isCurrent(forModificationDate: asset.modificationDate)
+            }
+            if pending && !self.isScanning {
+                self.startScan()
+            }
+        }
+    }
+
+    // MARK: - Scan
+
+    func startScan() {
+        guard !isScanning else { return }
+        let status = PhotoLibraryService.readStatus
+        authStatus = status
+        guard status == .authorized || status == .limited else {
+            refreshLibrary()
+            return
+        }
+        refreshLibrary()
+        isScanning = true
+        if scanUpdate == nil {
+            scanUpdate = ScanUpdate(total: assets.count, indexed: records.count, scannedThisRun: 0, pendingAtStart: 0, isDone: false, wasCancelled: false)
+        }
+        scanWorkTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let outcome = await ScanEngine.shared.scan(store: self.store) { [weak self] update in
+                Task { @MainActor [weak self] in self?.apply(scanUpdate: update) }
+            }
+            await self.finishScan(outcome)
+        }
+    }
+
+    func cancelScan() {
+        scanWorkTask?.cancel()
+    }
+
+    func apply(scanUpdate update: ScanUpdate) {
+        scanUpdate = update
+    }
+
+    private func finishScan(_ outcome: ScanOutcome) async {
+        await refreshFromStore()
+        isScanning = false
+        scanWorkTask = nil
+        let pending = max(outcome.scanned, scanUpdate?.pendingAtStart ?? outcome.scanned)
+        scanUpdate = ScanUpdate(total: outcome.total,
+                                indexed: outcome.indexed,
+                                scannedThisRun: outcome.scanned,
+                                pendingAtStart: pending,
+                                isDone: !outcome.cancelled && outcome.indexed >= outcome.total,
+                                wasCancelled: outcome.cancelled)
+        if outcome.cancelled || outcome.indexed < outcome.total {
+            BackgroundWork.scheduleIfNeeded(store: store)
+        } else {
+            checkForPendingAndScan()
+        }
+    }
+
+    func rebuildIndex() {
+        guard !isScanning else { return }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.store.clear()
+            await self.refreshFromStore()
+            self.scanUpdate = nil
+            self.startScan()
+        }
+    }
+
+    // MARK: - Presentation and settings
+
+    func openMake(prefill: String = "") {
+        makePrefill = prefill
+        showMake = true
+    }
+
+    func presentPendingEditorIfNeeded() {
+        guard !showMake, let pending = pendingEditorSession else { return }
+        pendingEditorSession = nil
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            guard let self, self.editorSession == nil else { return }
+            self.editorSession = pending
+        }
+    }
+
+    func setAppearance(_ newValue: Appearance) {
+        appearance = newValue
+        AppearanceStore.save(newValue)
+    }
+}
