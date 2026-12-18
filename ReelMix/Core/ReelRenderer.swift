@@ -76,7 +76,7 @@ enum ReelRenderer {
         }
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
-        let hookOverlay = plan.hookText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : TextOverlayRenderer.hookOverlay(text: plan.hookText)
+        let hookOverlay = plan.hookText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : TextOverlayRenderer.hookOverlay(text: plan.hookText, style: plan.captionStyle)
         let endCardBase: CIImage
         if let endCG = TextOverlayRenderer.endCardImage(plan: plan, template: template) {
             endCardBase = CIImage(cgImage: endCG).cropped(to: Transitions.canvas)
@@ -112,7 +112,7 @@ enum ReelRenderer {
             } else {
                 missingImages += 1
             }
-            let prepared = ShotComposer.prepare(index: index, shot: shot, template: template, source: source, imageAspect: aspect, record: record)
+            let prepared = ShotComposer.prepare(index: index, shot: shot, template: template, source: source, imageAspect: aspect, record: record, captionStyle: plan.captionStyle)
             preparedCache[index] = prepared
             return prepared
         }

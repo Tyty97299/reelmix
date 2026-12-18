@@ -31,12 +31,16 @@ enum TextOverlayRenderer {
 
     // MARK: - Fonts and text images
 
-    static func roundedFont(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+    static func typeFont(size: CGFloat, weight: UIFont.Weight, rounded: Bool) -> UIFont {
         let base = UIFont.systemFont(ofSize: size, weight: weight)
-        if let descriptor = base.fontDescriptor.withDesign(.rounded) {
+        if rounded, let descriptor = base.fontDescriptor.withDesign(.rounded) {
             return UIFont(descriptor: descriptor, size: size)
         }
         return base
+    }
+
+    static func roundedFont(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        typeFont(size: size, weight: weight, rounded: true)
     }
 
     private static func attributed(_ text: String,
@@ -45,8 +49,10 @@ enum TextOverlayRenderer {
                                    textColor: UIColor,
                                    strokeWidth: CGFloat,
                                    strokeColor: UIColor,
-                                   lineSpacing: CGFloat) -> NSAttributedString {
-        let font = roundedFont(size: size, weight: weight)
+                                   lineSpacing: CGFloat,
+                                   rounded: Bool = true,
+                                   tracking: CGFloat = 0) -> NSAttributedString {
+        let chosenFont = typeFont(size: size, weight: weight, rounded: rounded)
         var alignment = CTTextAlignment.center
         var spacing = lineSpacing
         var lineBreak = CTLineBreakMode.byWordWrapping
@@ -57,10 +63,13 @@ enum TextOverlayRenderer {
         ]
         let paragraph = CTParagraphStyleCreate(settings, settings.count)
         var attributes: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTFontAttributeName as String): chosenFont,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): textColor.cgColor,
             NSAttributedString.Key(kCTParagraphStyleAttributeName as String): paragraph
         ]
+        if tracking != 0 {
+            attributes[NSAttributedString.Key(kCTKernAttributeName as String)] = NSNumber(value: Double(tracking))
+        }
         if strokeWidth > 0 {
             attributes[NSAttributedString.Key(kCTStrokeWidthAttributeName as String)] = -strokeWidth
             attributes[NSAttributedString.Key(kCTStrokeColorAttributeName as String)] = strokeColor.cgColor
@@ -88,17 +97,19 @@ enum TextOverlayRenderer {
                               shadowBlur: CGFloat = 12,
                               shadowOpacity: Float = 0.55,
                               lineSpacing: CGFloat = 4,
-                              uppercase: Bool = true) -> CGImage? {
+                              uppercase: Bool = true,
+                              rounded: Bool = true,
+                              tracking: CGFloat = 0) -> CGImage? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let content = uppercase ? trimmed.uppercased() : trimmed
         var size = preferredSize
-        var string = attributed(content, size: size, weight: weight, textColor: textColor, strokeWidth: strokeWidth, strokeColor: strokeColor, lineSpacing: lineSpacing)
+        var string = attributed(content, size: size, weight: weight, textColor: textColor, strokeWidth: strokeWidth, strokeColor: strokeColor, lineSpacing: lineSpacing, rounded: rounded, tracking: tracking)
         var measured = measure(string, maxWidth: maxWidth)
         var guardCount = 0
         while (measured.height > maxHeight || measured.width > maxWidth) && size > minSize && guardCount < 60 {
             size = max(minSize, size - 4)
-            string = attributed(content, size: size, weight: weight, textColor: textColor, strokeWidth: strokeWidth, strokeColor: strokeColor, lineSpacing: lineSpacing)
+            string = attributed(content, size: size, weight: weight, textColor: textColor, strokeWidth: strokeWidth, strokeColor: strokeColor, lineSpacing: lineSpacing, rounded: rounded, tracking: tracking)
             measured = measure(string, maxWidth: maxWidth)
             guardCount += 1
         }
@@ -129,34 +140,80 @@ enum TextOverlayRenderer {
 
     // MARK: - Slot overlays
 
-    static func hookOverlay(text: String) -> OverlayImage? {
+    static func hookOverlay(text: String, style: CaptionStyle = .bold) -> OverlayImage? {
+        let weight: UIFont.Weight
+        let shadowBlur: CGFloat
+        let shadowOpacity: Float
+        let lineSpacing: CGFloat
+        switch style {
+        case .bold:
+            weight = .black
+            shadowBlur = 18
+            shadowOpacity = 0.6
+            lineSpacing = 2
+        case .clean:
+            weight = .bold
+            shadowBlur = 14
+            shadowOpacity = 0.5
+            lineSpacing = 4
+        case .editorial:
+            weight = .medium
+            shadowBlur = 12
+            shadowOpacity = 0.45
+            lineSpacing = 4
+        }
         guard let image = makeTextImage(text: text,
                                         maxWidth: textAreaWidth,
                                         maxHeight: 370,
-                                        preferredSize: 104,
-                                        minSize: 44,
-                                        weight: .black,
-                                        strokeWidth: 3.4,
-                                        shadowBlur: 18,
-                                        shadowOpacity: 0.6,
-                                        lineSpacing: 2,
-                                        uppercase: true) else { return nil }
+                                        preferredSize: style.hookPreferredSize,
+                                        minSize: style.hookMinSize,
+                                        weight: weight,
+                                        strokeWidth: style.hookStrokeWidth,
+                                        shadowBlur: shadowBlur,
+                                        shadowOpacity: shadowOpacity,
+                                        lineSpacing: lineSpacing,
+                                        uppercase: style.uppercasesText,
+                                        rounded: style.usesRoundedFont,
+                                        tracking: style.hookTracking) else { return nil }
         let x = textAreaCenterX - CGFloat(image.width) / 2
         return OverlayImage(image: image, x: x, y: 166)
     }
 
-    static func captionOverlay(text: String) -> OverlayImage? {
+    static func captionOverlay(text: String, style: CaptionStyle = .bold) -> OverlayImage? {
+        let weight: UIFont.Weight
+        let shadowBlur: CGFloat
+        let shadowOpacity: Float
+        let lineSpacing: CGFloat
+        switch style {
+        case .bold:
+            weight = .heavy
+            shadowBlur = 14
+            shadowOpacity = 0.6
+            lineSpacing = 2
+        case .clean:
+            weight = .semibold
+            shadowBlur = 12
+            shadowOpacity = 0.5
+            lineSpacing = 4
+        case .editorial:
+            weight = .medium
+            shadowBlur = 12
+            shadowOpacity = 0.45
+            lineSpacing = 4
+        }
         guard let image = makeTextImage(text: text,
                                         maxWidth: textAreaWidth,
                                         maxHeight: 310,
-                                        preferredSize: 64,
-                                        minSize: 32,
-                                        weight: .heavy,
-                                        strokeWidth: 2.6,
-                                        shadowBlur: 14,
-                                        shadowOpacity: 0.6,
-                                        lineSpacing: 2,
-                                        uppercase: true) else { return nil }
+                                        preferredSize: style.captionPreferredSize,
+                                        minSize: style.captionMinSize,
+                                        weight: weight,
+                                        strokeWidth: style.captionStrokeWidth,
+                                        shadowBlur: shadowBlur,
+                                        shadowOpacity: shadowOpacity,
+                                        lineSpacing: lineSpacing,
+                                        uppercase: style.uppercasesText,
+                                        rounded: style.usesRoundedFont,
+                                        tracking: style.captionTracking) else { return nil }
         let x = textAreaCenterX - CGFloat(image.width) / 2
         let y = safeBottom - 42 - CGFloat(image.height)
         return OverlayImage(image: image, x: x, y: y)
@@ -214,28 +271,70 @@ enum TextOverlayRenderer {
             context.drawRadialGradient(shade, startCenter: center, startRadius: 0, endCenter: center, endRadius: 1250, options: [.drawsAfterEndLocation])
         }
 
+        let style = plan.captionStyle
+        let titleWeight: UIFont.Weight
+        let titleShadowBlur: CGFloat
+        let titleShadowOpacity: Float
+        let titleLineSpacing: CGFloat
+        let subtitleWeight: UIFont.Weight
+        let subtitleShadowBlur: CGFloat
+        let subtitleShadowOpacity: Float
+        let subtitleLineSpacing: CGFloat
+        switch style {
+        case .bold:
+            titleWeight = .black
+            titleShadowBlur = 20
+            titleShadowOpacity = 0.5
+            titleLineSpacing = 0
+            subtitleWeight = .medium
+            subtitleShadowBlur = 10
+            subtitleShadowOpacity = 0.35
+            subtitleLineSpacing = 2
+        case .clean:
+            titleWeight = .bold
+            titleShadowBlur = 16
+            titleShadowOpacity = 0.45
+            titleLineSpacing = 2
+            subtitleWeight = .medium
+            subtitleShadowBlur = 10
+            subtitleShadowOpacity = 0.35
+            subtitleLineSpacing = 4
+        case .editorial:
+            titleWeight = .semibold
+            titleShadowBlur = 14
+            titleShadowOpacity = 0.4
+            titleLineSpacing = 4
+            subtitleWeight = .regular
+            subtitleShadowBlur = 10
+            subtitleShadowOpacity = 0.3
+            subtitleLineSpacing = 4
+        }
         let titleImage = makeTextImage(text: plan.endTitle,
                                        maxWidth: textAreaWidth,
                                        maxHeight: 420,
-                                       preferredSize: 132,
-                                       minSize: 54,
-                                       weight: .black,
-                                       strokeWidth: 2.8,
-                                       shadowBlur: 20,
-                                       shadowOpacity: 0.5,
-                                       lineSpacing: 0,
-                                       uppercase: true)
+                                       preferredSize: style.endTitlePreferredSize,
+                                       minSize: style.endTitleMinSize,
+                                       weight: titleWeight,
+                                       strokeWidth: style.endTitleStrokeWidth,
+                                       shadowBlur: titleShadowBlur,
+                                       shadowOpacity: titleShadowOpacity,
+                                       lineSpacing: titleLineSpacing,
+                                       uppercase: style.uppercasesText,
+                                       rounded: style.usesRoundedFont,
+                                       tracking: style.endTitleTracking)
         let subtitleImage = makeTextImage(text: plan.endSubtitle,
                                           maxWidth: textAreaWidth,
                                           maxHeight: 250,
-                                          preferredSize: 50,
-                                          minSize: 28,
-                                          weight: .medium,
-                                          strokeWidth: 1.2,
-                                          shadowBlur: 10,
-                                          shadowOpacity: 0.35,
-                                          lineSpacing: 2,
-                                          uppercase: false)
+                                          preferredSize: style.endSubtitlePreferredSize,
+                                          minSize: style.endSubtitleMinSize,
+                                          weight: subtitleWeight,
+                                          strokeWidth: style.endSubtitleStrokeWidth,
+                                          shadowBlur: subtitleShadowBlur,
+                                          shadowOpacity: subtitleShadowOpacity,
+                                          lineSpacing: subtitleLineSpacing,
+                                          uppercase: style.uppercasesSubtitle,
+                                          rounded: style.usesRoundedFont,
+                                          tracking: style.endSubtitleTracking)
 
         let barHeight: CGFloat = 10
         let barGap: CGFloat = 30
