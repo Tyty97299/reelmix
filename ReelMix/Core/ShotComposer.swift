@@ -78,11 +78,11 @@ enum ShotComposer {
         return oriented.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY)).cropped(to: CGRect(origin: .zero, size: extent.size))
     }
 
-    static func prepare(index: Int, shot: ReelShot, template: ReelTemplate, source: CIImage?, imageAspect: Double, record: AssetRecord?) -> PreparedShot {
+    static func prepare(index: Int, shot: ReelShot, template: ReelTemplate, source: CIImage?, imageAspect: Double, record: AssetRecord?, captionStyle: CaptionStyle = .bold) -> PreparedShot {
         let resolved = ReelTemplate.resolveFrame(chosen: shot.frame, preference: shot.preferredFrame, imageAspect: imageAspect, template: template)
         let focusX = clamp(record?.focusX ?? 0.5, 0.05, 0.95)
         let focusY = clamp(record?.focusY ?? 0.5, 0.05, 0.95)
-        let caption = shot.lowerCaption.flatMap { TextOverlayRenderer.captionOverlay(text: $0) }
+        let caption = shot.lowerCaption.flatMap { TextOverlayRenderer.captionOverlay(text: $0, style: captionStyle) }
         var background: CIImage? = nil
         var outerSize: CGSize? = nil
         var innerSize: CGSize? = nil
