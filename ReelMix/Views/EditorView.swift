@@ -48,6 +48,7 @@ struct EditorView: View {
                     shotStrip
                     instructionCard
                     templateCard
+                    captionCard
                     previewActionCard
                     exportCard
                 }
@@ -88,6 +89,9 @@ struct EditorView: View {
         } message: {
             Text(editorMessage)
         }
+        .onAppear {
+            saveProjectIfNeeded()
+        }
         .onDisappear {
             model.cancelBuild()
         }
@@ -108,6 +112,11 @@ struct EditorView: View {
     private func markDirty() {
         isDirty = true
         savedMessage = nil
+    }
+
+    private func saveProjectIfNeeded() {
+        guard !ProjectLibrary.shared.hasSavedProject(id: plan.id) else { return }
+        _ = ProjectLibrary.shared.save(plan: plan, videoURL: videoURL)
     }
 
     // MARK: - Top bar and preview
@@ -261,6 +270,44 @@ struct EditorView: View {
         .solidCard()
     }
 
+    // MARK: - Caption style
+
+    private var captionCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Caption style")
+                    .font(Theme.TypeScale.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Text(plan.captionStyle.name)
+                    .font(Theme.TypeScale.label)
+                    .foregroundStyle(Theme.accent)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Theme.Space.tight) {
+                    ForEach(CaptionStyle.allCases) { style in
+                        GlassChip(title: style.name, systemImage: style.symbol, isSelected: plan.captionStyle == style) {
+                            guard plan.captionStyle != style else { return }
+                            plan.captionStyle = style
+                            markDirty()
+                        }
+                    }
+                }
+            }
+            Text(plan.captionStyle.blurb)
+                .font(Theme.TypeScale.secondary)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Changes the type on the hook, shot captions and end card. Still silent, with no stickers or sound.")
+                .font(Theme.TypeScale.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .solidCard()
+    }
+
     // MARK: - Preview update and export
 
     private var previewActionCard: some View {
@@ -372,6 +419,7 @@ struct EditorView: View {
                 videoURL = url
                 isDirty = false
                 savedMessage = nil
+                _ = ProjectLibrary.shared.save(plan: newPlan, videoURL: url)
             case .failure(let message):
                 editorMessage = message
                 showEditorAlert = true
@@ -397,6 +445,7 @@ struct EditorView: View {
                 instruction = ""
                 isDirty = false
                 savedMessage = nil
+                _ = ProjectLibrary.shared.save(plan: newPlan, videoURL: url)
             case .failure(let message):
                 editorMessage = message
                 showEditorAlert = true

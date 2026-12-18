@@ -334,7 +334,10 @@ enum PromptInterpreter {
         let day = contains("\\b(vlog|day in|day in a life|weekend|routine|morning|my day|daily|everyday)\\b", in: text)
         let travel = contains("\\b(travel|trip|vacation|holiday|adventure|wanderlust|road trip|explore|exploring|journey|passport|abroad)\\b", in: text)
         let golden = contains("\\b(golden|sunset|sunrise|summer|warm|spring|autumn|fall|sunny|light)\\b", in: text)
+        let cozy = contains("\\b(cozy|cosy|slow living|slow|tea|books?|reading|rainy|hygge|soft morning)\\b", in: text)
+        let city = contains("\\b(city|cityscape|street|streetwear|urban|downtown|skyline|metro|subway)\\b", in: text)
 
+        if cozy { return TemplateLibrary.slowLiving }
         if food { return TemplateLibrary.foodie }
         if pets { return TemplateLibrary.pawfect }
         if night { return TemplateLibrary.nightOut }
@@ -342,6 +345,7 @@ enum PromptInterpreter {
         if people { return TemplateLibrary.mainCharacter }
         if minimal { return TemplateLibrary.cleanCanvas }
         if tripQuery != nil || travel { return TemplateLibrary.wanderlust }
+        if city { return TemplateLibrary.cityBeat }
         if day { return TemplateLibrary.dayInLife }
         if golden { return TemplateLibrary.goldenHour }
         if yearContext { return TemplateLibrary.yearRecap }
