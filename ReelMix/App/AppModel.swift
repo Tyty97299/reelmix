@@ -59,6 +59,7 @@ final class AppModel: ObservableObject {
     private var scanWorkTask: Task<Void, Never>?
     var buildTask: Task<BuildOutcome, Never>?
     private var libraryObserver: LibraryChangeObserver?
+    private var isObservingLibrary = false
     private var foregroundObserver: NSObjectProtocol?
 
     init(store: AssetIndexStore) {
@@ -72,7 +73,6 @@ final class AppModel: ObservableObject {
             Task { @MainActor [weak self] in self?.libraryDidChange() }
         }
         libraryObserver = observer
-        PHPhotoLibrary.shared().register(observer)
 
         foregroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in self?.appBecameActive() }
@@ -136,6 +136,19 @@ final class AppModel: ObservableObject {
             assets = PhotoLibraryService.fetchAllAssets()
         } else {
             assets = []
+        }
+        updateLibraryObserver()
+    }
+
+    private func updateLibraryObserver() {
+        guard let observer = libraryObserver else { return }
+        if authorizedForLibrary {
+            guard !isObservingLibrary else { return }
+            PHPhotoLibrary.shared().register(observer)
+            isObservingLibrary = true
+        } else if isObservingLibrary {
+            PHPhotoLibrary.shared().unregisterChangeObserver(observer)
+            isObservingLibrary = false
         }
     }
 
