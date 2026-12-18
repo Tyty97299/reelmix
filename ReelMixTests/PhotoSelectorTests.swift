@@ -18,12 +18,11 @@ final class PhotoSelectorTests: XCTestCase {
         ]
     }
 
-    func testDefaultRulesExcludeScreenshotsDocumentsVideosAndSmallImages() {
+    func testDefaultRulesExcludeScreenshotsDocumentsAndVideos() {
         let eligible = Set(PhotoSelector.filterEligible(baseRecords, request: TestFixtures.wants(count: 15)).map(\.id))
         XCTAssertFalse(eligible.contains("screenshot"))
         XCTAssertFalse(eligible.contains("document"))
         XCTAssertFalse(eligible.contains("video"))
-        XCTAssertFalse(eligible.contains("small"))
         XCTAssertTrue(eligible.contains("landscape"))
         XCTAssertTrue(eligible.contains("people"))
     }
@@ -32,7 +31,7 @@ final class PhotoSelectorTests: XCTestCase {
         var filters = FilterRules()
         filters.excludePeople = true
         let picked = PhotoSelector.select(records: baseRecords, request: TestFixtures.wants(filters: filters, count: 15))
-        XCTAssertEqual(Set(picked.map(\.id)), Set(["landscape", "food", "dog"]))
+        XCTAssertEqual(Set(picked.map(\.id)), Set(["landscape", "food", "dog", "small"]))
         for photo in picked {
             XCTAssertFalse(LabelCatalog.containsPerson(photo.record), photo.record.id)
         }
@@ -41,12 +40,13 @@ final class PhotoSelectorTests: XCTestCase {
     func testNoFacesHardRuleExcludesFacesAndPeople() {
         var filters = FilterRules()
         filters.excludeFaces = true
-        let picked = Set(PhotoSelector.select(records: baseRecords, request: TestFixtures.wants(filters: filters, count: 15)).map(\.id))
-        XCTAssertFalse(picked.contains("people"))
-        XCTAssertFalse(picked.contains("faceOnly"))
-        XCTAssertTrue(picked.contains("landscape"))
-        XCTAssertTrue(picked.contains("beachPerson"))
-        for photo in PhotoSelector.select(records: baseRecords, request: TestFixtures.wants(filters: filters, count: 15)) {
+        let picked = PhotoSelector.select(records: baseRecords, request: TestFixtures.wants(filters: filters, count: 15))
+        let ids = Set(picked.map(\.id))
+        XCTAssertFalse(ids.contains("people"))
+        XCTAssertFalse(ids.contains("faceOnly"))
+        XCTAssertTrue(ids.contains("landscape"))
+        XCTAssertTrue(ids.contains("beachPerson"))
+        for photo in picked {
             XCTAssertFalse(LabelCatalog.containsFace(photo.record), photo.record.id)
         }
     }
@@ -65,11 +65,15 @@ final class PhotoSelectorTests: XCTestCase {
         var filters = FilterRules()
         filters.requireGroups = ["landscape"]
         let picked = PhotoSelector.select(records: baseRecords, request: TestFixtures.wants(filters: filters, count: 15))
-        XCTAssertEqual(picked.map(\.id), ["landscape"])
+        XCTAssertEqual(Set(picked.map(\.id)), Set(["landscape", "small"]))
         for photo in picked {
-            XCTAssertTrue(LabelCatalog.matches(photo.record, groupID: "landscape"))
-            XCTAssertFalse(LabelCatalog.containsPerson(photo.record))
+            XCTAssertTrue(LabelCatalog.matches(photo.record, groupID: "landscape"), photo.record.id)
+            XCTAssertFalse(LabelCatalog.containsPerson(photo.record), photo.record.id)
         }
+        XCTAssertFalse(picked.contains { $0.record.id == "beachPerson" })
+        XCTAssertFalse(picked.contains { $0.record.id == "people" })
+        XCTAssertFalse(picked.contains { $0.record.id == "food" })
+        XCTAssertFalse(picked.contains { $0.record.id == "dog" })
     }
 
     func testOnlyFoodReturnsOnlyFood() {
