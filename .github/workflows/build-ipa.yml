@@ -1,0 +1,327 @@
+name: Build, test and release
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Draw the app icons
+        run: python3 Tools/make_icon.py
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for device in devices:
+                  if device.get("isAvailable") and "iPhone" in device.get("name", ""):
+                      candidates.append((runtime, device["name"], device["udid"]))
+          if not candidates:
+              raise SystemExit("No available iPhone simulator")
+          candidates.sort(reverse=True)
+          print(candidates[0][2])
+          ')
+          echo "Using simulator $UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Run the unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project ReelMix.xcodeproj \
+            -scheme ReelMix \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build-test \
+            2>&1 | tee /tmp/xcodebuild-test.log
+      - name: Report test errors
+        if: failure()
+        run: |
+          set +e
+          LINES=$(grep -E "(error:|failed|TEST FAILED|Testing failed)" /tmp/xcodebuild-test.log | head -30 | sed 's/%/%25/g')
+          if [ -z "$LINES" ]; then
+            LINES=$(tail -n 30 /tmp/xcodebuild-test.log | sed 's/%/%25/g')
+          fi
+          printf '%s\n' "$LINES" | while IFS= read -r line; do
+            echo "::error title=Tests::$line"
+          done
+      - name: Upload the test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-test-log
+          path: /tmp/xcodebuild-test.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  build:
+    name: Build ReelMix_v1.0.0.ipa
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Draw the app icons
+        run: python3 Tools/make_icon.py
+      - name: Build for a generic iOS device without signing
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ReelMix.xcodeproj \
+            -scheme ReelMix \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.0.0 \
+            CURRENT_PROJECT_VERSION=1 \
+            build 2>&1 | tee /tmp/xcodebuild.log
+      - name: Report build errors
+        if: failure()
+        run: |
+          set +e
+          LINES=$(grep -E "(error:|BUILD FAILED|does not contain|cannot be found)" /tmp/xcodebuild.log | head -25 | sed 's/%/%25/g')
+          if [ -z "$LINES" ]; then
+            LINES=$(tail -n 25 /tmp/xcodebuild.log | sed 's/%/%25/g')
+          fi
+          printf '%s\n' "$LINES" | while IFS= read -r line; do
+            echo "::error title=Build::$line"
+          done
+      - name: Package Payload into an unsigned IPA
+        id: package
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)
+          echo "App bundle: $APP_PATH"
+          test -n "$APP_PATH"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Info.plist"
+          test -f "$APP_PATH/ReelMix"
+          /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSPhotoLibraryUsageDescription' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSPhotoLibraryAddUsageDescription' "$APP_PATH/Info.plist"
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")
+          test "$VERSION" = "1.0.0"
+          rm -rf Payload ReelMix_v1.0.0.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload ReelMix_v1.0.0.ipa
+          SIZE=$(stat -f%z ReelMix_v1.0.0.ipa)
+          echo "IPA size in bytes: $SIZE"
+          test "$SIZE" -gt 100000
+          echo "ipa_bytes=$SIZE" >> "$GITHUB_OUTPUT"
+      - name: Upload the IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReelMix-unsigned-ipa
+          path: ReelMix_v1.0.0.ipa
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: /tmp/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  screenshots:
+    name: Simulator screenshots
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Draw the app icons and sample photos
+        run: |
+          python3 Tools/make_icon.py
+          python3 Tools/make_sample_photos.py
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for device in devices:
+                  if device.get("isAvailable") and "iPhone" in device.get("name", ""):
+                      candidates.append((runtime, device["name"], device["udid"]))
+          if not candidates:
+              raise SystemExit("No available iPhone simulator")
+          candidates.sort(reverse=True)
+          print(candidates[0][2])
+          ')
+          echo "Using simulator $UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Build the app for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ReelMix.xcodeproj \
+            -scheme ReelMix \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build-sim \
+            2>&1 | tee /tmp/xcodebuild-sim.log
+      - name: Report simulator build errors
+        if: failure()
+        run: |
+          set +e
+          LINES=$(grep -E "(error:|BUILD FAILED|cannot be found)" /tmp/xcodebuild-sim.log | head -25 | sed 's/%/%25/g')
+          if [ -z "$LINES" ]; then
+            LINES=$(tail -n 25 /tmp/xcodebuild-sim.log | sed 's/%/%25/g')
+          fi
+          printf '%s\n' "$LINES" | while IFS= read -r line; do
+            echo "::error title=Simulator build::$line"
+          done
+      - name: Launch the app and take screenshots
+        run: |
+          set -euo pipefail
+          UDID="${{ steps.sim.outputs.udid }}"
+          BUNDLE="com.tyty97299.reelmix"
+          APP=$(find build-sim/Build/Products/Debug-iphonesimulator -maxdepth 1 -name 'ReelMix.app' -print -quit)
+          echo "App bundle: $APP"
+          test -d "$APP"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl privacy "$UDID" grant photos "$BUNDLE" || true
+          xcrun simctl privacy "$UDID" grant photos-add "$BUNDLE" || true
+          xcrun simctl addmedia "$UDID" .ci-samples/*.png || true
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          mkdir -p screenshots
+          shot() {
+            local name="$1"
+            shift
+            local tries=0
+            while true; do
+              tries=$((tries + 1))
+              xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+              xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
+              sleep 9
+              xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
+              test -s "screenshots/$name.png"
+              local size
+              size=$(stat -f%z "screenshots/$name.png")
+              if [ "$size" -gt 150000 ]; then
+                return 0
+              fi
+              echo "$name is blank (${size} bytes), try $tries"
+              if [ "$tries" -ge 5 ]; then
+                echo "Screenshot $name is still blank"
+                return 1
+              fi
+              sleep 4
+            done
+          }
+          shot Home
+          shot Templates -reelmix.tab templates
+          shot Make -reelmix.tab templates -reelmix.open make -reelmix.prompt "2026 recap"
+          shot Scan -reelmix.tab library -reelmix.open scan
+          shot Settings -reelmix.tab settings
+          ls -lh screenshots
+      - name: Upload the screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/*.png
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload the simulator log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-sim-log
+          path: /tmp/xcodebuild-sim.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    name: Publish v1.0.0
+    runs-on: ubuntu-latest
+    needs: [test, build, screenshots]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    steps:
+      - name: Download the IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: ReelMix-unsigned-ipa
+          path: dist
+      - name: Download the screenshots
+        uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: dist/screenshots
+      - name: List the release files
+        run: |
+          set -euo pipefail
+          ls -lh dist dist/screenshots
+          test -s dist/ReelMix_v1.0.0.ipa
+          test -s dist/screenshots/Home.png
+          test -s dist/screenshots/Templates.png
+          test -s dist/screenshots/Make.png
+          test -s dist/screenshots/Scan.png
+          test -s dist/screenshots/Settings.png
+      - name: Attach the IPA and screenshots to the v1.0.0 release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          name: ReelMix 1.0.0 (unsigned)
+          body: |
+            Unsigned ReelMix 1.0.0 build, made by GitHub Actions on a macOS runner.
+
+            ReelMix turns the photos on your iPhone into TikTok-ready videos.
+            - Vision scans your photos on this iPhone. No account, no ads, no network calls.
+            - Free Apple Intelligence request understanding when available, with an on-device rule fallback that always works.
+            - 10 TikTok-ready templates: 1080x1920, 30 fps, H.264 MP4, 6 to 15 seconds, silent.
+            - Reference video import, automatic photo picking with hard rules, one-tap swaps, framing controls and real progress.
+            - Version 1.0.0, build 1. Requires iOS 18.0 or later.
+
+            Install with Sideloadly or AltStore using your own Apple ID. The app is not
+            signed by Apple, so it cannot go on the App Store, and it must be re-signed
+            every 7 days with a free Apple ID. Apple Intelligence features need iOS 26,
+            Apple Intelligence turned on, and an iPhone 15 Pro or later.
+          files: |
+            dist/ReelMix_v1.0.0.ipa
+            dist/screenshots/*.png
+          make_latest: true
+          fail_on_unmatched_files: true
