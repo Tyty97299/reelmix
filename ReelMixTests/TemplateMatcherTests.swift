@@ -61,7 +61,7 @@ final class TemplateMatcherTests: XCTestCase {
     }
 
     func testEveryTemplateIsWellFormed() {
-        XCTAssertEqual(TemplateLibrary.all.count, 10)
+        XCTAssertEqual(TemplateLibrary.all.count, 12)
         for template in TemplateLibrary.all {
             XCTAssertEqual(TemplateLibrary.template(id: template.id)?.id, template.id)
             XCTAssertGreaterThanOrEqual(template.shotCount, 3)
