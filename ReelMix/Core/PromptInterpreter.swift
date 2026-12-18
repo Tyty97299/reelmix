@@ -53,8 +53,7 @@ enum PromptInterpreter {
             if let start = dateStart, let end = calendar.date(byAdding: .month, value: 1, to: start) {
                 dateEnd = calendar.date(byAdding: .day, value: 0, to: end)
             }
-        } else if let season = parseSeason(lowered) {
-            let range = seasonRange(season, year: calendarYear, calendar: calendar)
+        } else if let season = parseSeason(lowered), let range = seasonRange(season, year: calendarYear, calendar: calendar) {
             dateStart = range.start
             dateEnd = range.end
         } else if let relative = parseRelativeRange(lowered, now: now, calendar: calendar) {
@@ -138,17 +137,17 @@ enum PromptInterpreter {
         return nil
     }
 
-    private static func seasonRange(_ season: Season, year: Int, calendar: Calendar) -> (start: Date, end: Date) {
+    private static func seasonRange(_ season: Season, year: Int, calendar: Calendar) -> (start: Date, end: Date)? {
+        let months: (Int, Int, Int, Int, Int, Int)
         switch season {
-        case .spring:
-            return (date(year: year, month: 3, day: 1, calendar: calendar), date(year: year, month: 6, day: 1, calendar: calendar))
-        case .summer:
-            return (date(year: year, month: 6, day: 1, calendar: calendar), date(year: year, month: 9, day: 1, calendar: calendar))
-        case .autumn:
-            return (date(year: year, month: 9, day: 1, calendar: calendar), date(year: year, month: 12, day: 1, calendar: calendar))
-        case .winter:
-            return (date(year: year - 1, month: 12, day: 1, calendar: calendar), date(year: year, month: 3, day: 1, calendar: calendar))
+        case .spring: months = (year, 3, 1, year, 6, 1)
+        case .summer: months = (year, 6, 1, year, 9, 1)
+        case .autumn: months = (year, 9, 1, year, 12, 1)
+        case .winter: months = (year - 1, 12, 1, year, 3, 1)
         }
+        guard let start = date(year: months.0, month: months.1, day: months.2, calendar: calendar),
+              let end = date(year: months.3, month: months.4, day: months.5, calendar: calendar) else { return nil }
+        return (start, end)
     }
 
     private static func parseRelativeRange(_ text: String, now: Date, calendar: Calendar) -> (start: Date, end: Date)? {
