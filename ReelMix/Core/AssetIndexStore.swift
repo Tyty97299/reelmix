@@ -101,9 +101,8 @@ actor AssetIndexStore {
         guard !vector.isEmpty else { return nil }
         let name = featureFileName(for: id)
         let url = printsURL.appendingPathComponent(name)
-        var data = Data(capacity: vector.count * MemoryLayout<Float>.size)
-        vector.withUnsafeBufferPointer { buffer in
-            data.append(UnsafeBufferPointer(start: UnsafeRawPointer(buffer.baseAddress)?.assumingMemoryBound(to: UInt8.self), count: buffer.count * MemoryLayout<Float>.size))
+        let data = vector.withUnsafeBufferPointer { buffer in
+            Data(buffer: buffer)
         }
         do {
             try FileManager.default.createDirectory(at: printsURL, withIntermediateDirectories: true)
