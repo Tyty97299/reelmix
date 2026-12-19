@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct MakeView: View {
     @EnvironmentObject private var model: AppModel
@@ -74,7 +75,10 @@ struct MakeView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { promptFocused = false }
+                Button("Done") {
+                    promptFocused = false
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
             }
         }
         .task(id: prompt) { await interpretPrompt() }

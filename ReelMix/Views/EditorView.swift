@@ -1,5 +1,6 @@
 import SwiftUI
 import Photos
+import UIKit
 
 enum EditorRoute: Identifiable {
     case slot(shotID: UUID)
@@ -72,7 +73,10 @@ struct EditorView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { instructionFocused = false }
+                Button("Done") {
+                    instructionFocused = false
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
             }
         }
         .task(id: assetKey) {
