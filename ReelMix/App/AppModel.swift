@@ -118,6 +118,7 @@ final class AppModel: ObservableObject {
         }
         if launchOpenMake {
             launchOpenMake = false
+            try? await Task.sleep(nanoseconds: 400_000_000)
             showMake = true
         }
     }
