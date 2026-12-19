@@ -171,9 +171,14 @@ extension UI {
         }
         guard app.keyboards.firstMatch.exists else { return }
         let keyboard = app.keyboards.firstMatch.frame
-        let y = max(0.18, (keyboard.minY - 80) / app.frame.height)
+        let height = max(1, app.frame.height)
+        // Start the drag well above the keyboard. Make, Editor and the shot editor
+        // keep their bottom action bar just above the keyboard, and a drag that
+        // starts on that bar never reaches the scroll view. About 40 percent of
+        // the screen height is always inside the scrollable content.
+        let y = max(0.12, min(0.42, (keyboard.minY - 240) / height))
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: max(0.06, y - 0.14)))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: max(0.05, y - 0.18)))
         start.press(forDuration: 0.05, thenDragTo: end)
         sleep(0.4)
     }

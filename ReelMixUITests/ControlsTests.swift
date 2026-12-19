@@ -133,7 +133,7 @@ final class ControlsTests: XCTestCase {
             if build.exists && !build.isHittable { UI.reveal(app, build) }
             if build.exists && build.isHittable && build.isEnabled {
                 build.tap()
-                _ = app.buttons["Cancel build"].firstMatch.waitForExistence(timeout: 15)
+                _ = app.buttons["Cancel build"].firstMatch.waitForExistence(timeout: 30)
                 ev.shot("build-progress-first", app: app)
                 UI.sleep(1.6)
                 ev.shot("build-progress-second", app: app)
@@ -153,6 +153,14 @@ final class ControlsTests: XCTestCase {
                     }
                 } else {
                     ev.note("Cancel build was no longer available (build finished quickly)")
+                }
+                // The build can finish while the progress overlay is too busy to
+                // answer queries; close the editor it opened before moving on.
+                if app.buttons["Close editor"].exists {
+                    ev.note("The build finished and opened the editor; closing it before the landscape checks")
+                    _ = UI.tapAny(app, "Close editor", timeout: 4)
+                    UI.sleep(1.0)
+                    ev.shot("build-editor-closed", app: app)
                 }
             } else {
                 ev.issue("Controls: Build my reel was not enabled for 2026 recap")

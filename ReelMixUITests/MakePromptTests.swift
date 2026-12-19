@@ -106,7 +106,22 @@ final class MakePromptTests: XCTestCase {
         UI.dragUp(app, fraction: 0.32)
         UI.sleep(0.35)
         ev.shot("adjust-2026-visible", app: app)
+        // The adjust card sits below the template card. Bring each control into
+        // view before using it, so a slightly different scroll distance cannot
+        // leave a control behind the Build bar.
+        func bring(_ element: XCUIElement) {
+            if !element.exists { UI.dragUp(app, fraction: 0.3); UI.sleep(0.25) }
+            if element.exists && !element.isHittable { UI.reveal(app, element) }
+            if element.exists && !element.isHittable {
+                UI.dragUp(app, fraction: 0.2)
+                UI.sleep(0.25)
+            }
+        }
+        bring(app.buttons["One more photo"].firstMatch)
+        UI.sleep(0.3)
+        ev.shot("adjust-2026-controls", app: app)
         for step in 1...3 {
+            bring(app.buttons["One more photo"].firstMatch)
             if UI.tapAny(app, "One more photo", timeout: 2) {
                 UI.sleep(0.5)
                 ev.shot("adjust-2026-plus-\(step)", app: app)
@@ -116,6 +131,7 @@ final class MakePromptTests: XCTestCase {
             }
         }
         for step in 1...2 {
+            bring(app.buttons["One fewer photo"].firstMatch)
             if UI.tapAny(app, "One fewer photo", timeout: 2) {
                 UI.sleep(0.5)
                 ev.shot("adjust-2026-minus-\(step)", app: app)
@@ -125,6 +141,7 @@ final class MakePromptTests: XCTestCase {
             }
         }
         let slider = app.sliders["Photo count"].firstMatch
+        bring(slider)
         if slider.exists {
             if !slider.isHittable { UI.reveal(app, slider) }
             if slider.isHittable {
@@ -146,6 +163,7 @@ final class MakePromptTests: XCTestCase {
         let countTexts = UI.textsContaining(app, " photos").prefix(3).joined(separator: " || ")
         ev.note("Count labels after slider moves: \(countTexts)")
 
+        bring(app.buttons["Slow Living"].firstMatch)
         for name in ["Slow Living", "City Beat", "Golden Hour"] {
             if UI.tapChip(app, name) {
                 UI.sleep(0.6)
@@ -164,6 +182,7 @@ final class MakePromptTests: XCTestCase {
         }
 
         let dateToggle = app.switches["Limit dates"].firstMatch.exists ? app.switches["Limit dates"].firstMatch : app.buttons["Limit dates"].firstMatch
+        bring(dateToggle)
         if dateToggle.exists {
             if !dateToggle.isHittable { UI.reveal(app, dateToggle) }
             if dateToggle.isHittable {
@@ -182,7 +201,7 @@ final class MakePromptTests: XCTestCase {
         }
         let startDate = app.buttons["Start date"].firstMatch
         if startDate.exists {
-            UI.dragUp(app, fraction: 0.25)
+            bring(startDate)
             UI.sleep(0.3)
             if startDate.isHittable {
                 startDate.tap()

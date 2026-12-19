@@ -72,7 +72,8 @@ struct UI {
         let keyboard = app.keyboards.firstMatch
         var bottom: CGFloat = 0.84
         if keyboard.exists && keyboard.frame.height > 40 {
-            bottom = min(0.84, max(0.42, keyboard.frame.minY / height - 0.05))
+            // Stay above the bottom action bar that sits on top of the keyboard.
+            bottom = min(0.84, max(0.30, (keyboard.frame.minY - 220) / height))
         }
         let startY = bottom
         let endY = max(0.16, startY - fraction * 0.85)
