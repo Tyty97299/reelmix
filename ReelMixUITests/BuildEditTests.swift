@@ -12,12 +12,25 @@ final class BuildEditTests: XCTestCase {
         var shots = 0
         var lastShot = Date.distantPast
         let deadline = Date().addingTimeInterval(maxSeconds)
+        var taps = 1
+        var lastTap = Date()
         while Date() < deadline {
             if app.buttons["Close editor"].exists && app.staticTexts["Editor"].exists { return true }
             if app.alerts.firstMatch.exists {
                 ev.note("Build alert: \(UI.alertText(app.alerts.firstMatch))")
                 _ = UI.tapAlertButton(app, "OK")
                 return false
+            }
+            // On a loaded runner the first tap can be lost: if no progress view, alert
+            // or editor shows up, tap Build my reel again.
+            if taps < 3, Date().timeIntervalSince(lastTap) > 12,
+               !app.buttons["Cancel build"].exists, !app.staticTexts["Making your reel"].exists {
+                let again = app.buttons["Build my reel"].firstMatch
+                if again.exists && again.isHittable && again.isEnabled {
+                    again.tap()
+                    taps += 1
+                    lastTap = Date()
+                }
             }
             if Date().timeIntervalSince(lastShot) > 0.9 && shots < maxShots {
                 shots += 1

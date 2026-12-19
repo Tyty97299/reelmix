@@ -51,10 +51,24 @@ enum TemplateBuildRunner {
             var progressShot = 0
             var lastShot = Date.distantPast
             var opened = false
-            let deadline = Date().addingTimeInterval(240)
+            var taps = 1
+            var lastTap = Date()
+            let deadline = Date().addingTimeInterval(300)
             while Date() < deadline {
                 if app.buttons["Close editor"].exists && app.staticTexts["Editor"].exists { opened = true; break }
                 if app.alerts.firstMatch.exists { break }
+                // On a loaded runner the first tap can be lost while the sheet settles:
+                // if no progress view, alert or editor shows up, tap Build my reel again.
+                if taps < 3, Date().timeIntervalSince(lastTap) > 12,
+                   !app.buttons["Cancel build"].exists, !app.staticTexts["Making your reel"].exists {
+                    let again = app.buttons["Build my reel"].firstMatch
+                    if again.exists && again.isHittable && again.isEnabled {
+                        again.tap()
+                        taps += 1
+                        lastTap = Date()
+                        lastShot = Date()
+                    }
+                }
                 if Date().timeIntervalSince(lastShot) > 1.0 && progressShot < 4 {
                     progressShot += 1
                     lastShot = Date()
@@ -71,6 +85,9 @@ enum TemplateBuildRunner {
                     ev.issue("Template build: editor did not open for '\(name)'")
                 }
                 UI.sleep(0.8)
+                // Close the Make sheet so the next template starts from the Home tab.
+                UI.closeSheet(app)
+                UI.sleep(0.6)
                 continue
             }
             ev.note("Template build '\(name)' → editor subtitle: \(UI.editorSubtitle(app))")
