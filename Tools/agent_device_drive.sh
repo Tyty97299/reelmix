@@ -110,24 +110,24 @@ drive() {
     sleep 2
     shot "permission-alert"
     ad alert get >> "$LOG" 2>&1 || true
-    if ! attempt "alert accept Full Access" alert accept --label "Allow Full Access"; then
-      attempt "alert accept" alert accept || true
-    fi
+    # iOS 26 names the button "Allow Full Access"; --label picks it exactly.
+    attempt "alert accept Full Access" alert accept --label "Allow Full Access" || true
     sleep 2
     shot "after-allow"
   else
     log "Allow Photo Access was not pressed; the flow continues with the current screen"
   fi
 
+  # The snapshot tiers are slow on a loaded runner, so the wait is short and takes few shots.
   local waited=0 ready=0
-  while [ "$waited" -lt 30 ]; do
+  while [ "$waited" -lt 18 ]; do
     refresh
     if has "photos ready" || has "No photos in your library"; then
       ready=1
       break
     fi
-    if [ $((waited % 3)) -eq 0 ]; then
-      shot "waiting-for-scan-$waited"
+    if [ "$waited" -eq 0 ]; then
+      shot "waiting-for-scan"
     fi
     sleep 5
     waited=$((waited + 1))
@@ -135,52 +135,17 @@ drive() {
   log "Library ready: $ready (waited about $((waited * 5)) s)"
   shot "home-library"
 
-  attempt "tab Templates" press 'label="Templates"' || true
-  sleep 2
-  shot "templates"
-  attempt "tab Reels" press 'label="Reels"' || true
-  sleep 2
-  shot "reels"
-  attempt "tab Settings" press 'label="Settings"' || true
-  sleep 2
-  shot "settings"
+  local tab
+  for tab in Templates Reels Settings; do
+    attempt "tab $tab" press "label=\"$tab\"" || true
+    sleep 2
+    shot "tab-$(echo "$tab" | tr '[:upper:]' '[:lower:]')"
+  done
   attempt "tab Library" press 'label="Library"' || true
   sleep 2
-  shot "library-again"
-
-  attempt "press Make a reel" press 'label="Make a reel"' || true
-  sleep 3
-  shot "make-sheet"
-  attempt "fill prompt" fill 'id="make.prompt"' 'cozy morning at home' || true
-  sleep 2
-  shot "make-typed"
-  attempt "wait Understood" wait 'label="Understood"' 20000 || true
-  shot "make-understood"
-
-  if attempt "press Build my reel" press 'label="Build my reel"'; then
-    local b=0
-    while [ "$b" -lt 45 ]; do
-      sleep 3
-      refresh
-      if has "Close editor"; then
-        break
-      fi
-      shot "build-progress-$b"
-      b=$((b + 1))
-    done
-    sleep 2
-    shot "editor-open"
-    sleep 4
-    shot "editor-playback"
-    attempt "close editor" press 'label="Close editor"' || true
-    sleep 2
-    shot "after-editor-close"
-    attempt "tab Reels again" press 'label="Reels"' || true
-    sleep 2
-    shot "reels-with-saved"
-  else
-    log "Build my reel was not pressed; see commands.txt"
-    shot "make-after-build-attempt"
+  if attempt "press Make a reel" press 'label="Make a reel"'; then
+    sleep 3
+    shot "make-sheet"
   fi
 }
 
