@@ -254,8 +254,19 @@ final class BuildExportTests: XCTestCase {
             UI.dragUp(app, fraction: 0.42)
         }
         if foundExport {
-            let saved = UI.waitLabelContains(app, "Saved to Photos", timeout: 40)
-            UI.sleep(0.6)
+            // Rendering and saving a 1080x1920 video to Photos can take minutes on a
+            // busy simulator. Wait for the app's own saved status, or for the share
+            // sheet that opens right after the save finishes.
+            let savedText = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Saved to Photos")).firstMatch
+            let sheetClose = app.buttons["Close"].firstMatch
+            let deadline = Date().addingTimeInterval(300)
+            var saved = false
+            while Date() < deadline {
+                if savedText.exists || sheetClose.exists { saved = true; break }
+                if app.alerts.firstMatch.exists { break }
+                UI.sleep(1.0)
+            }
+            UI.sleep(0.8)
             ev.shot("editor-export-after-save", app: app)
             if saved {
                 ev.note("Export saved the video to Photos")
@@ -272,6 +283,11 @@ final class BuildExportTests: XCTestCase {
             }
             UI.sleep(1.2)
             ev.shot("editor-after-share", app: app)
+            // The export card with "Saved to Photos" and the "Share again" chip can be
+            // below the fold: scroll to it before looking for the chip.
+            for _ in 0..<6 where !app.buttons["Share again"].firstMatch.exists {
+                UI.dragUp(app, fraction: 0.3)
+            }
             if UI.tapAny(app, "Share again", timeout: 2) {
                 UI.sleep(2.2)
                 ev.shot("share-sheet-again", app: app)
