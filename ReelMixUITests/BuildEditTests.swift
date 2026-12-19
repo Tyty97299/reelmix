@@ -160,7 +160,17 @@ final class BuildEditTests: XCTestCase {
                 UI.dragUp(app, fraction: 0.45)
                 UI.sleep(0.35)
                 ev.shot("slot-bottom", app: app)
-                if UI.tapAny(app, "Remove shot", timeout: 2) {
+                let removeButton = app.buttons["Remove shot"].firstMatch
+                if removeButton.exists && !removeButton.isEnabled {
+                    // A reel needs at least one shot: the button is shown disabled.
+                    ev.note("Shot editor: Remove shot is disabled with one shot (as designed)")
+                    ev.shot("slot-remove-disabled", app: app)
+                    if UI.tapAny(app, "Done", timeout: 2) {
+                        UI.sleep(1.0)
+                    } else {
+                        ev.issue("Shot editor: Done button not found")
+                    }
+                } else if UI.tapAny(app, "Remove shot", timeout: 2) {
                     _ = UI.waitLabel(app, "Editor", timeout: 6)
                     UI.sleep(1.2)
                     ev.shot("editor-after-remove", app: app)

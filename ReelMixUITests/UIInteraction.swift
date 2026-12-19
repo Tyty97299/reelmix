@@ -164,13 +164,18 @@ extension UI {
     /// also puts the keyboard away.
     static func dismissKeyboard(_ app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
-        let toolbarDone = app.buttons["Done"].firstMatch
-        if toolbarDone.exists && toolbarDone.isHittable {
-            toolbarDone.tap()
+        let keyboard = app.keyboards.firstMatch.frame
+        // Only a Done button that belongs to the keyboard's own toolbar, just above
+        // the keys. A sheet can have its own Done button in its header (the shot
+        // editor does), and tapping that one closes the whole sheet.
+        let doneButtons = app.buttons.matching(NSPredicate(format: "label ==[c] 'Done'")).allElementsBoundByIndex
+        for button in doneButtons where button.exists && button.isHittable && button.isEnabled
+            && button.frame.minY >= keyboard.minY - 110 && button.frame.maxY <= keyboard.minY + 4 {
+            button.tap()
             sleep(0.35)
+            break
         }
         guard app.keyboards.firstMatch.exists else { return }
-        let keyboard = app.keyboards.firstMatch.frame
         let height = max(1, app.frame.height)
         // Start the drag well above the keyboard. Make, Editor and the shot editor
         // keep their bottom action bar just above the keyboard, and a drag that
@@ -311,7 +316,18 @@ extension UI {
                 }
             }
             guard attempt < 7 else { break }
-            dragDown(app, fraction: 0.55)
+            // Scroll the sheet back up by dragging in the left screen margin (the
+            // sheets inset their cards 20 pt). A drag that starts on the photo count
+            // slider, a switch or a chip row does not scroll the sheet: the Make
+            // sheet puts the slider right in the middle of the screen for some
+            // requests, and a drag there left the Close button out of reach.
+            if !app.keyboards.firstMatch.exists {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.30))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.77))
+                start.press(forDuration: 0.05, thenDragTo: end)
+            } else {
+                dragDown(app, fraction: 0.55)
+            }
             sleep(0.25)
         }
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
