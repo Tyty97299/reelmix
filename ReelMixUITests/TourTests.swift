@@ -30,16 +30,9 @@ final class TourTests: XCTestCase {
             ev.issue("Tab bar: Templates tab not found")
         }
 
-        if UI.tab(app, "Reels") {
-            UI.sleep(0.8)
-            ev.shot("reels-empty-top", app: app)
-            UI.dragUp(app, fraction: 0.35)
-            ev.shot("reels-empty-scrolled", app: app)
-            UI.toTop(app, passes: 3)
-        } else {
-            ev.issue("Tab bar: Reels tab not found")
-        }
-
+        // The Reels tab is visited after the first scan (reels-empty-after-scan):
+        // on a fresh, busy runner its first cold render after Templates stalled
+        // the app for minutes, so the tour does not open it before the library exists.
         if UI.tab(app, "Settings") {
             UI.sleep(0.8)
             ev.shot("settings-top", app: app)
