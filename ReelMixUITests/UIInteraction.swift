@@ -164,13 +164,18 @@ extension UI {
     /// also puts the keyboard away.
     static func dismissKeyboard(_ app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
-        let toolbarDone = app.buttons["Done"].firstMatch
-        if toolbarDone.exists && toolbarDone.isHittable {
-            toolbarDone.tap()
+        let keyboard = app.keyboards.firstMatch.frame
+        // Only a Done button that belongs to the keyboard's own toolbar, just above
+        // the keys. A sheet can have its own Done button in its header (the shot
+        // editor does), and tapping that one closes the whole sheet.
+        let doneButtons = app.buttons.matching(NSPredicate(format: "label ==[c] 'Done'")).allElementsBoundByIndex
+        for button in doneButtons where button.exists && button.isHittable && button.isEnabled
+            && button.frame.minY >= keyboard.minY - 110 && button.frame.maxY <= keyboard.minY + 4 {
+            button.tap()
             sleep(0.35)
+            break
         }
         guard app.keyboards.firstMatch.exists else { return }
-        let keyboard = app.keyboards.firstMatch.frame
         let height = max(1, app.frame.height)
         // Start the drag well above the keyboard. Make, Editor and the shot editor
         // keep their bottom action bar just above the keyboard, and a drag that
