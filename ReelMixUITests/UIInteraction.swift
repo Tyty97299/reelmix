@@ -60,11 +60,18 @@ extension UI {
                     return true
                 }
                 let frame = button.frame
-                let y = min(max(frame.midY, 150), app.frame.height - 170)
-                if frame.minX < app.frame.minX {
-                    dragRight(app, atY: y)
+                let screen = app.frame
+                // After scrolling, a chip row can sit at the top or bottom edge of
+                // the screen. Move the sheet first so the row is inside the screen;
+                // a sideways drag at the screen edge does not reach the chips.
+                if frame.midY < 150 {
+                    dragDown(app, fraction: 0.3)
+                } else if frame.midY > screen.height - 190 {
+                    dragUp(app, fraction: 0.3)
+                } else if frame.minX < screen.minX {
+                    dragRight(app, atY: frame.midY)
                 } else {
-                    dragLeft(app, atY: y)
+                    dragLeft(app, atY: frame.midY)
                 }
             } else {
                 dragUp(app, fraction: 0.2)
@@ -282,6 +289,13 @@ extension UI {
     /// Closes the current sheet and opens the Make sheet again from Home.
     @discardableResult
     static func reopenMake(_ app: XCUIApplication, context: String = "") -> Bool {
+        // A build that finished after a cancel attempt opens the editor instead of
+        // the Make sheet. Close the editor first so Make a reel is on screen again.
+        let closeEditorButton = app.buttons["Close editor"].firstMatch
+        if closeEditorButton.exists && closeEditorButton.isHittable {
+            _ = closeEditor(app)
+            sleep(1.0)
+        }
         closeSheet(app)
         sleep(0.5)
         if tapAny(app, "Make a reel", timeout: 4) {
