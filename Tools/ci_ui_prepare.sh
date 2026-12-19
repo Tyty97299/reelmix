@@ -21,3 +21,45 @@ if [ -n "$APPEARANCE" ]; then
   echo "Setting appearance to $APPEARANCE"
   xcrun simctl ui "$UDID" appearance "$APPEARANCE"
 fi
+
+# Later steps call `xcodebuild` through PATH. Install a small wrapper that runs the
+# real xcodebuild and retries once when the UI test runner does not start on the
+# simulator ("Failed to initialize for UI testing": a simulator infrastructure
+# timeout, not a test failure). The workflow itself does not change.
+mkdir -p ui-evidence/.bin
+cat > ui-evidence/.bin/xcodebuild <<'SHIM'
+#!/usr/bin/env bash
+# Wrapper around the real xcodebuild for `test-without-building` only.
+REAL="/usr/bin/xcodebuild"
+if [ ! -x "$REAL" ]; then REAL="/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild"; fi
+LOG="/tmp/xcodebuild-shim.log"
+case " $* " in
+  *" test-without-building "*)
+    "$REAL" "$@" 2>&1 | tee "$LOG"
+    rc=${PIPESTATUS[0]}
+    if [ "$rc" -ne 0 ] && grep -q "Failed to initialize for UI testing" "$LOG"; then
+      echo "The UI test runner did not start on the simulator (simulator infrastructure timeout). Rebooting the simulator and running the test once more."
+      UDID=""
+      for arg in "$@"; do
+        case "$arg" in
+          platform=iOS\ Simulator,id=*) UDID="${arg##*id=}" ;;
+        esac
+      done
+      if [ -n "$UDID" ]; then
+        xcrun simctl shutdown "$UDID" || true
+        sleep 5
+        xcrun simctl boot "$UDID" || true
+        xcrun simctl bootstatus "$UDID" -b || true
+      fi
+      "$REAL" "$@"
+      exit $?
+    fi
+    exit "$rc"
+    ;;
+esac
+exec "$REAL" "$@"
+SHIM
+chmod +x ui-evidence/.bin/xcodebuild
+if [ -n "${GITHUB_PATH:-}" ]; then
+  echo "$PWD/ui-evidence/.bin" >> "$GITHUB_PATH"
+fi
