@@ -103,7 +103,7 @@ final class PermissionTests: XCTestCase {
         let second = UI.launch([])
         UI.sleep(2.4)
         ev.shot("relaunch-top", app: second)
-        if let allow = UI.hittableButton(app: second, labels: ["Allow Photo Access"]) {
+        if let allow = UI.hittableButton(second, labels: ["Allow Photo Access"]) {
             allow.tap()
             UI.sleep(1.3)
             ev.shot("permission-alert-second", app: second, treeApp: UI.springboard)
@@ -137,7 +137,7 @@ final class PermissionTests: XCTestCase {
             UI.dragUp(app, fraction: 0.42)
             UI.sleep(0.35)
             ev.shot("home-allowed-scrolled", app: second)
-            UI.toTop(app: second, passes: 6)
+            UI.toTop(second, passes: 6)
         } else if second.buttons["Open Settings"].exists {
             ev.note("After relaunch the app stayed denied (iOS remembered the deny), as expected on iOS 18+")
             ev.shot("relaunch-denied", app: second)
