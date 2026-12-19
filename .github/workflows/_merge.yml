@@ -32,6 +32,6 @@ jobs:
           test -z "$(git diff --cached --name-only origin/main -- .github/workflows/)"
           echo "--- files changed vs origin/main in total:"
           git diff --cached --name-status origin/main | head -60
-          git commit -q -m "ReelMix 1.2.0: keyboard Done tap only on the keyboard toolbar, single-shot removal note, scroll up for the instruction field, docs"
+          git commit -q -m "ReelMix 1.2.0: keyboard Done tap only on the keyboard toolbar, single-shot removal note, scroll up for the instruction field, retry the UI test shard once when the simulator runner does not start, docs"
           git show --stat --oneline HEAD | head -50
           git push origin HEAD:main
