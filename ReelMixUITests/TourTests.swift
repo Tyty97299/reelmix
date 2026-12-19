@@ -88,10 +88,12 @@ final class TourTests: XCTestCase {
 
         var scanningShots = 0
         var ready = false
-        let deadline = Date().addingTimeInterval(150)
+        // The first scan of 42 photos can take over two minutes on a busy CI runner, and
+        // every screenshot in the loop slows it down, so the budget is generous.
+        let deadline = Date().addingTimeInterval(300)
         while Date() < deadline {
             if app.staticTexts["Scanning your library"].exists {
-                if scanningShots < 40 {
+                if scanningShots < 24 {
                     scanningShots += 1
                     ev.shot("scanning-\(scanningShots)", app: app)
                 }
@@ -106,7 +108,7 @@ final class TourTests: XCTestCase {
             UI.sleep(0.5)
         }
         ev.note("Scan finished: \(ready), scanning screenshots: \(scanningShots)")
-        if !ready { ev.issue("Library scan did not finish within 150 seconds") }
+        if !ready { ev.issue("Library scan did not finish within 300 seconds") }
         UI.sleep(1.8)
         ev.shot("home-authorized-top", app: app)
         ev.hero("Home")
