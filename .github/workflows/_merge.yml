@@ -32,6 +32,6 @@ jobs:
           test -z "$(git diff --cached --name-only origin/main -- .github/workflows/)"
           echo "--- files changed vs origin/main in total:"
           git diff --cached --name-status origin/main | head -60
-          git commit -q -m "ReelMix 1.2.0: patient photo permission alert handling, faster alert button lookup, docs"
+          git commit -q -m "ReelMix 1.2.0: patient photo permission alert, faster alert button lookup, longer export save wait, docs"
           git show --stat --oneline HEAD | head -50
           git push origin HEAD:main
