@@ -14,5 +14,8 @@ jobs:
         with:
           ref: v1.2.0-ui-next
           fetch-depth: 0
-      - name: Test step
-        run: echo hello
+      - name: Test multi line
+        run: |
+          set -euo pipefail
+          echo "hello"
+          echo "$(wc -c < /etc/hostname)"
