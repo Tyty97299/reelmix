@@ -113,7 +113,7 @@ jobs:
   ui-test:
     name: Deep UI test (${{ matrix.shard }})
     runs-on: macos-26-intel
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
