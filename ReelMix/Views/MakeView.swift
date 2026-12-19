@@ -60,7 +60,7 @@ struct MakeView: View {
                 .frame(maxWidth: Theme.Layout.maxContentWidth)
                 .frame(maxWidth: .infinity)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.immediately)
             .scrollIndicators(.hidden)
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
 

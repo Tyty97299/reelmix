@@ -60,7 +60,7 @@ struct EditorView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.immediately)
 
             if let progress = model.buildProgress {
                 BuildProgressView(progress: progress, onCancel: { model.cancelBuild() })

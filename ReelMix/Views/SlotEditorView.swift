@@ -58,7 +58,7 @@ struct SlotEditorView: View {
                     .padding(.bottom, 20)
                 }
                 .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
+                .scrollDismissesKeyboard(.immediately)
             }
             .navigationTitle("Shot \(index + 1)")
             .navigationBarTitleDisplayMode(.inline)

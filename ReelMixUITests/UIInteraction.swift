@@ -157,28 +157,25 @@ extension UI {
         dismissKeyboard(app)
     }
 
-    /// Hides the software keyboard: taps its Done key, then drags above the keyboard.
+    /// Hides the software keyboard quickly. The multi-line prompt fields keep the
+    /// keyboard's own Done key as a newline key, so the wait is bounded: one toolbar
+    /// Done tap if it is showing, then one short drag above the keyboard. Make, Editor
+    /// and the Shot editor use .scrollDismissesKeyboard(.immediately), so that drag
+    /// also puts the keyboard away.
     static func dismissKeyboard(_ app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
-        for label in ["Done", "done", "return", "Return", "hide keyboard", "Hide keyboard"] {
-            // The keyboard toolbar Done sits in the app hierarchy; the return key sits inside the keyboard.
-            for key in [app.keyboards.buttons[label].firstMatch, app.buttons[label].firstMatch] {
-                if key.exists && key.isHittable {
-                    key.tap()
-                    sleep(0.5)
-                    if !app.keyboards.firstMatch.exists { return }
-                }
-            }
+        let toolbarDone = app.buttons["Done"].firstMatch
+        if toolbarDone.exists && toolbarDone.isHittable {
+            toolbarDone.tap()
+            sleep(0.35)
         }
-        for _ in 0..<2 {
-            guard app.keyboards.firstMatch.exists else { return }
-            let keyboard = app.keyboards.firstMatch.frame
-            let y = max(0.18, (keyboard.minY - 80) / app.frame.height)
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: max(0.06, y - 0.14)))
-            start.press(forDuration: 0.05, thenDragTo: end)
-            sleep(0.45)
-        }
+        guard app.keyboards.firstMatch.exists else { return }
+        let keyboard = app.keyboards.firstMatch.frame
+        let y = max(0.18, (keyboard.minY - 80) / app.frame.height)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: max(0.06, y - 0.14)))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        sleep(0.4)
     }
 
     // MARK: - Permissions
@@ -187,7 +184,8 @@ extension UI {
         for board in [springboard, app] {
             let buttons = board.buttons.allElementsBoundByIndex.filter { $0.exists }
             for button in buttons {
-                let label = button.label.lowercased()
+                // iOS writes "Don’t Allow" with a typographic apostrophe (U+2019).
+                let label = button.label.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
                 if allow {
                     if label.contains("full access") || label.contains("all photos") { return button }
                 } else {
