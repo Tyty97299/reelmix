@@ -14,8 +14,7 @@ jobs:
         with:
           ref: v1.2.0-ui-next
           fetch-depth: 0
-      - name: Test multi line
+      - name: Test url string
         run: |
           set -euo pipefail
-          echo "hello"
-          echo "$(wc -c < /etc/hostname)"
+          echo "https://dpaste.com/7KQ8NY7RD.txt"
