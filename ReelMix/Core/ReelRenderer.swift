@@ -213,7 +213,10 @@ enum ReelRenderer {
                     try Task.checkCancellation()
                     try await Task.sleep(nanoseconds: 2_000_000)
                     waited += 1
-                    if waited > 4000 { throw ReelRenderError.writer("The video writer stalled.") }
+                    // 2 ms per pass: wait about a minute before giving up. A busy
+                    // device (or a loaded simulator) can hold the encoder back for
+                    // many seconds; the progress view keeps showing "Estimating...".
+                    if waited > 30_000 { throw ReelRenderError.writer("The video writer stalled.") }
                 }
 
                 try autoreleasepool {

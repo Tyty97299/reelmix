@@ -14,7 +14,11 @@ final class BuildEditTests: XCTestCase {
         let deadline = Date().addingTimeInterval(maxSeconds)
         while Date() < deadline {
             if app.buttons["Close editor"].exists && app.staticTexts["Editor"].exists { return true }
-            if app.alerts.firstMatch.exists { return false }
+            if app.alerts.firstMatch.exists {
+                ev.note("Build alert: \(UI.alertText(app.alerts.firstMatch))")
+                _ = UI.tapAlertButton(app, "OK")
+                return false
+            }
             if Date().timeIntervalSince(lastShot) > 0.9 && shots < maxShots {
                 shots += 1
                 lastShot = Date()

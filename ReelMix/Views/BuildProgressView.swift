@@ -92,14 +92,21 @@ struct BuildProgressView: View {
                         .font(Theme.TypeScale.caption)
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-
-                    if let onCancel {
-                        SecondaryButton(title: "Cancel build", systemImage: "xmark", action: onCancel)
-                    }
                 }
                 .padding(Theme.Space.screen)
                 .frame(maxWidth: Theme.Layout.maxContentWidth)
                 .frame(maxWidth: .infinity)
+            }
+            // Keep Cancel build on screen. At the end of the scrolled content it sat
+            // below the fold, so a user had to scroll down to stop a build.
+            .safeAreaInset(edge: .bottom) {
+                if let onCancel {
+                    SecondaryButton(title: "Cancel build", systemImage: "xmark", action: onCancel)
+                        .padding(.horizontal, Theme.Space.screen)
+                        .padding(.vertical, Theme.Space.small)
+                        .frame(maxWidth: Theme.Layout.maxContentWidth)
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
         .interactiveDismissDisabled()

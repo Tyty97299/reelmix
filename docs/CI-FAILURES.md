@@ -95,3 +95,27 @@ Every GitHub Actions failure notice is written here with what failed and how to 
 | Run | UTC | Workflow | Failed step | What failed and how to fix |
 | --- | --- | --- | --- | --- |
 | 50492649980 | 13:28 | Build, test and release (main) | Deep UI test (prompts) | 53 shots, 6 issues; the test finished in 36 minutes (the round-5 and round-6 keyboard and adjust fixes work: the prompt cards, the 2026 recap controls and the adjust section all ran). Two issues "Make: Make a reel button not found after closing the sheet" (prompt 'martinique' and Martinique trip): `UI.closeSheet` dragged down at mid-screen, which landed on the photo count slider for those two requests, so the sheet never scrolled back and its Close button stayed out of reach. Round 13: `closeSheet` drags in the left screen margin (inside the 20 pt card inset) when no keyboard is up. "Make: Cancel build button was not tappable": the quick chip build finished during the screenshot and the editor opened instead. Round 13: the test taps Cancel build at once (no screenshot first), and when the editor opened instead it notes that, takes `chip-build-editor-open` and closes the editor. The third "Make a reel" issue (reference video) and "Make: Reference Photos button not found" came from the same chain (the test was on the editor, not on the Make sheet) and are fixed by the two changes above. |
+
+### 2026-12-19 - main (round 14, after run 50509996442)
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50509996442 | 16:17 | Build, test and release (main) | Deep UI test (editor) | 6 shots, 1 issue: `Editor flow: the editor did not open after Build my reel`. Shot `editor-flow-no-editor` shows the app alert "Couldn't make that reel - The video writer stalled.": the build reached 32 % (frame 8 of 54) on a loaded runner, then the encoder held back `isReadyForMoreMediaData`. The renderer's watchdog gave up after 4000 passes of 2 ms (about 8 s). Round 14: `ReelRenderer` now waits 30000 passes (about a minute) before it reports a stall, so a busy device or simulator can catch up while the progress view shows "Estimating...". The test's `waitForBuildEnd` now writes an alert's text to the notes and closes it. |
+
+### 2026-12-19 - main (round 15, after run 50509996442)
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50509996442 | 16:17 | Build, test and release (main) | Deep UI test (prompts) | 95 shots (the loop, the no-match alert and the Martinique block passed), 4 issues. (1) `template chip 'City Beat' was not reachable`: the Template chip row sat at the top edge of the screen after scrolling, and `tapChip` dragged sideways at a fixed y that missed the row. `tapChip` now drags the sheet down or up first when the chip row is within 150 pt of the top or bottom edge. (2) `Cancel build button was not tappable`: the button was the last item inside the progress scroll view, below the fold. `BuildProgressView` now pins Cancel build to the bottom of the screen with `safeAreaInset`. (3) `Make a reel button not found after closing the sheet (reference video)` and (4) `Reference Photos button not found`: the quick-chip build finished while the Cancel tap was being retried, so the editor opened and `reopenMake` searched the editor screen for the Make sheet. `reopenMake` now closes the editor first with `closeEditor`. |
+
+### 2026-12-19 - main (round 16, after run 50509996442)
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50509996442 | 16:17 | Build, test and release (main) | Deep UI test (edges) | 26 shots, test aborted at `UIInteraction.swift:309` with `Failed to determine hittability`. The quick build was still running (note: "Cancel build was no longer available") and the test went straight into `closeSheet`, which asks XCUITest for hittability while the progress view was busy. Round 16: `ControlsTests` now waits for the "Making your reel" overlay to go away before it closes the sheet. Round 15 also pins Cancel build on screen, so the cancel tap now succeeds instead of falling into this branch. |
+
+### 2026-12-19 - main (round 17, after run 50509996442)
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50509996442 | 16:17 | Build, test and release (main) | Deep UI test (empty) | The round 11/12 `xcodebuild` retry shim worked: the test ran and 7 shots were saved (empty home, templates, reels, settings attempt). After `Templates` and `Reels`, tapping `Settings` never rendered: the app stopped answering accessibility snapshots (`UIInteraction.swift:166 Failed to get matching snapshots: Timed out while evaluating UI query`, then tear down at 942 s). This is the same simulator stall `TourTests` hit in run 50472566402 after fast tab switches right after launch. Round 17: `EmptyLibraryTests` opens Settings first (right after Templates) and visits Reels last, after the Make-sheet checks, with a longer pause after the tap. |

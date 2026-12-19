@@ -36,12 +36,8 @@ final class EmptyLibraryTests: XCTestCase {
             UI.sleep(0.3)
             ev.shot("empty-templates-scrolled", app: app)
         }
-        if UI.tab(app, "Reels") {
-            UI.sleep(0.9)
-            ev.shot("empty-reels", app: app)
-        }
         if UI.tab(app, "Settings") {
-            UI.sleep(0.9)
+            UI.sleep(1.2)
             ev.shot("empty-settings-top", app: app)
             UI.dragUp(app, fraction: 0.45)
             UI.sleep(0.3)
@@ -113,6 +109,15 @@ final class EmptyLibraryTests: XCTestCase {
             } else {
                 ev.issue("Empty library: Make a reel button not found")
             }
+        }
+        // The Reels tab is visited last. On a fresh, busy runner a fast run of tab
+        // switches (Templates, then Reels, then Settings right after launch) stalled
+        // the app's accessibility snapshots for minutes; this is the same stall
+        // TourTests saw and avoided by opening Reels later in the tour.
+        if UI.tab(app, "Reels") {
+            UI.sleep(1.5)
+            ev.shot("empty-reels", app: app)
+            UI.sleep(0.4)
         }
         ev.finish()
     }
