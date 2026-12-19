@@ -154,12 +154,28 @@ extension UI {
             field.typeText(text)
         }
         sleep(0.25)
+        dismissKeyboard(app)
     }
 
+    /// Hides the software keyboard: taps its Done key, then drags above the keyboard.
     static func dismissKeyboard(_ app: XCUIApplication) {
-        if app.keyboards.firstMatch.exists {
-            dragUp(app, fraction: 0.12)
-            sleep(0.35)
+        guard app.keyboards.firstMatch.exists else { return }
+        for label in ["done", "Done", "return", "Return", "hide keyboard", "Hide keyboard"] {
+            let key = app.keyboards.buttons[label].firstMatch
+            if key.exists && key.isHittable {
+                key.tap()
+                sleep(0.45)
+                if !app.keyboards.firstMatch.exists { return }
+            }
+        }
+        for _ in 0..<2 {
+            guard app.keyboards.firstMatch.exists else { return }
+            let keyboard = app.keyboards.firstMatch.frame
+            let y = max(0.18, (keyboard.minY - 80) / app.frame.height)
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: max(0.06, y - 0.14)))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            sleep(0.45)
         }
     }
 
@@ -183,7 +199,17 @@ extension UI {
         return nil
     }
 
-    static func answerPhotoAlert(allow: Bool, app: XCUIApplication, timeout: TimeInterval = 8.0) -> String {
+    /// Waits until the photo permission alert shows one of its buttons.
+    static func waitForPhotoAlert(allow: Bool, app: XCUIApplication, timeout: TimeInterval = 15.0) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if findAlertButton(allow: allow, app: app) != nil { return true }
+            sleep(0.3)
+        }
+        return false
+    }
+
+    static func answerPhotoAlert(allow: Bool, app: XCUIApplication, timeout: TimeInterval = 25.0) -> String {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if let button = findAlertButton(allow: allow, app: app) {
@@ -200,10 +226,18 @@ extension UI {
         sleep(1.2)
         if app.staticTexts["Make a new reel"].exists || app.staticTexts["No photos in your library"].exists { return }
         let allow = app.buttons["Allow Photo Access"].firstMatch
-        if allow.waitForExistence(timeout: 5) {
+        if allow.waitForExistence(timeout: 8) {
             allow.tap()
             sleep(0.9)
-            let tapped = answerPhotoAlert(allow: true, app: app)
+            var tapped = answerPhotoAlert(allow: true, app: app, timeout: 12)
+            if tapped.isEmpty && allow.exists && allow.isHittable {
+                // The system alert can take a while to show up on a busy runner. Tap again.
+                allow.tap()
+                tapped = answerPhotoAlert(allow: true, app: app, timeout: 25)
+            }
+            if tapped.isEmpty {
+                tapped = answerPhotoAlert(allow: true, app: app, timeout: 20)
+            }
             Evidence.shared.log("Permission alert button tapped: \(tapped.isEmpty ? "NONE" : tapped)")
             sleep(0.8)
         }
@@ -226,5 +260,48 @@ extension UI {
             sleep(0.5)
         }
         return app.staticTexts["Make a new reel"].exists || app.staticTexts["No photos in your library"].exists
+    }
+
+    /// Closes the current sheet and opens the Make sheet again from Home.
+    @discardableResult
+    static func reopenMake(_ app: XCUIApplication, context: String = "") -> Bool {
+        closeSheet(app)
+        sleep(0.5)
+        if tapAny(app, "Make a reel", timeout: 4) {
+            sleep(1.2)
+            return true
+        }
+        Evidence.shared.issue("Make: Make a reel button not found after closing the sheet\(context.isEmpty ? "" : " (\(context))")")
+        return false
+    }
+
+    /// Closes a sheet with its Close or Done button, or drags the sheet down.
+    static func closeSheet(_ app: XCUIApplication) {
+        for label in ["Close", "Done"] {
+            let matches = app.buttons.matching(NSPredicate(format: "label ==[c] %@", label)).allElementsBoundByIndex
+            if let hit = matches.first(where: { $0.exists && $0.isHittable }) {
+                hit.tap()
+                sleep(0.8)
+                return
+            }
+        }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        sleep(0.8)
+    }
+
+    /// iOS 26 shows a confirmation as a popover bubble with only the destructive
+    /// action inside. Its buttons are not exposed as separate accessibility
+    /// elements, so tap the middle of the bubble.
+    static func tapPopoverDestructive(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        sleep(0.9)
+    }
+
+    /// Dismisses a popover confirmation by tapping outside it.
+    static func dismissPopover(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        sleep(0.9)
     }
 }

@@ -51,12 +51,7 @@ final class AllTemplatesTests: XCTestCase {
             UI.dragUp(app, fraction: 0.5)
             UI.sleep(0.4)
             ev.shot("make-\(slug)-dates", app: app)
-            UI.toTop(app, passes: 5)
-            if !UI.tap(app, "Close", timeout: 2) {
-                ev.issue("Make: Close button not found for '\(name)'")
-                app.swipeDown()
-                UI.sleep(0.9)
-            }
+            UI.closeSheet(app)
             UI.sleep(0.5)
             ev.shot("templates-after-\(slug)", app: app)
         }

@@ -225,6 +225,7 @@ struct EditorView: View {
                 .font(Theme.TypeScale.body)
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1...3)
+                .accessibilityLabel("Describe your changes")
                 .padding(Theme.Space.small)
                 .chipSurface(cornerRadius: Theme.Radius.control)
             SecondaryButton(title: model.buildProgress != nil ? "Rebuilding..." : "Rebuild with this",

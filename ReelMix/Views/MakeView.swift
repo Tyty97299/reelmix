@@ -132,6 +132,7 @@ struct MakeView: View {
                 .focused($promptFocused)
                 .submitLabel(.done)
                 .onSubmit { promptFocused = false }
+                .accessibilityLabel("Describe your reel")
                 .padding(Theme.Space.small)
                 .chipSurface(cornerRadius: Theme.Radius.control)
             Text("Write it like you would say it. Hard rules like “no people” are never broken.")

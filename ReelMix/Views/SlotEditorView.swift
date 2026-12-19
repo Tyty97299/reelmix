@@ -286,6 +286,7 @@ struct SlotEditorView: View {
                 .font(Theme.TypeScale.body)
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1...2)
+                .accessibilityLabel("Lower caption")
                 .padding(Theme.Space.small)
                 .chipSurface(cornerRadius: Theme.Radius.control)
             Text("Text stays above the bottom 20% and left of the right 15% so TikTok controls never cover it.")

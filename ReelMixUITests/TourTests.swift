@@ -134,17 +134,33 @@ final class TourTests: XCTestCase {
             UI.dragUp(app, fraction: 0.45)
             UI.sleep(0.3)
             ev.shot("scan-sheet-bottom", app: app)
-            UI.toTop(app, passes: 5)
-            UI.sleep(0.5)
-            ev.hero("Scan")
-            var guardCount = 0
-            while app.buttons["Cancel scan"].exists && guardCount < 80 {
-                UI.sleep(0.5)
-                guardCount += 1
+            // Do not drag down inside the sheet: that closes it. Use Done instead.
+            if UI.tap(app, "Done", timeout: 2) {
+                UI.sleep(0.8)
+            } else {
+                ev.issue("Scan sheet: Done button not found after details")
+                UI.closeSheet(app)
             }
-            if !UI.tap(app, "Done", timeout: 2) { ev.issue("Scan sheet: Done button not found after details") }
-            UI.sleep(0.8)
             ev.shot("home-after-scan-sheet", app: app)
+            if !UI.tapScanBanner(app).isEmpty {
+                UI.sleep(1.6)
+                var guardCount = 0
+                while app.buttons["Cancel scan"].exists && guardCount < 80 {
+                    UI.sleep(0.5)
+                    guardCount += 1
+                }
+                UI.sleep(0.7)
+                ev.shot("scan-sheet-reopened", app: app)
+                ev.hero("Scan")
+                if !UI.tap(app, "Done", timeout: 3) {
+                    ev.issue("Scan sheet: Done button not found on reopen")
+                    UI.closeSheet(app)
+                }
+                UI.sleep(0.8)
+                ev.shot("home-after-scan-hero", app: app)
+            } else {
+                ev.issue("Home: scan banner action not found for the Scan hero shot")
+            }
         } else {
             ev.issue("Home: scan banner action not found")
         }
@@ -165,9 +181,9 @@ final class TourTests: XCTestCase {
                 UI.dragUp(app, fraction: 0.45)
                 UI.sleep(0.3)
                 ev.shot("make-empty-hints", app: app)
-                UI.toTop(app, passes: 4)
-                if !UI.tap(app, "Close", timeout: 2) { ev.issue("Make sheet: Close button not found") }
-                UI.sleep(0.8)
+                UI.closeSheet(app)
+                UI.sleep(0.5)
+                ev.shot("reels-after-make-close", app: app)
             } else {
                 ev.issue("Reels empty state: Make a reel button not found")
             }
@@ -184,9 +200,9 @@ final class TourTests: XCTestCase {
                 UI.dragUp(app, fraction: 0.45)
                 UI.sleep(0.3)
                 ev.shot("make-from-home-chip-details", app: app)
-                UI.toTop(app, passes: 4)
-                if !UI.tap(app, "Close", timeout: 2) { ev.issue("Make sheet: Close button not found after Home chip") }
-                UI.sleep(0.8)
+                UI.closeSheet(app)
+                UI.sleep(0.5)
+                ev.shot("home-after-make-chip", app: app)
             } else {
                 ev.issue("Home hero: 2026 recap quick chip not found")
             }
@@ -199,8 +215,8 @@ final class TourTests: XCTestCase {
             if UI.tap(app, "Rebuild index", timeout: 2) {
                 UI.sleep(1.0)
                 ev.shot("settings-rebuild-confirm", app: app)
-                if !UI.tap(app, "Cancel", timeout: 2) { ev.issue("Rebuild index dialog: Cancel not found") }
-                UI.sleep(0.7)
+                // iOS 26 shows a popover bubble with only the destructive action. Tap outside it to cancel.
+                UI.dismissPopover(app)
                 ev.shot("settings-after-cancel", app: app)
             } else {
                 ev.issue("Settings: Rebuild index button not found")

@@ -87,6 +87,18 @@ final class BuildEditTests: XCTestCase {
             if UI.waitLabel(app, "Framing", timeout: 8) {
                 UI.sleep(2.5)
                 ev.shot("slot-top", app: app)
+                // Drag on the canvas while it is at the top of the sheet. A downward drag in the
+                // sheet's scroll view instead would dismiss the shot editor.
+                let canvas = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Framing canvas'")).firstMatch
+                if canvas.exists && canvas.isHittable {
+                    let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.64, dy: 0.58))
+                    start.press(forDuration: 0.05, thenDragTo: end)
+                    UI.sleep(0.5)
+                    ev.shot("slot-cropped-by-drag", app: app)
+                } else {
+                    ev.note("Shot editor: framing canvas was not hittable for a drag")
+                }
                 UI.dragUp(app, fraction: 0.38)
                 UI.sleep(0.4)
                 ev.shot("slot-framing-chips", app: app)
@@ -110,20 +122,10 @@ final class BuildEditTests: XCTestCase {
                 } else {
                     ev.issue("Shot editor: Zoom slider not found or not hittable")
                 }
-                UI.toTop(app, passes: 5)
-                let canvas = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Framing canvas'")).firstMatch
-                if canvas.exists && canvas.isHittable {
-                    let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                    let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.64, dy: 0.58))
-                    start.press(forDuration: 0.05, thenDragTo: end)
-                    UI.sleep(0.5)
-                    ev.shot("slot-cropped-by-drag", app: app)
-                } else {
-                    ev.note("Shot editor: framing canvas was not hittable for a drag")
-                }
-                UI.dragUp(app, fraction: 0.38)
-                UI.sleep(0.35)
-                if UI.tapAny(app, "Reset framing", timeout: 2) {
+                let resetButton = app.buttons["Reset framing"].firstMatch
+                if resetButton.exists && !resetButton.isHittable { UI.reveal(app, resetButton) }
+                if resetButton.exists && resetButton.isHittable {
+                    resetButton.tap()
                     UI.sleep(0.5)
                     ev.shot("slot-framing-reset", app: app)
                 } else {

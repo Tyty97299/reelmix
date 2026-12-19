@@ -24,7 +24,8 @@ final class MakePromptTests: XCTestCase {
         UI.dragUp(app, fraction: 0.45)
         UI.sleep(0.3)
         ev.shot("make-empty-bottom", app: app)
-        UI.toTop(app, passes: 5)
+        UI.reopenMake(app, context: "empty sheet")
+        ev.shot("make-reopened-top", app: app)
 
         let prompts: [(String, String)] = [
             ("cozy-morning", "cozy morning at home"),
@@ -73,7 +74,7 @@ final class MakePromptTests: XCTestCase {
             UI.dragUp(app, fraction: 0.46)
             UI.sleep(0.35)
             ev.shot("prompt-\(index + 1)-\(slug)-reference", app: app)
-            UI.toTop(app, passes: 6)
+            if !UI.reopenMake(app, context: "prompt '\(slug)'") { break }
         }
 
         // Trip that is not in the library: clear state, disabled build, trip card.
@@ -92,7 +93,7 @@ final class MakePromptTests: XCTestCase {
         ev.note("Build enabled for a missing trip: \(tripBuildEnabled)")
         if tripBuildEnabled { ev.issue("Make: Build my reel was enabled for a trip that is not in the library") }
         ev.shot("martinique-build-state", app: app)
-        UI.toTop(app, passes: 6)
+        UI.reopenMake(app, context: "Martinique trip")
 
         // Count stepper, slider, template chips and date window on the 2026 recap intent.
         UI.setPrompt(app, "2026 recap")
@@ -192,7 +193,7 @@ final class MakePromptTests: XCTestCase {
                 ev.shot("adjust-2026-after-date-picker", app: app)
             }
         }
-        UI.toTop(app, passes: 7)
+        UI.reopenMake(app, context: "adjust controls")
 
         // No-match alert: synthetic photos have no faces, so "only selfies" cannot match.
         UI.setPrompt(app, "only selfies")
@@ -231,8 +232,7 @@ final class MakePromptTests: XCTestCase {
         }
 
         // A quick-idea chip builds right away; cancel that build to test Cancel build.
-        if UI.tapAny(app, "Clear request", timeout: 2) { UI.sleep(0.5) }
-        UI.toTop(app, passes: 5)
+        UI.reopenMake(app, context: "quick chip")
         if UI.tapAny(app, "2026 recap", timeout: 3) {
             var started = false
             let startDeadline = Date().addingTimeInterval(12)
@@ -271,7 +271,7 @@ final class MakePromptTests: XCTestCase {
         }
 
         // Reference video buttons open system pickers (tested last because the pickers are system UI).
-        UI.toTop(app, passes: 6)
+        UI.reopenMake(app, context: "reference video")
         UI.dragUp(app, fraction: 0.46)
         UI.dragUp(app, fraction: 0.46)
         UI.dragUp(app, fraction: 0.46)

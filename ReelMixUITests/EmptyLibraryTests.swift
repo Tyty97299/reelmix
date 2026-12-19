@@ -47,9 +47,8 @@ final class EmptyLibraryTests: XCTestCase {
             if UI.openScanFromSettings(app) {
                 UI.sleep(1.5)
                 ev.shot("empty-scan-sheet-top", app: app)
-                UI.toTop(app, passes: 4)
-                _ = UI.tapAny(app, "Done", timeout: 3)
-                UI.sleep(0.8)
+                UI.closeSheet(app)
+                UI.sleep(0.5)
             } else {
                 ev.note("Empty library Settings: no scan sheet button")
             }
@@ -65,7 +64,7 @@ final class EmptyLibraryTests: XCTestCase {
                 UI.dragUp(app, fraction: 0.45)
                 UI.sleep(0.3)
                 ev.shot("empty-make-sheet-scrolled", app: app)
-                UI.toTop(app, passes: 5)
+                UI.reopenMake(app, context: "empty library")
                 UI.setPrompt(app, "cozy morning at home")
                 UI.sleep(0.4)
                 let understood = UI.waitLabel(app, "Understood", timeout: 25)
@@ -104,11 +103,8 @@ final class EmptyLibraryTests: XCTestCase {
                         ev.issue("Empty library: Build my reel did nothing and showed no alert")
                     }
                 }
-                UI.toTop(app, passes: 6)
-                if let close = app.buttons.matching(NSPredicate(format: "label == 'Close'")).allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
-                    close.tap()
-                    UI.sleep(0.8)
-                }
+                UI.closeSheet(app)
+                UI.sleep(0.5)
                 ev.shot("empty-home-final", app: app)
             } else {
                 ev.issue("Empty library: Make a reel button not found")

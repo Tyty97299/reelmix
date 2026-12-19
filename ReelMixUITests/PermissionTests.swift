@@ -36,9 +36,18 @@ final class PermissionTests: XCTestCase {
             ev.finish()
             return
         }
-        UI.sleep(1.3)
+        // The system alert can take several seconds to show on a busy runner.
+        let alertShown = UI.waitForPhotoAlert(allow: false, app: app, timeout: 15)
         ev.shot("permission-alert", app: app, treeApp: UI.springboard)
-        let denied = UI.answerPhotoAlert(allow: false, app: app)
+        var denied = UI.answerPhotoAlert(allow: false, app: app, timeout: alertShown ? 6 : 20)
+        if denied.isEmpty {
+            let again = app.buttons["Allow Photo Access"].firstMatch
+            if again.exists && again.isHittable {
+                again.tap()
+                UI.sleep(1.0)
+            }
+            denied = UI.answerPhotoAlert(allow: false, app: app, timeout: 25)
+        }
         ev.note("Denied permission with alert button: \(denied.isEmpty ? "NONE" : denied)")
         if denied.isEmpty { ev.issue("Permission alert did not show a deny button") }
         UI.sleep(1.5)
@@ -73,9 +82,8 @@ final class PermissionTests: XCTestCase {
             if UI.openScanFromSettings(app) {
                 UI.sleep(1.4)
                 ev.shot("scan-sheet-denied", app: app)
-                UI.toTop(app, passes: 4)
-                _ = UI.tapAny(app, "Done", timeout: 3)
-                UI.sleep(0.8)
+                UI.closeSheet(app)
+                UI.sleep(0.5)
             } else {
                 ev.note("Denied Settings: no scan sheet button")
             }
@@ -105,9 +113,17 @@ final class PermissionTests: XCTestCase {
         ev.shot("relaunch-top", app: second)
         if let allow = UI.hittableButton(second, labels: ["Allow Photo Access"]) {
             allow.tap()
-            UI.sleep(1.3)
+            let secondShown = UI.waitForPhotoAlert(allow: true, app: second, timeout: 15)
             ev.shot("permission-alert-second", app: second, treeApp: UI.springboard)
-            let allowed = UI.answerPhotoAlert(allow: true, app: second)
+            var allowed = UI.answerPhotoAlert(allow: true, app: second, timeout: secondShown ? 6 : 20)
+            if allowed.isEmpty {
+                let again = second.buttons["Allow Photo Access"].firstMatch
+                if again.exists && again.isHittable {
+                    again.tap()
+                    UI.sleep(1.0)
+                }
+                allowed = UI.answerPhotoAlert(allow: true, app: second, timeout: 25)
+            }
             ev.note("Second alert answered with: \(allowed.isEmpty ? "NONE" : allowed)")
             if allowed.isEmpty { ev.issue("Second permission alert did not show an allow button") }
             UI.sleep(1.0)

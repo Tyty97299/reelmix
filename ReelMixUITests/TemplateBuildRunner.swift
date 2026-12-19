@@ -43,9 +43,8 @@ enum TemplateBuildRunner {
             guard build.exists && build.isHittable && build.isEnabled else {
                 ev.shot("\(slug)-build-not-available", app: app)
                 ev.issue("Template build: Build my reel was not enabled for '\(name)'")
-                UI.toTop(app, passes: 6)
-                _ = UI.tapAny(app, "Close", timeout: 2)
-                UI.sleep(0.8)
+                UI.closeSheet(app)
+                UI.sleep(0.5)
                 continue
             }
             build.tap()

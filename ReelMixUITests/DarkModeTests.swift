@@ -51,9 +51,9 @@ final class DarkModeTests: XCTestCase {
                 UI.dragUp(app, fraction: 0.5)
                 UI.sleep(0.3)
                 ev.shot("dark-scan-sheet-scrolled", app: app)
-                UI.toTop(app, passes: 5)
-                _ = UI.tapAny(app, "Done", timeout: 3)
-                UI.sleep(0.8)
+                UI.closeSheet(app)
+                UI.sleep(0.5)
+                ev.shot("dark-after-scan-sheet", app: app)
             } else {
                 ev.issue("Dark: Open scan not found in Settings")
                 UI.toTop(app, passes: 6)
@@ -67,7 +67,8 @@ final class DarkModeTests: XCTestCase {
                 ev.shot("dark-make-empty", app: app)
                 UI.setPrompt(app, "cozy morning at home")
                 UI.sleep(0.4)
-                _ = UI.waitLabel(app, "Understood", timeout: 25)
+                let understoodCozy = UI.waitLabel(app, "Understood", timeout: 25)
+                if !understoodCozy { ev.issue("Dark: 'cozy morning at home' was not understood within 25 s") }
                 UI.sleep(0.3)
                 ev.shot("dark-make-prompt-top", app: app)
                 UI.dragUp(app, fraction: 0.46)
@@ -76,15 +77,19 @@ final class DarkModeTests: XCTestCase {
                 UI.dragUp(app, fraction: 0.46)
                 UI.sleep(0.35)
                 ev.shot("dark-make-prompt-reference", app: app)
-                UI.toTop(app, passes: 6)
+                // Close and reopen the sheet instead of dragging down, which would dismiss it.
+                UI.closeSheet(app)
+                UI.sleep(0.6)
+                if !UI.tapAny(app, "Make a reel", timeout: 4) {
+                    ev.issue("Dark: Make a reel not found after closing the sheet")
+                }
+                UI.sleep(1.3)
                 UI.setPrompt(app, "Golden Hour")
                 UI.sleep(0.4)
-                _ = UI.waitLabel(app, "Understood", timeout: 25)
+                let understoodGolden = UI.waitLabel(app, "Understood", timeout: 25)
+                if !understoodGolden { ev.issue("Dark: 'Golden Hour' was not understood within 25 s") }
                 UI.sleep(0.3)
-                UI.dragUp(app, fraction: 0.46)
-                UI.sleep(0.3)
-                UI.dragUp(app, fraction: 0.46)
-                UI.sleep(0.3)
+                ev.shot("dark-make-golden-top", app: app)
                 let build = app.buttons["Build my reel"].firstMatch
                 if build.exists && !build.isHittable { UI.reveal(app, build) }
                 if build.exists && build.isHittable && build.isEnabled {

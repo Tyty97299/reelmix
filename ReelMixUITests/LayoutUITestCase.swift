@@ -60,15 +60,18 @@ class LayoutUITestCase: XCTestCase {
                     ev.shot("\(label)-make-prompt-not-understood", app: app)
                     ev.issue("\(label): 'cozy morning at home' was not understood within 25 s")
                 }
-                UI.toTop(app, passes: 7)
+                // Close and reopen the Make sheet instead of dragging down, which would dismiss it.
+                UI.closeSheet(app)
+                UI.sleep(0.6)
+                if !UI.tapAny(app, "Make a reel", timeout: 4) {
+                    ev.issue("\(label): Make a reel not found after closing the sheet")
+                }
+                UI.sleep(1.2)
                 UI.setPrompt(app, "2026 recap")
                 UI.sleep(0.4)
                 _ = UI.waitLabel(app, "Understood", timeout: 25)
                 UI.sleep(0.3)
-                UI.dragUp(app, fraction: 0.46)
-                UI.sleep(0.3)
-                UI.dragUp(app, fraction: 0.46)
-                UI.sleep(0.3)
+                ev.shot("\(label)-make-2026-top", app: app)
                 let build = app.buttons["Build my reel"].firstMatch
                 if build.exists && !build.isHittable { UI.reveal(app, build) }
                 if build.exists && build.isHittable && build.isEnabled {

@@ -70,11 +70,25 @@ struct UI {
         return app.scrollViews.firstMatch
     }
 
+    /// Height of the visible area above the software keyboard (full height when no keyboard is up).
+    static func keyboardTop(_ app: XCUIApplication) -> CGFloat {
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists && keyboard.frame.height > 40 {
+            return keyboard.frame.minY
+        }
+        return app.frame.height
+    }
+
     static func dragUp(_ app: XCUIApplication, fraction: CGFloat = 0.5) {
+        dismissKeyboard(app)
         let scroll = mainScroll(app)
         if scroll.exists && scroll.frame.height > 120 {
-            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.82))
-            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: max(0.08, 0.82 - fraction * 0.9)))
+            let frame = scroll.frame
+            let area = max(120, min(frame.maxY, keyboardTop(app) - 16) - frame.minY)
+            let startY = frame.minY + area * 0.82
+            let endY = frame.minY + area * max(0.06, 0.82 - fraction * 0.9)
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: (startY - frame.minY) / frame.height))
+            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: (endY - frame.minY) / frame.height))
             start.press(forDuration: 0.05, thenDragTo: end)
         } else {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
@@ -85,10 +99,15 @@ struct UI {
     }
 
     static func dragDown(_ app: XCUIApplication, fraction: CGFloat = 0.6) {
+        dismissKeyboard(app)
         let scroll = mainScroll(app)
         if scroll.exists && scroll.frame.height > 120 {
-            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
-            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: min(0.92, 0.22 + fraction * 0.9)))
+            let frame = scroll.frame
+            let area = max(120, min(frame.maxY, keyboardTop(app) - 16) - frame.minY)
+            let startOffset = min(area * 0.22, area - 20)
+            let endOffset = min(area - 24, startOffset + fraction * 0.9 * area)
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startOffset / frame.height))
+            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endOffset / frame.height))
             start.press(forDuration: 0.05, thenDragTo: end)
         } else {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
