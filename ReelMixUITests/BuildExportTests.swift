@@ -194,15 +194,28 @@ final class BuildExportTests: XCTestCase {
             ev.shot("editor-update-missing", app: app)
         }
 
-        // Rebuild with words: 8 photos.
+        // Rebuild with words: 8 photos. The instruction card can sit above or below
+        // the current scroll position (after the template chips and playback frames
+        // the export card can be at the top with the words card just above it), so
+        // look in both directions.
         var foundInstruction = false
-        for _ in 0..<8 {
+        for _ in 0..<6 {
             let input = UI.input(app)
             if input.exists && input.isHittable {
                 foundInstruction = true
                 break
             }
-            UI.dragUp(app, fraction: 0.38)
+            UI.dragDown(app, fraction: 0.38)
+        }
+        if !foundInstruction {
+            for _ in 0..<8 {
+                let input = UI.input(app)
+                if input.exists && input.isHittable {
+                    foundInstruction = true
+                    break
+                }
+                UI.dragUp(app, fraction: 0.38)
+            }
         }
         if foundInstruction {
             if UI.typeInto(app, text: "8 photos") {
