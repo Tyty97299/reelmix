@@ -316,7 +316,18 @@ extension UI {
                 }
             }
             guard attempt < 7 else { break }
-            dragDown(app, fraction: 0.55)
+            // Scroll the sheet back up by dragging in the left screen margin (the
+            // sheets inset their cards 20 pt). A drag that starts on the photo count
+            // slider, a switch or a chip row does not scroll the sheet: the Make
+            // sheet puts the slider right in the middle of the screen for some
+            // requests, and a drag there left the Close button out of reach.
+            if !app.keyboards.firstMatch.exists {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.30))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.77))
+                start.press(forDuration: 0.05, thenDragTo: end)
+            } else {
+                dragDown(app, fraction: 0.55)
+            }
             sleep(0.25)
         }
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))

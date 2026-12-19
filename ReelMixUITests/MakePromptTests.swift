@@ -261,8 +261,9 @@ final class MakePromptTests: XCTestCase {
                 UI.sleep(0.25)
             }
             if started {
-                ev.shot("chip-build-start", app: app)
-                if UI.tapAny(app, "Cancel build", timeout: 3) {
+                // Tap Cancel build straight away, without a screenshot first: a quick
+                // chip build can finish in a few seconds and then the editor opens.
+                if UI.tapAny(app, "Cancel build", timeout: 2) {
                     UI.sleep(0.5)
                     ev.shot("chip-build-cancelled", app: app)
                     let gone = UI.waitGone(app, "Cancel build", timeout: 25)
@@ -274,7 +275,13 @@ final class MakePromptTests: XCTestCase {
                         _ = UI.tapAny(app, "Close editor", timeout: 3)
                         UI.sleep(0.8)
                     }
+                } else if UI.waitLabel(app, "Editor", timeout: 4) || app.buttons["Close editor"].exists {
+                    ev.note("Chip build finished before Cancel build could be tapped; the editor opened")
+                    ev.shot("chip-build-editor-open", app: app)
+                    if !UI.closeEditor(app) { ev.issue("Editor: Close editor button not found") }
+                    UI.sleep(0.8)
                 } else {
+                    ev.shot("chip-build-start", app: app)
                     ev.issue("Make: Cancel build button was not tappable")
                 }
             } else if app.buttons["Close editor"].exists {
