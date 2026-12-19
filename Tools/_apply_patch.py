@@ -3,16 +3,17 @@ import subprocess
 import sys
 import urllib.request
 
-URLS = ['https://dpaste.com/H3QA7TUWF.txt']
-SIZE = 6517
-SHA = 'b96ed05cc01d8d14fe0fb9c2328827e2866faa62323f714005f20b2bb8b3c833'
+URLS = ['https://dpaste.com/295RHAN4J.txt', 'https://dpaste.com/H3QA7TUWF.txt']
+SIZE = 3817
+SHA = 'ebdf147d04e7360e9e259ed452d5750f5e4823abe4bf16eddfdb83f5f9583f38'
 data = None
 for url in URLS:
     try:
         with urllib.request.urlopen(url, timeout=30) as response:
             data = response.read()
         print('downloaded', url, len(data), 'bytes')
-        break
+        if len(data) == SIZE and hashlib.sha256(data).hexdigest() == SHA:
+            break
     except Exception as error:
         print('download failed', url, error)
 if data is None:
