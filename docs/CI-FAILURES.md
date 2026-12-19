@@ -113,3 +113,9 @@ Every GitHub Actions failure notice is written here with what failed and how to 
 | Run | UTC | Workflow | Failed step | What failed and how to fix |
 | --- | --- | --- | --- | --- |
 | 50509996442 | 16:17 | Build, test and release (main) | Deep UI test (edges) | 26 shots, test aborted at `UIInteraction.swift:309` with `Failed to determine hittability`. The quick build was still running (note: "Cancel build was no longer available") and the test went straight into `closeSheet`, which asks XCUITest for hittability while the progress view was busy. Round 16: `ControlsTests` now waits for the "Making your reel" overlay to go away before it closes the sheet. Round 15 also pins Cancel build on screen, so the cancel tap now succeeds instead of falling into this branch. |
+
+### 2026-12-19 - main (round 17, after run 50509996442)
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50509996442 | 16:17 | Build, test and release (main) | Deep UI test (empty) | The round 11/12 `xcodebuild` retry shim worked: the test ran and 7 shots were saved (empty home, templates, reels, settings attempt). After `Templates` and `Reels`, tapping `Settings` never rendered: the app stopped answering accessibility snapshots (`UIInteraction.swift:166 Failed to get matching snapshots: Timed out while evaluating UI query`, then tear down at 942 s). This is the same simulator stall `TourTests` hit in run 50472566402 after fast tab switches right after launch. Round 17: `EmptyLibraryTests` opens Settings first (right after Templates) and visits Reels last, after the Make-sheet checks, with a longer pause after the tap. |
