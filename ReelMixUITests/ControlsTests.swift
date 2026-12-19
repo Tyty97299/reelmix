@@ -153,6 +153,12 @@ final class ControlsTests: XCTestCase {
                     }
                 } else {
                     ev.note("Cancel build was no longer available (build finished quickly)")
+                    // A progress view that is still working makes XCUITest queries fail
+                    // ("Failed to determine hittability"), so let the build end first.
+                    let overlayEnd = Date().addingTimeInterval(90)
+                    while Date() < overlayEnd && app.staticTexts["Making your reel"].exists {
+                        UI.sleep(0.6)
+                    }
                 }
                 // The build can finish while the progress overlay is too busy to
                 // answer queries; close the editor it opened before moving on.
