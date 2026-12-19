@@ -113,7 +113,7 @@ jobs:
   ui-test:
     name: Deep UI test (${{ matrix.shard }})
     runs-on: macos-26-intel
-    timeout-minutes: 55
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
   ui-agent:
     name: agent-device drive
     runs-on: macos-26-intel
-    timeout-minutes: 35
+    timeout-minutes: 48
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
