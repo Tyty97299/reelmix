@@ -284,17 +284,26 @@ extension UI {
     /// scrolls the sheet back to the top (a drag down only scrolls a long sheet) until
     /// the button is hittable, and drags the sheet down only as a last resort.
     static func closeSheet(_ app: XCUIApplication) {
-        let closeQuery = NSPredicate(format: "label ==[c] %@", "Close")
-        for attempt in 0..<6 {
+        // A scrolled sheet can push its Close button out of the accessibility tree,
+        // so try Close/Done before each scroll-to-top pass instead of giving up
+        // when the button cannot be found yet. A "Done" button in the lower half
+        // of the screen while a keyboard is up is the keyboard toolbar pill or its
+        // return key: it does not close a sheet.
+        for attempt in 0..<8 {
+            let keyboardUp = app.keyboards.firstMatch.exists
             for label in ["Close", "Done"] {
                 let matches = app.buttons.matching(NSPredicate(format: "label ==[c] %@", label)).allElementsBoundByIndex
-                if let hit = matches.first(where: { $0.exists && $0.isHittable }) {
+                if let hit = matches.first(where: { element in
+                    guard element.exists && element.isHittable else { return false }
+                    if label == "Done" && keyboardUp && element.frame.midY > app.frame.midY { return false }
+                    return true
+                }) {
                     hit.tap()
                     sleep(0.8)
                     return
                 }
             }
-            guard attempt < 5, app.buttons.matching(closeQuery).firstMatch.exists else { break }
+            guard attempt < 7 else { break }
             dragDown(app, fraction: 0.55)
             sleep(0.25)
         }
@@ -302,6 +311,27 @@ extension UI {
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
         start.press(forDuration: 0.05, thenDragTo: end)
         sleep(0.8)
+    }
+
+    /// The editor's Close button sits at the top of its scroll view, so it scrolls
+    /// off screen when the editor is scrolled down to the export card. Scroll back
+    /// to the top first, then tap it.
+    @discardableResult
+    static func closeEditor(_ app: XCUIApplication) -> Bool {
+        let close = app.buttons["Close editor"].firstMatch
+        for _ in 0..<6 {
+            if close.exists && close.isHittable {
+                close.tap()
+                return true
+            }
+            dragDown(app, fraction: 0.6)
+            sleep(0.25)
+        }
+        if close.exists && close.isHittable {
+            close.tap()
+            return true
+        }
+        return false
     }
 
     /// iOS 26 shows a confirmation as a popover bubble with only the destructive

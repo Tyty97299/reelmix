@@ -210,7 +210,7 @@ final class BuildEditTests: XCTestCase {
         }
 
         // Close the editor and check the saved reel appears on the Reels tab.
-        if !UI.tapAny(app, "Close editor", timeout: 3) {
+        if !UI.closeEditor(app) {
             ev.issue("Editor: Close editor button not found")
             app.terminate()
             _ = UI.launch([])

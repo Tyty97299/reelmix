@@ -289,7 +289,7 @@ final class BuildExportTests: XCTestCase {
         }
 
         // Close the editor, then delete every saved reel through the dialog.
-        if !UI.tapAny(app, "Close editor", timeout: 3) {
+        if !UI.closeEditor(app) {
             ev.issue("Export flow: Close editor button not found")
             app.terminate()
             _ = UI.launch([])
