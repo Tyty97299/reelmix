@@ -8,13 +8,30 @@ final class BuildExportTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    private func waitForBuildEnd(_ app: XCUIApplication, label: String, maxShots: Int, maxSeconds: TimeInterval = 260) -> Bool {
+    private func waitForBuildEnd(_ app: XCUIApplication, label: String, maxShots: Int, maxSeconds: TimeInterval = 260, retap: String? = nil) -> Bool {
         var shots = 0
         var lastShot = Date.distantPast
         let deadline = Date().addingTimeInterval(maxSeconds)
+        var taps = 1
+        var lastTap = Date()
         while Date() < deadline {
             if app.buttons["Close editor"].exists && app.staticTexts["Editor"].exists { return true }
-            if app.alerts.firstMatch.exists { return false }
+            if app.alerts.firstMatch.exists {
+                ev.note("Build alert: \(UI.alertText(app.alerts.firstMatch))")
+                _ = UI.tapAlertButton(app, "OK")
+                return false
+            }
+            // On a loaded runner the first tap can be lost: if no progress view, alert
+            // or editor shows up, tap the button again.
+            if let retap, taps < 3, Date().timeIntervalSince(lastTap) > 12,
+               !app.buttons["Cancel build"].exists {
+                let again = app.buttons[retap].firstMatch
+                if again.exists && again.isHittable && again.isEnabled {
+                    again.tap()
+                    taps += 1
+                    lastTap = Date()
+                }
+            }
             if Date().timeIntervalSince(lastShot) > 0.9 && shots < maxShots {
                 shots += 1
                 lastShot = Date()
@@ -50,7 +67,7 @@ final class BuildExportTests: XCTestCase {
                 if build.exists && !build.isHittable { UI.reveal(app, build) }
                 if build.exists && build.isHittable && build.isEnabled {
                     build.tap()
-                    if waitForBuildEnd(app, label: "export-setup-build", maxShots: 12) {
+                    if waitForBuildEnd(app, label: "export-setup-build", maxShots: 12, retap: "Build my reel") {
                         UI.sleep(2.2)
                         ev.shot("export-setup-editor", app: app)
                         if !UI.tapAny(app, "Close editor", timeout: 3) {
@@ -172,7 +189,7 @@ final class BuildExportTests: XCTestCase {
             UI.dragUp(app, fraction: 0.38)
         }
         if foundUpdate {
-            let returned = waitForBuildEnd(app, label: "update", maxShots: 40)
+            let returned = waitForBuildEnd(app, label: "update", maxShots: 40, retap: "Update preview")
             if returned {
                 UI.sleep(1.5)
                 ev.shot("editor-updated-at-bottom", app: app)
@@ -227,7 +244,7 @@ final class BuildExportTests: XCTestCase {
                 let rebuild = app.buttons["Rebuild with this"].firstMatch
                 if rebuild.exists && rebuild.isEnabled && rebuild.isHittable {
                     rebuild.tap()
-                    let returned = waitForBuildEnd(app, label: "rebuild", maxShots: 40)
+                    let returned = waitForBuildEnd(app, label: "rebuild", maxShots: 40, retap: "Rebuild with this")
                     if returned {
                         UI.sleep(1.5)
                         UI.toTop(app, passes: 4)
