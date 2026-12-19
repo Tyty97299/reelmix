@@ -1,7 +1,18 @@
-name: Probe
-on: workflow_dispatch
+name: Apply UI test fixes
+on:
+  push:
+    branches: [v1.2.0-ui-next]
+    paths:
+      - .github/workflows/_apply.yml
+permissions:
+  contents: write
 jobs:
-  p:
+  apply:
     runs-on: ubuntu-latest
     steps:
-      - run: echo probe
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.2.0-ui-next
+          fetch-depth: 0
+      - name: Test step
+        run: echo hello
