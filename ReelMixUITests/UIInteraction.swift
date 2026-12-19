@@ -275,15 +275,23 @@ extension UI {
         return false
     }
 
-    /// Closes a sheet with its Close or Done button, or drags the sheet down.
+    /// Closes a sheet: taps its Close or Done button when it is on screen, otherwise
+    /// scrolls the sheet back to the top (a drag down only scrolls a long sheet) until
+    /// the button is hittable, and drags the sheet down only as a last resort.
     static func closeSheet(_ app: XCUIApplication) {
-        for label in ["Close", "Done"] {
-            let matches = app.buttons.matching(NSPredicate(format: "label ==[c] %@", label)).allElementsBoundByIndex
-            if let hit = matches.first(where: { $0.exists && $0.isHittable }) {
-                hit.tap()
-                sleep(0.8)
-                return
+        let closeQuery = NSPredicate(format: "label ==[c] %@", "Close")
+        for attempt in 0..<6 {
+            for label in ["Close", "Done"] {
+                let matches = app.buttons.matching(NSPredicate(format: "label ==[c] %@", label)).allElementsBoundByIndex
+                if let hit = matches.first(where: { $0.exists && $0.isHittable }) {
+                    hit.tap()
+                    sleep(0.8)
+                    return
+                }
             }
+            guard attempt < 5, app.buttons.matching(closeQuery).firstMatch.exists else { break }
+            dragDown(app, fraction: 0.55)
+            sleep(0.25)
         }
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))

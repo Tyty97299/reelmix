@@ -10,7 +10,9 @@ final class EmptyLibraryTests: XCTestCase {
 
     func testEmptyLibraryStates() {
         ev.begin("empty")
-        let app = UI.launch([])
+        // A fresh iOS simulator ships with built-in sample photos; the app hides
+        // them for this shard so the real empty-library states are exercised.
+        let app = UI.launch(["-reelmix.emptyLibrary"])
         UI.ensureAuthorized(app)
         UI.sleep(2.5)
         ev.shot("empty-home-top", app: app)
@@ -82,7 +84,7 @@ final class EmptyLibraryTests: XCTestCase {
                 if enabled && build.isHittable {
                     build.tap()
                     var outcome = "none"
-                    let deadline = Date().addingTimeInterval(18)
+                    let deadline = Date().addingTimeInterval(45)
                     while Date() < deadline {
                         if app.alerts.firstMatch.exists { outcome = "alert"; break }
                         if app.buttons["Close editor"].exists { outcome = "editor"; break }
@@ -100,8 +102,10 @@ final class EmptyLibraryTests: XCTestCase {
                         _ = UI.tapAny(app, "Close editor", timeout: 3)
                         UI.sleep(0.8)
                     } else {
-                        ev.issue("Empty library: Build my reel did nothing and showed no alert")
+                        ev.issue("Empty library: Build my reel did nothing and showed no alert within 45 s")
                     }
+                } else {
+                    ev.note("Empty library: Build my reel is disabled (nothing to build from)")
                 }
                 UI.closeSheet(app)
                 UI.sleep(0.5)

@@ -1,3 +1,4 @@
+import Foundation
 import Photos
 import UIKit
 import UniformTypeIdentifiers
@@ -29,6 +30,9 @@ enum PhotoLibraryService {
     // MARK: - Fetch
 
     static func fetchAllAssets() -> [PHAsset] {
+        // UI tests launch with -reelmix.emptyLibrary to exercise the empty-library
+        // states: a fresh iOS simulator still ships with a few built-in sample photos.
+        if ProcessInfo.processInfo.arguments.contains("-reelmix.emptyLibrary") { return [] }
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.includeHiddenAssets = false
