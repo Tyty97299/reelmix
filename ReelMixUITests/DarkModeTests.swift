@@ -1,0 +1,144 @@
+import XCTest
+
+final class DarkModeTests: XCTestCase {
+    private let ev = Evidence.shared
+
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = true
+    }
+
+    func testDarkTour() {
+        ev.begin("dark")
+        let app = UI.launch([])
+        UI.sleep(2.2)
+        ev.shot("dark-home-first-run", app: app)
+        UI.ensureAuthorized(app)
+        _ = UI.waitForLibraryReady(app)
+        UI.sleep(1.6)
+        ev.shot("dark-home-top", app: app)
+        for index in 1...2 {
+            UI.dragUp(app, fraction: 0.42)
+            UI.sleep(0.35)
+            ev.shot("dark-home-scroll-\(index)", app: app)
+        }
+        UI.toTop(app, passes: 6)
+
+        if UI.tab(app, "Templates") {
+            UI.sleep(1.0)
+            ev.shot("dark-templates-top", app: app)
+            for index in 1...3 {
+                UI.dragUp(app, fraction: 0.5)
+                UI.sleep(0.3)
+                ev.shot("dark-templates-scroll-\(index)", app: app)
+            }
+        }
+        if UI.tab(app, "Reels") {
+            UI.sleep(1.0)
+            ev.shot("dark-reels-top", app: app)
+        }
+        if UI.tab(app, "Settings") {
+            UI.sleep(1.0)
+            ev.shot("dark-settings-top", app: app)
+            for index in 1...2 {
+                UI.dragUp(app, fraction: 0.45)
+                UI.sleep(0.3)
+                ev.shot("dark-settings-scroll-\(index)", app: app)
+            }
+            if UI.openScanFromSettings(app) {
+                UI.sleep(1.6)
+                ev.shot("dark-scan-sheet", app: app)
+                UI.dragUp(app, fraction: 0.5)
+                UI.sleep(0.3)
+                ev.shot("dark-scan-sheet-scrolled", app: app)
+                UI.toTop(app, passes: 5)
+                _ = UI.tapAny(app, "Done", timeout: 3)
+                UI.sleep(0.8)
+            } else {
+                ev.issue("Dark: Open scan not found in Settings")
+                UI.toTop(app, passes: 6)
+            }
+        }
+
+        if UI.tab(app, "Library") {
+            UI.sleep(0.8)
+            if UI.tapAny(app, "Make a reel", timeout: 4) {
+                UI.sleep(1.3)
+                ev.shot("dark-make-empty", app: app)
+                UI.setPrompt(app, "cozy morning at home")
+                UI.sleep(0.4)
+                _ = UI.waitLabel(app, "Understood", timeout: 25)
+                UI.sleep(0.3)
+                ev.shot("dark-make-prompt-top", app: app)
+                UI.dragUp(app, fraction: 0.46)
+                UI.sleep(0.35)
+                ev.shot("dark-make-prompt-details", app: app)
+                UI.dragUp(app, fraction: 0.46)
+                UI.sleep(0.35)
+                ev.shot("dark-make-prompt-reference", app: app)
+                UI.toTop(app, passes: 6)
+                UI.setPrompt(app, "Golden Hour")
+                UI.sleep(0.4)
+                _ = UI.waitLabel(app, "Understood", timeout: 25)
+                UI.sleep(0.3)
+                UI.dragUp(app, fraction: 0.46)
+                UI.sleep(0.3)
+                UI.dragUp(app, fraction: 0.46)
+                UI.sleep(0.3)
+                let build = app.buttons["Build my reel"].firstMatch
+                if build.exists && !build.isHittable { UI.reveal(app, build) }
+                if build.exists && build.isHittable && build.isEnabled {
+                    build.tap()
+                    var progressShot = 0
+                    var lastShot = Date.distantPast
+                    var opened = false
+                    let deadline = Date().addingTimeInterval(240)
+                    while Date() < deadline {
+                        if app.buttons["Close editor"].exists && app.staticTexts["Editor"].exists { opened = true; break }
+                        if app.alerts.firstMatch.exists { break }
+                        if Date().timeIntervalSince(lastShot) > 1.1 && progressShot < 35 {
+                            progressShot += 1
+                            lastShot = Date()
+                            ev.shot("dark-build-progress-\(String(format: "%02d", progressShot))", app: app)
+                        }
+                        UI.sleep(0.35)
+                    }
+                    if opened {
+                        UI.sleep(2.2)
+                        ev.shot("dark-editor-top", app: app)
+                        for second in 1...6 {
+                            UI.sleep(1.0)
+                            ev.shot("dark-playback-\(second)", app: app)
+                        }
+                        for step in 1...3 {
+                            UI.dragUp(app, fraction: 0.42)
+                            UI.sleep(0.35)
+                            ev.shot("dark-editor-scroll-\(step)", app: app)
+                        }
+                        UI.toTop(app, passes: 8)
+                        _ = UI.tapAny(app, "Close editor", timeout: 3)
+                        UI.sleep(1.4)
+                        ev.shot("dark-after-editor-close", app: app)
+                    } else {
+                        ev.shot("dark-build-no-editor", app: app)
+                        ev.issue("Dark: dark build did not open the editor")
+                    }
+                } else {
+                    ev.shot("dark-build-disabled", app: app)
+                    ev.issue("Dark: Build my reel was not enabled for Golden Hour")
+                    _ = UI.tapAny(app, "Close", timeout: 2)
+                }
+            } else {
+                ev.issue("Dark: Make a reel not found")
+            }
+        }
+        if UI.tab(app, "Reels") {
+            UI.sleep(1.0)
+            ev.shot("dark-reels-with-saved", app: app)
+            UI.dragUp(app, fraction: 0.4)
+            UI.sleep(0.3)
+            ev.shot("dark-reels-with-saved-scrolled", app: app)
+        }
+        ev.finish()
+    }
+}
