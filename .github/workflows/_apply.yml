@@ -1,4 +1,4 @@
-# ReelMix 1.2.0 round 11 apply
+# ReelMix 1.2.0 round 12 apply
 name: Apply ReelMix 1.2.0 fixes
 on:
   push:
@@ -23,6 +23,6 @@ jobs:
           git config user.email "reelmix-bot@users.noreply.github.com"
           python3 Tools/_apply_patch.py
           git add -A
-          git commit -q -m "ReelMix 1.2.0: docs for the empty shard runner start timeout and retry [skip ci]"
+          git commit -q -m "ReelMix 1.2.0: retry the UI test shard once when the simulator runner does not start, docs [skip ci]"
           git show --stat --oneline HEAD | head -30
           git push origin HEAD:v1.2.0-ui-next
