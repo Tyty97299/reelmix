@@ -14,7 +14,13 @@ jobs:
         with:
           ref: v1.2.0-ui-next
           fetch-depth: 0
-      - name: Test url string
+      - name: Apply the UI test and accessibility patch
         run: |
           set -euo pipefail
-          echo "https://dpaste.com/7KQ8NY7RD.txt"
+          git config user.name "reelmix-bot"
+          git config user.email "reelmix-bot@users.noreply.github.com"
+          python3 Tools/_apply_patch.py
+          git add ReelMixUITests ReelMix/Views
+          git commit -q -m "Fix UI test scripts, add text field accessibility labels"
+          git show --stat --oneline HEAD | head -30
+          git push origin HEAD:v1.2.0-ui-next
