@@ -42,7 +42,7 @@ final class AppModel: ObservableObject {
     @Published var indexSizeBytes: Int64 = 0
     @Published var datasetVersion = 0
     @Published var appearance: Appearance = AppearanceStore.load()
-    @Published var aiStatus: AppleIntelligenceStatus = LocalIntelligence.status
+    @Published var aiStatus: AppleIntelligenceStatus = .unknown
 
     @Published var showMake = false
     @Published var makePrefill = ""
@@ -61,6 +61,8 @@ final class AppModel: ObservableObject {
     private var libraryObserver: LibraryChangeObserver?
     private var isObservingLibrary = false
     private var foregroundObserver: NSObjectProtocol?
+    private var aiStatusTask: Task<Void, Never>?
+    private var aiStatusLoaded = false
 
     init(store: AssetIndexStore) {
         self.store = store
@@ -154,8 +156,18 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func refreshAIStatus() {
-        aiStatus = LocalIntelligence.status
+    /// Checks Apple Intelligence off the main thread once, so a slow model daemon can never freeze the UI.
+    func refreshAIStatus(force: Bool = false) {
+        if aiStatusTask != nil { return }
+        if aiStatusLoaded && !force { return }
+        aiStatusTask = Task.detached(priority: .utility) { [weak self] in
+            let status = LocalIntelligence.status
+            await MainActor.run {
+                self?.aiStatus = status
+                self?.aiStatusLoaded = true
+                self?.aiStatusTask = nil
+            }
+        }
     }
 
     func refreshFromStore() async {
@@ -202,7 +214,7 @@ final class AppModel: ObservableObject {
     func appBecameActive() {
         let previous = authStatus
         refreshLibrary()
-        refreshAIStatus()
+        refreshAIStatus(force: true)
         let allowedNow = authStatus == .authorized || authStatus == .limited
         let wasAllowed = previous == .authorized || previous == .limited
         if allowedNow {

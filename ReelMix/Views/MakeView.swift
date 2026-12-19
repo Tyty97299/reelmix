@@ -71,6 +71,12 @@ struct MakeView: View {
             }
         }
         .animation(Theme.Motion.spring, value: model.buildProgress != nil)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { promptFocused = false }
+            }
+        }
         .task(id: prompt) { await interpretPrompt() }
         .alert("Couldn't make that reel", isPresented: model.alertBinding) {
             Button("OK", role: .cancel) { model.alertMessage = nil }
@@ -132,6 +138,7 @@ struct MakeView: View {
                 .focused($promptFocused)
                 .submitLabel(.done)
                 .onSubmit { promptFocused = false }
+                .accessibilityLabel("Describe your reel")
                 .padding(Theme.Space.small)
                 .chipSurface(cornerRadius: Theme.Radius.control)
             Text("Write it like you would say it. Hard rules like “no people” are never broken.")
