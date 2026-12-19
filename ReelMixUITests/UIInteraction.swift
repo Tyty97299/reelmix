@@ -186,10 +186,13 @@ extension UI {
     // MARK: - Permissions
 
     static func findAlertButton(allow: Bool, app: XCUIApplication) -> XCUIElement? {
+        // One filtered query per board: enumerating every button on SpringBoard
+        // (icons, status bar) took many seconds per pass on a slow simulator.
+        let predicate = NSPredicate(format: "label CONTAINS[c] 'access' OR label CONTAINS[c] 'photos' OR label CONTAINS[c] 'now' OR label CONTAINS[c] 'deny' OR label CONTAINS[c] 'allow' OR label CONTAINS[c] 'keep current' OR label CONTAINS[c] 'limit'")
         for board in [springboard, app] {
-            let buttons = board.buttons.allElementsBoundByIndex.filter { $0.exists }
+            let buttons = board.buttons.matching(predicate).allElementsBoundByIndex
             for button in buttons {
-                // iOS writes "Don’t Allow" with a typographic apostrophe (U+2019).
+                // iOS writes "Don\u{2019}t Allow" with a typographic apostrophe (U+2019).
                 let label = button.label.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
                 if allow {
                     if label.contains("full access") || label.contains("all photos") { return button }
@@ -234,14 +237,18 @@ extension UI {
         if allow.waitForExistence(timeout: 8) {
             allow.tap()
             sleep(0.9)
-            var tapped = answerPhotoAlert(allow: true, app: app, timeout: 12)
-            if tapped.isEmpty && allow.exists && allow.isHittable {
-                // The system alert can take a while to show up on a busy runner. Tap again.
-                allow.tap()
-                tapped = answerPhotoAlert(allow: true, app: app, timeout: 25)
-            }
+            // The system photo permission alert can take close to a minute to show
+            // up on a slow simulator. Wait for its button for a long time before
+            // touching the app again: a tap on the app while the alert is still on
+            // screen makes XCUITest's default handler dismiss the alert with
+            // "Don’t Allow", and the next tap on the app button then fails.
+            var tapped = answerPhotoAlert(allow: true, app: app, timeout: 90)
             if tapped.isEmpty {
-                tapped = answerPhotoAlert(allow: true, app: app, timeout: 20)
+                // No alert after 90 s: open it again if the app button is still there.
+                if allow.exists && allow.isHittable {
+                    allow.tap()
+                }
+                tapped = answerPhotoAlert(allow: true, app: app, timeout: 60)
             }
             Evidence.shared.log("Permission alert button tapped: \(tapped.isEmpty ? "NONE" : tapped)")
             sleep(0.8)
