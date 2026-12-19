@@ -83,3 +83,9 @@ Every GitHub Actions failure notice is written here with what failed and how to 
 | Run | UTC | Workflow | Failed step | What failed and how to fix |
 | --- | --- | --- | --- | --- |
 | 50492649980 | 13:28 | Build, test and release (main) | Deep UI test (export) | 47 shots, 1 issue: `Editor: instruction field was not reachable`. The round-8 changes worked: the notes and shots show "Export saved the video to Photos", the share sheet, "Share again" (`export-00040-share-sheet-again`) and the editor closing. Shot `editor-instruction-missing` shows the editor scrolled to the Export card with the "Rebuild with this" button cut off at the top edge: the "Change it with words" card sat just above the viewport, and the test only scrolled down (dragUp) looking for the instruction field. Round 10: `BuildExportTests` now scrolls up (dragDown) first and then down until the field is hittable. |
+
+### 2026-12-19 - main (round 11, after run 50492649980)
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50492649980 | 13:28 | Build, test and release (main) | Deep UI test (empty) | No screenshots: `xcodebuild` reported `The test runner failed to initialize for UI testing. (Underlying Error: Timed out waiting for AX loaded notification)`. The simulator did not start the UI test runner, so the test never ran. Round 11: the "Run the UI test shard" workflow step now checks the log for `Failed to initialize for UI testing`, shuts the simulator down, boots it again (waits with `simctl bootstatus`) and runs the test once more. |
