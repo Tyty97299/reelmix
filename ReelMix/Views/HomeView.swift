@@ -244,13 +244,16 @@ struct HomeView: View {
                     }
                 }
                 Spacer(minLength: 8)
+                // Keep the chip clear of the floating + button on the smallest iPhone.
                 if scanning {
                     GlassChip(title: "View") { model.showScan = true }
+                        .padding(.trailing, 46)
                 } else if total > 0 {
                     GlassChip(title: allReady ? "Scan again" : "Scan now") {
                         model.showScan = true
                         model.startScan()
                     }
+                    .padding(.trailing, 46)
                 }
             }
             if scanning && fraction > 0 {

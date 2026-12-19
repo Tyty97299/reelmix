@@ -127,9 +127,9 @@ enum TextOverlayRenderer {
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.clear(CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
+        // CoreText draws upright in the default y-up bitmap context. Do not flip this context:
+        // a flip rendered every hook, caption and end-card line upside down in the saved video.
         context.textMatrix = .identity
-        context.translateBy(x: 0, y: CGFloat(pixelHeight))
-        context.scaleBy(x: 1, y: -1)
         context.setShadow(offset: CGSize(width: 0, height: -4), blur: shadowBlur, color: UIColor.black.withAlphaComponent(CGFloat(shadowOpacity)).cgColor)
         let path = CGPath(rect: CGRect(x: pad, y: pad, width: drawWidth, height: drawHeight), transform: nil)
         let framesetter = CTFramesetterCreateWithAttributedString(string)

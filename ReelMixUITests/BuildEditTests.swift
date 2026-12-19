@@ -57,7 +57,7 @@ final class BuildEditTests: XCTestCase {
             ev.finish()
             return
         }
-        let opened = waitForBuildEnd(app, label: "build", maxShots: 60)
+        let opened = waitForBuildEnd(app, label: "build", maxShots: 12)
         if !opened {
             ev.issue("Editor flow: the editor did not open after Build my reel")
             ev.shot("editor-flow-no-editor", app: app)
@@ -67,16 +67,16 @@ final class BuildEditTests: XCTestCase {
         ev.note("First build opened the editor; subtitle: \(UI.editorSubtitle(app))")
         UI.sleep(2.5)
         ev.shot("editor-top", app: app)
-        for second in 1...14 {
+        for second in 1...6 {
             UI.sleep(1.0)
             ev.shot("editor-playback-\(String(format: "%02d", second))", app: app)
         }
-        for step in 1...5 {
+        for step in 1...3 {
             UI.dragUp(app, fraction: 0.42)
             UI.sleep(0.35)
             ev.shot("editor-scroll-\(step)", app: app)
         }
-        UI.toTop(app, passes: 8)
+        UI.toTop(app, passes: 4)
 
         // Shot editor for the first shot.
         UI.dragUp(app, fraction: 0.4)
@@ -180,7 +180,7 @@ final class BuildEditTests: XCTestCase {
         }
 
         // Add a photo.
-        UI.toTop(app, passes: 8)
+        UI.toTop(app, passes: 4)
         UI.dragUp(app, fraction: 0.42)
         UI.sleep(0.4)
         let addButton = app.buttons["Add a photo"].firstMatch

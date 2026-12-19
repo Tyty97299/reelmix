@@ -64,56 +64,31 @@ struct UI {
 
     // MARK: - Scrolling
 
-    static func mainScroll(_ app: XCUIApplication) -> XCUIElement {
-        let all = app.scrollViews.allElementsBoundByIndex.filter { $0.exists && $0.frame.height > 120 }
-        if let tallest = all.max(by: { $0.frame.height < $1.frame.height }) { return tallest }
-        return app.scrollViews.firstMatch
-    }
-
-    /// Height of the visible area above the software keyboard (full height when no keyboard is up).
-    static func keyboardTop(_ app: XCUIApplication) -> CGFloat {
-        let keyboard = app.keyboards.firstMatch
-        if keyboard.exists && keyboard.frame.height > 40 {
-            return keyboard.frame.minY
-        }
-        return app.frame.height
-    }
-
+    // Fast scrolls: plain app coordinates, no ScrollView lookups. Querying every nested
+    // ScrollView on the Editor screen took 40-100 s per drag in CI; this takes about 2 s.
     static func dragUp(_ app: XCUIApplication, fraction: CGFloat = 0.5) {
         dismissKeyboard(app)
-        let scroll = mainScroll(app)
-        if scroll.exists && scroll.frame.height > 120 {
-            let frame = scroll.frame
-            let area = max(120, min(frame.maxY, keyboardTop(app) - 16) - frame.minY)
-            let startY = frame.minY + area * 0.82
-            let endY = frame.minY + area * max(0.06, 0.82 - fraction * 0.9)
-            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: (startY - frame.minY) / frame.height))
-            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: (endY - frame.minY) / frame.height))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        } else {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: max(0.12, 0.75 - fraction)))
-            start.press(forDuration: 0.05, thenDragTo: end)
+        let height = max(1, app.frame.height)
+        let keyboard = app.keyboards.firstMatch
+        var bottom: CGFloat = 0.84
+        if keyboard.exists && keyboard.frame.height > 40 {
+            bottom = min(0.84, max(0.42, keyboard.frame.minY / height - 0.05))
         }
+        let startY = bottom
+        let endY = max(0.16, startY - fraction * 0.85)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endY))
+        start.press(forDuration: 0.05, thenDragTo: end)
         sleep(0.2)
     }
 
     static func dragDown(_ app: XCUIApplication, fraction: CGFloat = 0.6) {
         dismissKeyboard(app)
-        let scroll = mainScroll(app)
-        if scroll.exists && scroll.frame.height > 120 {
-            let frame = scroll.frame
-            let area = max(120, min(frame.maxY, keyboardTop(app) - 16) - frame.minY)
-            let startOffset = min(area * 0.22, area - 20)
-            let endOffset = min(area - 24, startOffset + fraction * 0.9 * area)
-            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startOffset / frame.height))
-            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endOffset / frame.height))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        } else {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: min(0.9, 0.3 + fraction)))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
+        let startY: CGFloat = 0.22
+        let endY = min(0.92, startY + fraction * 0.9)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endY))
+        start.press(forDuration: 0.05, thenDragTo: end)
         sleep(0.25)
     }
 

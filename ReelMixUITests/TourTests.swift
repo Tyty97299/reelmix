@@ -25,7 +25,7 @@ final class TourTests: XCTestCase {
                 UI.sleep(0.3)
                 ev.shot("templates-scroll-\(index)", app: app)
             }
-            UI.toTop(app, passes: 8)
+            UI.toTop(app, passes: 5)
         } else {
             ev.issue("Tab bar: Templates tab not found")
         }
@@ -47,7 +47,7 @@ final class TourTests: XCTestCase {
                 UI.dragUp(app, fraction: 0.45)
                 ev.shot("settings-scroll-\(index)", app: app)
             }
-            UI.toTop(app, passes: 6)
+            UI.toTop(app, passes: 4)
             if UI.tap(app, "Dark", timeout: 2) {
                 UI.sleep(1.2)
                 ev.shot("settings-dark", app: app)
@@ -115,7 +115,7 @@ final class TourTests: XCTestCase {
             UI.sleep(0.4)
             ev.shot("home-scroll-\(index)", app: app)
         }
-        UI.toTop(app, passes: 6)
+        UI.toTop(app, passes: 4)
 
         let scanAgain = app.buttons["Scan again"].firstMatch
         let viewScan = app.buttons["View"].firstMatch

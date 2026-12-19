@@ -102,7 +102,7 @@ class LayoutUITestCase: XCTestCase {
                             UI.sleep(0.35)
                             ev.shot("\(label)-editor-scroll-\(step)", app: app)
                         }
-                        UI.toTop(app, passes: 9)
+                        UI.toTop(app, passes: 4)
                         _ = UI.tapAny(app, "Close editor", timeout: 3)
                         UI.sleep(1.4)
                         if let close = app.buttons.matching(NSPredicate(format: "label == 'Close'")).allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {

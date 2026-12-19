@@ -71,10 +71,11 @@ prepare() {
   log "Preparing the agent-device iOS runner for simulator $UDID"
   "$CLI" --version >> "$LOG" 2>&1 || true
   "$CLI" --help >> "$LOG" 2>&1 || true
+  # Two short tries only: the cloud runner daemon has timed out at 10 minutes before.
   local ok=0
-  if "$CLI" prepare ios-runner --platform ios --timeout 600000 >> "$LOG" 2>&1; then
+  if "$CLI" prepare ios-runner --platform ios --timeout 90000 >> "$LOG" 2>&1; then
     ok=1
-  elif "$CLI" --platform ios prepare ios-runner --timeout 600000 >> "$LOG" 2>&1; then
+  elif "$CLI" --platform ios prepare ios-runner --timeout 90000 >> "$LOG" 2>&1; then
     ok=1
   fi
   if [ "$ok" = "1" ]; then
@@ -91,6 +92,11 @@ prepare() {
 drive() {
   log "Driving $BUNDLE on $UDID with $CLI"
   "$CLI" --version >> "$LOG" 2>&1 || true
+  # Install the app this job built so agent-device and the simctl fallback can open it.
+  local app="build-agent/Build/Products/Debug-iphonesimulator/ReelMix.app"
+  if [ -d "$app" ]; then
+    xcrun simctl install "$UDID" "$app" >> "$LOG" 2>&1 || true
+  fi
   if attempt "open app" open "$BUNDLE" --relaunch; then
     log "Opened the app with agent-device"
   else

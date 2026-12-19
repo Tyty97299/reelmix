@@ -55,7 +55,7 @@ enum TemplateBuildRunner {
             while Date() < deadline {
                 if app.buttons["Close editor"].exists && app.staticTexts["Editor"].exists { opened = true; break }
                 if app.alerts.firstMatch.exists { break }
-                if Date().timeIntervalSince(lastShot) > 1.0 && progressShot < 45 {
+                if Date().timeIntervalSince(lastShot) > 1.0 && progressShot < 12 {
                     progressShot += 1
                     lastShot = Date()
                     ev.shot("\(index + 1)-\(slug)-progress-\(String(format: "%02d", progressShot))", app: app)
@@ -76,7 +76,7 @@ enum TemplateBuildRunner {
             ev.note("Template build '\(name)' → editor subtitle: \(UI.editorSubtitle(app))")
             UI.sleep(2.2)
             ev.shot("\(index + 1)-\(slug)-editor-top", app: app)
-            for second in 1...12 {
+            for second in 1...6 {
                 UI.sleep(1.0)
                 ev.shot("\(index + 1)-\(slug)-playback-\(String(format: "%02d", second))", app: app)
             }
@@ -85,7 +85,7 @@ enum TemplateBuildRunner {
                 UI.sleep(0.35)
                 ev.shot("\(index + 1)-\(slug)-editor-scroll-\(step)", app: app)
             }
-            UI.toTop(app, passes: 8)
+            UI.toTop(app, passes: 4)
             if !UI.tapAny(app, "Close editor", timeout: 3) {
                 ev.issue("Template build: Close editor button not found after '\(name)'")
                 app.terminate()

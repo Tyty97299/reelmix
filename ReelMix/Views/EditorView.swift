@@ -30,6 +30,7 @@ struct EditorView: View {
     @State private var shareItem: ShareItem?
     @State private var editorMessage = ""
     @State private var showEditorAlert = false
+    @FocusState private var instructionFocused: Bool
 
     init(session: EditorSession) {
         self.session = session
@@ -68,6 +69,12 @@ struct EditorView: View {
             }
         }
         .animation(Theme.Motion.spring, value: model.buildProgress != nil)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { instructionFocused = false }
+            }
+        }
         .task(id: assetKey) {
             assetMap = PhotoLibraryService.fetchAssetMap(ids: plan.shots.map { $0.assetID })
         }
@@ -225,6 +232,9 @@ struct EditorView: View {
                 .font(Theme.TypeScale.body)
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1...3)
+                .focused($instructionFocused)
+                .submitLabel(.done)
+                .onSubmit { instructionFocused = false }
                 .accessibilityLabel("Describe your changes")
                 .padding(Theme.Space.small)
                 .chipSurface(cornerRadius: Theme.Radius.control)

@@ -120,7 +120,7 @@ final class DarkModeTests: XCTestCase {
                             UI.sleep(0.35)
                             ev.shot("dark-editor-scroll-\(step)", app: app)
                         }
-                        UI.toTop(app, passes: 8)
+                        UI.toTop(app, passes: 4)
                         _ = UI.tapAny(app, "Close editor", timeout: 3)
                         UI.sleep(1.4)
                         ev.shot("dark-after-editor-close", app: app)

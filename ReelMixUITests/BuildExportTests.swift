@@ -55,7 +55,7 @@ final class BuildExportTests: XCTestCase {
         UI.dragUp(app, fraction: 0.42)
         UI.sleep(0.35)
         ev.shot("reopened-scrolled", app: app)
-        UI.toTop(app, passes: 9)
+        UI.toTop(app, passes: 4)
 
         // Template chips inside the editor.
         var foundTemplateRow = false
@@ -137,7 +137,7 @@ final class BuildExportTests: XCTestCase {
             if returned {
                 UI.sleep(1.5)
                 ev.shot("editor-updated-at-bottom", app: app)
-                UI.toTop(app, passes: 9)
+                UI.toTop(app, passes: 4)
                 UI.sleep(0.6)
                 ev.shot("editor-updated-top", app: app)
                 ev.note("After updating the preview: \(UI.editorSubtitle(app))")
@@ -178,7 +178,7 @@ final class BuildExportTests: XCTestCase {
                     let returned = waitForBuildEnd(app, label: "rebuild", maxShots: 40)
                     if returned {
                         UI.sleep(1.5)
-                        UI.toTop(app, passes: 9)
+                        UI.toTop(app, passes: 4)
                         UI.sleep(0.5)
                         ev.shot("editor-rebuilt-top", app: app)
                         ev.note("After rebuilding with '8 photos': \(UI.editorSubtitle(app))")

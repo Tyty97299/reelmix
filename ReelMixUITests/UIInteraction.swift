@@ -160,12 +160,14 @@ extension UI {
     /// Hides the software keyboard: taps its Done key, then drags above the keyboard.
     static func dismissKeyboard(_ app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
-        for label in ["done", "Done", "return", "Return", "hide keyboard", "Hide keyboard"] {
-            let key = app.keyboards.buttons[label].firstMatch
-            if key.exists && key.isHittable {
-                key.tap()
-                sleep(0.45)
-                if !app.keyboards.firstMatch.exists { return }
+        for label in ["Done", "done", "return", "Return", "hide keyboard", "Hide keyboard"] {
+            // The keyboard toolbar Done sits in the app hierarchy; the return key sits inside the keyboard.
+            for key in [app.keyboards.buttons[label].firstMatch, app.buttons[label].firstMatch] {
+                if key.exists && key.isHittable {
+                    key.tap()
+                    sleep(0.5)
+                    if !app.keyboards.firstMatch.exists { return }
+                }
             }
         }
         for _ in 0..<2 {

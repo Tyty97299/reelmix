@@ -71,6 +71,12 @@ struct MakeView: View {
             }
         }
         .animation(Theme.Motion.spring, value: model.buildProgress != nil)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { promptFocused = false }
+            }
+        }
         .task(id: prompt) { await interpretPrompt() }
         .alert("Couldn't make that reel", isPresented: model.alertBinding) {
             Button("OK", role: .cancel) { model.alertMessage = nil }
