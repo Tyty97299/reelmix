@@ -33,7 +33,46 @@ final class BuildExportTests: XCTestCase {
         if !UI.tab(app, "Reels") { ev.issue("Tab bar: Reels tab not found") }
         UI.sleep(1.5)
         ev.shot("export-reels-start", app: app)
-        guard UI.tapAny(app, "Open & edit", timeout: 4) else {
+        // A fresh simulator has no saved reels yet. Build one so the Reels tab has a
+        // saved reel to reopen, then run the edit, update and export tour on it.
+        if !UI.tapAny(app, "Open & edit", timeout: 3) {
+            ev.note("No saved reel on this simulator yet; building 'cozy morning at home' first")
+            if UI.tapAny(app, "Make a reel", timeout: 4) {
+                UI.sleep(1.3)
+                UI.setPrompt(app, "cozy morning at home")
+                UI.sleep(0.4)
+                if !UI.waitLabel(app, "Understood", timeout: 25) {
+                    ev.issue("Export flow: 'cozy morning at home' was not understood within 25 s")
+                }
+                UI.sleep(0.3)
+                ev.shot("export-setup-make-top", app: app)
+                let build = app.buttons["Build my reel"].firstMatch
+                if build.exists && !build.isHittable { UI.reveal(app, build) }
+                if build.exists && build.isHittable && build.isEnabled {
+                    build.tap()
+                    if waitForBuildEnd(app, label: "export-setup-build", maxShots: 12) {
+                        UI.sleep(2.2)
+                        ev.shot("export-setup-editor", app: app)
+                        if !UI.tapAny(app, "Close editor", timeout: 3) {
+                            ev.issue("Export flow: Close editor button not found after the setup build")
+                        }
+                        UI.sleep(1.6)
+                        if !UI.tab(app, "Reels") { ev.issue("Tab bar: Reels tab not found") }
+                        UI.sleep(1.5)
+                        ev.shot("export-reels-with-setup-reel", app: app)
+                    } else {
+                        ev.issue("Export flow: the setup build did not open the editor")
+                        ev.shot("export-setup-no-editor", app: app)
+                    }
+                } else {
+                    ev.issue("Export flow: Build my reel was not enabled for the setup build")
+                    ev.shot("export-setup-build-disabled", app: app)
+                }
+            } else {
+                ev.issue("Export flow: Make a reel button not found for the setup build")
+            }
+        }
+        guard UI.tapAny(app, "Open & edit", timeout: 5) else {
             ev.issue("Export flow: no saved reel had an Open & edit button")
             ev.shot("export-no-saved-reel", app: app)
             ev.finish()
@@ -264,11 +303,17 @@ final class BuildExportTests: XCTestCase {
         if UI.tapAny(app, "Delete", timeout: 3) {
             UI.sleep(1.0)
             ev.shot("reels-delete-confirm", app: app)
+            let dialogText = UI.textsContaining(app, "Delete this reel").prefix(2).joined(separator: " | ")
+            ev.note("Delete dialog visible text: \(dialogText)")
             if UI.tapAny(app, "Keep it", timeout: 2) {
                 UI.sleep(0.8)
                 ev.shot("reels-after-keep", app: app)
             } else {
-                ev.issue("Reels: Keep it button not found in the delete dialog")
+                // iOS 26 may draw the confirmation as a popover bubble without separate
+                // accessibility buttons; tap outside it to keep the reel.
+                ev.note("Reels: Keep it button not exposed; tapping outside the dialog to keep the reel")
+                UI.dismissPopover(app)
+                ev.shot("reels-after-keep-popover", app: app)
             }
         } else {
             ev.note("Reels: no Delete button found")
@@ -284,8 +329,17 @@ final class BuildExportTests: XCTestCase {
             if UI.tapAny(app, "Delete reel", timeout: 2) {
                 UI.sleep(1.0)
             } else {
-                ev.issue("Reels: Delete reel confirmation button not found")
-                break
+                // iOS 26 may draw the confirmation as a popover bubble that does not
+                // expose its destructive button as a separate element.
+                ev.note("Reels: Delete reel button not exposed; tapping the destructive bubble")
+                UI.tapPopoverDestructive(app)
+                UI.sleep(1.3)
+                ev.shot("reels-delete-popover-result", app: app)
+                let stillThere = app.buttons.matching(NSPredicate(format: "label == 'Delete'")).allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
+                if stillThere {
+                    ev.issue("Reels: Delete reel confirmation button not found")
+                    break
+                }
             }
         }
         UI.sleep(0.8)
