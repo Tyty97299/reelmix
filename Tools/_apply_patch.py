@@ -3,9 +3,9 @@ import subprocess
 import sys
 import urllib.request
 
-URLS = ['https://dpaste.com/9456W6WR3.txt']
-SIZE = 4038
-SHA = 'cfdc317543618214b0a49855577cc86dec539c076fe0657ba37d56d639d5d52f'
+URLS = ['https://dpaste.com/79ULE3YFS.txt']
+SIZE = 2584
+SHA = '301f1b7e14672cce2fafa29640bc0f289ae370c04b9090600a3cf3b48f709450'
 data = None
 for url in URLS:
     try:
