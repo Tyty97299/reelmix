@@ -148,4 +148,8 @@ Every GitHub Actions failure notice is written here with what failed and how to 
 | --- | --- | --- | --- | --- |
 | 50555962858 | 12-19 23:51 | Merge the 1.2.0 branch into main | Build the main tree from the branch and push it | Failed after 19 s: the branch still carried `.github/workflows/_apply.yml`, so the guard `test -z "$(git diff --cached --name-only origin/main -- .github/workflows/)"` rejected the tree. Fix: delete helper workflow files from the branch, and have the merge step take all workflow files from main (`git checkout origin/main -- .github/workflows/`, then `rm -f .github/workflows/_apply.yml .github/workflows/_merge.yml Tools/_merge_trigger.txt`). The merge then landed on main as a19be7a7 and run 50573894708 built the v1.2.0 code from main.
 
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50581433794 | 12-20 04:37 | Build, test and release | Build ReelMix_v1.3.0.ipa: Build for a generic iOS device without signing | The first v1.3.0 compile stopped on two Swift errors. `Arranger.emphasise` called `others.reduce(0, +)` on a list of indices, which the type checker read as `(Double) -> Double`; it now sums with `others.reduce(0.0) { $0 + result[$1] }`. `EndingComposer.makeTile` passed a `CGImage` border straight to `Transitions.over`, which takes a `CIImage`; it now wraps it in `CIImage(cgImage:)`. The whole app target compiled with no other errors. Fixed in round 23. |
+
 Round 22 is the v1.3.0 quality overhaul (real photo tags, tag-based selection, story arrangement, layered multi-photo ending, match cut, beat grid, Photo tags browser and Music card). Any failed run of this round is added to the table above with what failed and how to fix it before the release is cut.

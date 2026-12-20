@@ -170,7 +170,8 @@ enum Arranger {
         let total = durations.reduce(0, +)
         let others = result.indices.filter { $0 != index }
         let longestOther = others.map { result[$0] }.max() ?? 0
-        let available = max(0, others.reduce(0, +) - minimumShotSeconds * Double(others.count))
+        let othersTotal = others.reduce(0.0) { $0 + result[$1] }
+        let available = max(0.0, othersTotal - minimumShotSeconds * Double(others.count))
         let boosted = result[index] * (1 + bestShotBoost)
         let neededForLongest = longestOther + 0.04
         let desired = min(max(boosted, neededForLongest), total * 0.45, result[index] + maximumBestShotBonus + 0.20)
