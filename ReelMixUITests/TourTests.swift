@@ -10,7 +10,8 @@ final class TourTests: XCTestCase {
 
     func testFirstRunAndAllTabs() {
         ev.begin("tour")
-        let app = UI.launch([])
+        // The tour keeps real Liquid Glass: it takes the 6 hero PNGs and is the glass smoke path.
+        let app = UI.launch([], plainGlass: false)
         UI.sleep(2.5)
         ev.shot("home-first-run-top", app: app)
         UI.dragUp(app, fraction: 0.22)

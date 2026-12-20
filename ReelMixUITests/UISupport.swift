@@ -11,9 +11,12 @@ struct UI {
         Thread.sleep(forTimeInterval: seconds)
     }
 
-    static func launch(_ arguments: [String] = []) -> XCUIApplication {
+    /// Launches the app. Every shard except the tour passes `-reelmix.plainGlass`:
+    /// the opaque surface keeps the busy CI simulators responsive (Liquid Glass can stall
+    /// them for minutes). The tour keeps real Liquid Glass for the hero PNGs.
+    static func launch(_ arguments: [String] = [], plainGlass: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = arguments
+        app.launchArguments = (plainGlass ? ["-reelmix.plainGlass"] : []) + arguments
         app.launch()
         return app
     }
