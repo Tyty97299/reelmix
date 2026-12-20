@@ -9,9 +9,11 @@ enum PlanBuilder {
                          referenceSummary: String? = nil,
                          meanShotSeconds: Double? = nil,
                          calendar: Calendar = .current,
-                         now: Date = Date()) -> ReelPlan? {
+                         now: Date = Date(),
+                         durations: [Double]? = nil,
+                         music: MusicSettings? = nil) -> ReelPlan? {
         guard !photos.isEmpty else { return nil }
-        let durations = template.slotDurations(count: photos.count, meanSeconds: meanShotSeconds)
+        let durations = durations ?? template.slotDurations(count: photos.count, meanSeconds: meanShotSeconds)
         guard durations.count == photos.count else { return nil }
 
         let year = template.isYearRecap ? (intent.year ?? calendar.component(.year, from: now)) : intent.year
@@ -65,7 +67,8 @@ enum PlanBuilder {
                         endTitle: endTitle,
                         endSubtitle: endSubtitle,
                         shots: shots,
-                        createdAt: now)
+                        createdAt: now,
+                        music: music)
     }
 
     /// Updates year-recap captions, hook and end card after a swap, delete or add.

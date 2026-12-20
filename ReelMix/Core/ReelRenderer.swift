@@ -77,16 +77,11 @@ enum ReelRenderer {
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
         let hookOverlay = plan.hookText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : TextOverlayRenderer.hookOverlay(text: plan.hookText, style: plan.captionStyle)
-        let endCardBase: CIImage
-        if let endCG = TextOverlayRenderer.endCardImage(plan: plan, template: template) {
-            endCardBase = CIImage(cgImage: endCG).cropped(to: Transitions.canvas)
-        } else {
-            let fallback = CIColor(red: CGFloat((template.preview.topHex >> 16) & 0xFF) / 255.0,
-                                   green: CGFloat((template.preview.topHex >> 8) & 0xFF) / 255.0,
-                                   blue: CGFloat(template.preview.topHex & 0xFF) / 255.0,
-                                   alpha: 1)
-            endCardBase = CIImage(color: fallback).cropped(to: Transitions.canvas)
-        }
+        // Layered multi-photo ending: photo tiles pop in one after another, the caption fades in, the last frame holds.
+        let endingRecipe = EndingRecipe.make(design: template.endingDesign, shotCount: plan.shots.count, endFrames: schedule.endFrames)
+        let endTextLayer: CIImage? = TextOverlayRenderer.endTextOverlay(plan: plan, template: template)?.ciImage.cropped(to: Transitions.canvas)
+        var endingTiles: [EndingTileSource] = []
+        var endingBackground: CIImage? = nil
 
         let assetMap = PhotoLibraryService.fetchAssetMap(ids: Array(Set(plan.shots.map { $0.assetID })))
         var preparedCache: [Int: PreparedShot] = [:]
@@ -157,12 +152,27 @@ enum ReelRenderer {
 
                 if frame >= schedule.endStart {
                     let endFrame = frame - schedule.endStart
-                    if endFrame < 8, let lastImage = lastShotFinalImage {
-                        let t = Double(endFrame + 1) / 9.0
+                    if endingBackground == nil {
+                        var sources: [EndingTileSource] = []
+                        for tile in endingRecipe.tiles {
+                            let shotIndex = plan.shots.count - 1 - tile.shotOffsetFromEnd
+                            guard shotIndex >= 0, shotIndex < plan.shots.count else { continue }
+                            let prep = await preparedShot(at: shotIndex)
+                            guard let source = prep.source,
+                                  let placed = EndingComposer.makeTile(source: source, tile: tile, focusX: prep.focusX, focusY: prep.focusY, grade: template.grade) else { continue }
+                            sources.append(EndingTileSource(tile: tile, image: placed))
+                        }
+                        endingTiles = sources
+                        endingBackground = EndingComposer.background(from: lastShotFinalImage, template: template)
+                    }
+                    let background = endingBackground ?? Transitions.black
+                    let endingFrame = EndingComposer.frame(recipe: endingRecipe, tiles: endingTiles, background: background, textLayer: endTextLayer, localFrame: endFrame)
+                    if endFrame < endingRecipe.dissolveFrames, let lastImage = lastShotFinalImage {
+                        let t = Double(endFrame + 1) / Double(endingRecipe.dissolveFrames + 1)
                         let eased = t * t * (3 - 2 * t)
-                        frameImage = Transitions.dissolve(lastImage, endCardBase, t: eased)
+                        frameImage = Transitions.dissolve(lastImage, endingFrame, t: eased)
                     } else {
-                        frameImage = endCardBase
+                        frameImage = endingFrame
                     }
                 } else {
                     var firstActive: (index: Int, local: Int)? = nil

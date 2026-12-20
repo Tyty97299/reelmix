@@ -17,6 +17,7 @@ struct SlotEditorView: View {
     @State private var isLoadingAlternatives = true
     @State private var dragStart: CGPoint?
     @State private var pinchStartZoom: Double?
+    @State private var showTags = false
 
     var body: some View {
         Group {
@@ -42,6 +43,7 @@ struct SlotEditorView: View {
                         canvasCard(index: index, shot: shot, resolved: resolved)
                         framingCard(shot: shot)
                         captionCard(shot: shot)
+                        tagsCard(shot: shot, record: record)
                         swapCard()
                         SecondaryButton(title: "Remove shot", systemImage: "trash", isEnabled: plan.shots.count > 1) {
                             removeShot()
@@ -70,7 +72,52 @@ struct SlotEditorView: View {
                 }
             }
         }
+        .sheet(isPresented: $showTags) { PhotoDetailView(assetID: shot.assetID) }
         .task(id: shot.assetID) { await load(assetID: shot.assetID) }
+    }
+
+    // MARK: - Why this photo
+
+    private func tagsCard(shot: ReelShot, record: AssetRecord?) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Why this photo")
+                    .font(Theme.TypeScale.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer()
+                if record?.tags != nil {
+                    Button("All tags") { showTags = true }
+                        .font(Theme.TypeScale.label)
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+            Text(shot.reason)
+                .font(Theme.TypeScale.bodyMedium)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let tags = record?.tags {
+                Text(tags.oneLine)
+                    .font(Theme.TypeScale.secondary)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !tags.knownPeople.isEmpty {
+                    Text("Recurring face: \(tags.knownPeople.joined(separator: ", "))")
+                        .font(Theme.TypeScale.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                Text(tags.sharpness.map { String(format: "Sharpness %.2f of 1 · tag set v%d", $0, tags.tagVersion) } ?? "Sharpness not measured · tag set v\(tags.tagVersion)")
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            } else if record != nil {
+                Text("No tag set for this photo yet. Open Settings, Photo tags and re-index it.")
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .solidCard()
     }
 
     private func imageAspect(for record: AssetRecord?) -> Double {

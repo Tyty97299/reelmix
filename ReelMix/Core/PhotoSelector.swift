@@ -12,6 +12,8 @@ struct SelectionRequest: Sendable {
     var reference: ReferenceAnalysis? = nil
     var preferredGroups: [String] = []
     var calendar: Calendar = .current
+    /// Soft tag wishes from the request words. They rank photos by real tags and never relax a hard rule.
+    var tagWish: TagWish? = nil
 }
 
 struct SelectedPhoto: Hashable, Identifiable, Sendable {
@@ -121,12 +123,59 @@ enum PhotoSelector {
         if record.isUtility { value -= 0.20 }
         if record.shortSide < 720 { value -= 0.18 }
         else if record.shortSide < 1080 { value -= 0.06 }
+        // Tag-aware quality and wishes, only for photos that carry a real tag set.
+        if let tags = record.tags, tags.tagVersion >= PhotoTagger.version {
+            if let sharpness = tags.sharpness { value += (sharpness - 0.5) * 0.06 }
+            if tags.quality.contains(.blurry) { value -= 0.08 }
+            else if tags.quality.contains(.sharp) { value += 0.03 }
+            if tags.quality.contains(.lowResolution) { value -= 0.06 }
+            if let wish = request.tagWish, let match = wish.matchScore(record) {
+                value = value * 0.62 + match * 0.38
+            }
+        }
         let groups = unique(matchedScene + matchedPreferred + matchedPreferred)
         return Scored(record: record, score: value, templateFit: templateFit, referenceSimilarity: refSim, matchedGroups: groups)
     }
 
     static func reason(for record: AssetRecord, request: SelectionRequest, referenceUsed: Bool) -> String {
         let filters = normalizedFilters(request.filters)
+        let tripName = request.tripName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let yearOrTrip: String? = !tripName.isEmpty
+            ? "from your \(tripName) trip"
+            : (request.template.isYearRecap ? request.year.map { "from \($0)" } : nil)
+
+        // Tag-based reason: one plain line from the real tags, for example "beach, golden hour, sharp, no people".
+        if let tags = record.tags, tags.tagVersion >= PhotoTagger.version {
+            var parts: [String] = []
+            if tags.subject != .unknown && tags.subject != .other {
+                parts.append(tags.subject.label)
+            } else if let label = LabelCatalog.readableLabels(record, limit: 1).first {
+                parts.append(label)
+            } else if record.hasFace {
+                parts.append("portrait")
+            } else if record.hasPerson {
+                parts.append("people")
+            } else if record.hasAnimal {
+                parts.append("pet")
+            } else {
+                parts.append("photo")
+            }
+            if let yearOrTrip { parts.append(yearOrTrip) }
+            if tags.timeOfDay != .unknown && tags.timeOfDay != .midday { parts.append(tags.timeOfDay.label) }
+            if let sharpWord = tags.sharpnessWord { parts.append(sharpWord) }
+            if let people = tags.peopleCount {
+                if people == 0 { parts.append("no people") }
+                else if people == 1 { parts.append("1 person") }
+                else { parts.append("\(people) people") }
+            }
+            if filters.excludePeople && !parts.contains("no people") { parts.append("no people") }
+            else if filters.excludeFaces && !parts.contains("no faces") && !parts.contains("no people") { parts.append("no faces") }
+            if let wish = request.tagWish, wish.asksForKind, !wish.matchesKind(record) { parts.append("best available") }
+            if referenceUsed { parts.append("matches the reference look") }
+            if parts.count == 1 { parts.append("fits \(request.template.name)") }
+            return parts.prefix(4).joined(separator: ", ")
+        }
+
         var parts: [String] = []
         if let label = LabelCatalog.readableLabels(record, limit: 1).first {
             parts.append(label)

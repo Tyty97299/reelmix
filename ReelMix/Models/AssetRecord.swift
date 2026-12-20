@@ -30,7 +30,7 @@ struct RGBAColor: Codable, Hashable, Sendable {
 
 /// Everything ReelMix knows about one photo or video. Stored in the local index.
 struct AssetRecord: Codable, Hashable, Identifiable, Sendable {
-    static let currentScannerVersion = 1
+    static let currentScannerVersion = 2
 
     var id: String
     var creationDate: Date?
@@ -66,6 +66,8 @@ struct AssetRecord: Codable, Hashable, Identifiable, Sendable {
     var featureCount: Int
     var scannedAt: Date
     var scannerVersion: Int
+    /// Real tag set from on-device Vision analysis. Optional so older indexes still decode.
+    var tags: PhotoTags? = nil
 
     init(id: String,
          creationDate: Date? = nil,
@@ -96,7 +98,8 @@ struct AssetRecord: Codable, Hashable, Identifiable, Sendable {
          featureFile: String? = nil,
          featureCount: Int = 0,
          scannedAt: Date = Date(),
-         scannerVersion: Int = AssetRecord.currentScannerVersion) {
+         scannerVersion: Int = AssetRecord.currentScannerVersion,
+         tags: PhotoTags? = nil) {
         self.id = id
         self.creationDate = creationDate
         self.modificationDate = modificationDate
@@ -127,6 +130,7 @@ struct AssetRecord: Codable, Hashable, Identifiable, Sendable {
         self.featureCount = featureCount
         self.scannedAt = scannedAt
         self.scannerVersion = scannerVersion
+        self.tags = tags
     }
 
     var aspectRatio: Double {

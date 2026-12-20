@@ -4,6 +4,7 @@ import Photos
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showRebuildConfirm = false
+    @State private var showPhotoTags = false
 
     var body: some View {
         ScrollView {
@@ -22,6 +23,7 @@ struct SettingsView: View {
                 libraryCard
                 privacyCard
                 aboutCard
+                photoIndexCard
             }
             .padding(.horizontal, Theme.Space.screen)
             .padding(.top, Theme.Space.medium)
@@ -32,6 +34,7 @@ struct SettingsView: View {
         .scrollIndicators(.hidden)
         .background(Theme.softBackground.ignoresSafeArea())
         .onAppear { model.refreshAIStatus() }
+        .sheet(isPresented: $showPhotoTags) { PhotoTagsBrowserView() }
         .confirmationDialog("Rebuild photo index?", isPresented: $showRebuildConfirm, titleVisibility: .visible) {
             Button("Rebuild index", role: .destructive) { model.rebuildIndex() }
             Button("Cancel", role: .cancel) {}
@@ -217,10 +220,35 @@ struct SettingsView: View {
         .solidCard()
     }
 
+    // MARK: - Photo index
+
+    private var photoIndexCard: some View {
+        let tagged = model.recordList.filter { ($0.tags?.tagVersion ?? 0) >= PhotoTagger.version }.count
+        return VStack(alignment: .leading, spacing: Theme.Space.small) {
+            HStack(spacing: Theme.Space.tight) {
+                Image(systemName: "tag.fill")
+                    .foregroundStyle(Theme.accent)
+                Text("Photo index")
+                    .font(Theme.TypeScale.headline)
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            Text("\(tagged) of \(model.records.count) indexed photos have the full v1.3.0 tag set: what it is, people, place, date, time of day, season, weather look, colours, mood, sharpness, exposure and duplicate fingerprint. Unsure tags stay unknown.")
+                .font(Theme.TypeScale.secondary)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            SecondaryButton(title: "Photo tags", systemImage: "tag.fill") {
+                showPhotoTags = true
+            }
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .solidCard()
+    }
+
     // MARK: - About
 
     private var aboutCard: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
         return VStack(alignment: .leading, spacing: Theme.Space.tight) {
             Text("ReelMix")

@@ -245,6 +245,9 @@ enum LocalIntelligence {
             intent.customHook = rule.customHook
         }
 
+        // Tag wishes follow the final merged filters: a people wish is dropped when people are excluded.
+        let wish = TagWishParser.parse(intent.rawText, filters: intent.filters)
+        intent.tagWish = wish.isEmpty ? nil : wish
         return intent
     }
     #endif

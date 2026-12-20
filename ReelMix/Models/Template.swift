@@ -17,7 +17,7 @@ enum MotionKind: String, Codable, CaseIterable, Sendable {
 
 /// How one shot hands over to the next.
 enum TransitionKind: String, Codable, CaseIterable, Sendable {
-    case cut, flash, whipPan, slide, zoomPunch
+    case cut, flash, whipPan, slide, zoomPunch, matchCut
 
     var label: String {
         switch self {
@@ -26,6 +26,7 @@ enum TransitionKind: String, Codable, CaseIterable, Sendable {
         case .whipPan: "Whip pan"
         case .slide: "Slide"
         case .zoomPunch: "Zoom punch"
+        case .matchCut: "Match cut"
         }
     }
 }
@@ -120,6 +121,8 @@ struct ReelTemplate: Identifiable, Hashable, Sendable {
     let preview: TemplatePreview
     let isYearRecap: Bool
     let endCardDuration: Double
+    /// How the layered multi-photo ending is designed for this template.
+    let endingDesign: EndingDesign
 
     static let outputWidth = 1080
     static let outputHeight = 1920
@@ -147,7 +150,8 @@ struct ReelTemplate: Identifiable, Hashable, Sendable {
          ordering: TemplateOrdering = .bestFirst,
          preview: TemplatePreview,
          isYearRecap: Bool = false,
-         endCardDuration: Double = 1.0) {
+         endCardDuration: Double = 1.0,
+         endingDesign: EndingDesign = .grid) {
         self.id = id
         self.name = name
         self.bestFor = bestFor
@@ -171,7 +175,11 @@ struct ReelTemplate: Identifiable, Hashable, Sendable {
         self.preview = preview
         self.isYearRecap = isYearRecap
         self.endCardDuration = endCardDuration
+        self.endingDesign = endingDesign
     }
+
+    /// The template's own beat grid tempo: one default shot is one beat.
+    var beatBPM: Double { BeatGrid.templateBPM(for: self) }
 
     /// The default length with the template's own shot count. All 10 sit between 6 and 15 seconds.
     var defaultDuration: Double { Double(shotCount) * shotSeconds + endCardDuration }

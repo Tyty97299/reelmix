@@ -100,6 +100,8 @@ enum RebuildMerger {
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
         intent.rawText = combined
+        let wish = TagWishParser.parse(combined, filters: intent.filters)
+        intent.tagWish = wish.isEmpty ? nil : wish
         var request = base
         request.prompt = combined
         request.intent = intent

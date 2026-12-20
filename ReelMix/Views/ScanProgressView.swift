@@ -139,7 +139,11 @@ struct ScanProgressView: View {
                 Text("Scan details")
                     .font(Theme.TypeScale.headline)
                     .foregroundStyle(Theme.textPrimary)
-                statRow(title: "Indexed photos", value: "\(indexed) of \(total)", detail: "Each photo gets labels, faces, quality and colour on this iPhone.")
+                statRow(title: "Indexed photos", value: "\(indexed) of \(total)", detail: "Each photo gets real tags on this iPhone: subject, people, place, date, time of day, season, weather look, colours, mood and quality.")
+                if let line = model.scanUpdate?.lastTagLine, !line.isEmpty {
+                    Divider().overlay(Theme.hairline)
+                    statRow(title: "Just tagged", value: line, detail: "Real tags from Vision and measured pixels. Unsure tags stay unknown.")
+                }
                 Divider().overlay(Theme.hairline)
                 statRow(title: "This run", value: scanning ? "\(scannedThisRun) of \(pendingAtStart)" : (pendingAtStart > 0 ? "\(scannedThisRun) of \(pendingAtStart) scanned" : "No new photos"), detail: "Only new or changed photos are scanned again.")
                 Divider().overlay(Theme.hairline)

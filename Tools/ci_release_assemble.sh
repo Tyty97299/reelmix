@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Assembles the release files from downloaded artifacts and enforces the screenshot range.
-# Expects: dist/ReelMix_v1.2.0.ipa, dist/ui/ (ui-test-report), dist/tour/ (ui-evidence-tour),
+# Expects: dist/ReelMix_v1.3.0.ipa, dist/ui/ (ui-test-report), dist/tour/ (ui-evidence-tour),
 # dist/evidence/ (every ui-evidence-* artifact for the archive).
 set -euo pipefail
-test -s dist/ReelMix_v1.2.0.ipa
+test -s dist/ReelMix_v1.3.0.ipa
 mkdir -p dist/screenshots
 for name in Home Templates Reels Make Scan Settings; do
   test -s "dist/tour/hero/$name.png"

@@ -11,6 +11,8 @@ struct ScanUpdate: Sendable {
     var pendingAtStart: Int
     var isDone: Bool
     var wasCancelled: Bool
+    /// Plain words for the photo that was just tagged, for example "beach · golden hour · sharp".
+    var lastTagLine: String? = nil
 }
 
 struct ScanOutcome: Sendable {
@@ -78,7 +80,7 @@ actor ScanEngine {
             if scanned % 5 == 0 {
                 await store.save()
             }
-            progress(ScanUpdate(total: total, indexed: indexed, scannedThisRun: scanned, pendingAtStart: pendingAtStart, isDone: indexed >= total, wasCancelled: false))
+            progress(ScanUpdate(total: total, indexed: indexed, scannedThisRun: scanned, pendingAtStart: pendingAtStart, isDone: indexed >= total, wasCancelled: false, lastTagLine: record.tags?.oneLine))
         }
         await store.save()
         if !cancelled {
@@ -90,9 +92,20 @@ actor ScanEngine {
 
     // MARK: - One asset
 
+    /// Re-indexes one photo on demand from the photo detail screen. Same real analysis as a full scan.
+    func reindex(id: String, store: AssetIndexStore) async -> AssetRecord? {
+        let assets = PhotoLibraryService.fetchAssetMap(ids: [id])
+        guard let asset = assets[id] else { return nil }
+        let record = await analyze(asset: asset, store: store)
+        await store.upsert(record)
+        await store.save()
+        return record
+    }
+
     private func analyze(asset: PHAsset, store: AssetIndexStore) async -> AssetRecord {
         let id = asset.localIdentifier
         let isVideo = asset.mediaType == .video
+        let screenRecording = isVideo && asset.mediaSubtypes.contains(.videoScreenRecording)
         let place: Place? = {
             guard let coordinate = asset.location?.coordinate else { return nil }
             return Gazetteer.nearest(latitude: coordinate.latitude, longitude: coordinate.longitude, maxDistanceKm: 500)
@@ -100,35 +113,77 @@ actor ScanEngine {
 
         var result: VisionAnalysisResult?
         var screenshot = false
+        var sharpness: Double? = nil
+        var exposure: Double? = nil
+        var fingerprint: String? = nil
 
         if isVideo {
             result = await analyzeVideo(asset: asset)
         } else if let payload = await PhotoLibraryService.imageData(for: asset) {
+            var measured: (sharpness: Double, exposure: Double, fingerprint: String)? = nil
             let decoded: VisionAnalysisResult? = autoreleasepool {
                 guard let image = UIImage(data: payload.data), let cgImage = image.cgImage else { return nil }
-                return VisionAnalyzer.analyze(cgImage: cgImage, orientation: payload.orientation)
+                let analysis = VisionAnalyzer.analyze(cgImage: cgImage, orientation: payload.orientation)
+                let quality = ImageQuality.measure(cgImage: cgImage)
+                if !quality.fingerprint.isEmpty { measured = quality }
+                return analysis
+            }
+            if let measured {
+                sharpness = measured.sharpness
+                exposure = measured.exposure
+                fingerprint = measured.fingerprint
             }
             result = decoded
             let utility = decoded?.isUtility ?? false
             screenshot = PhotoLibraryService.isScreenshot(asset: asset, dataUTI: payload.uti, isUtility: utility)
         }
 
-        if let result, !result.featureVector.isEmpty {
-            if let file = await store.saveFeatureVector(result.featureVector, for: id) {
-                return makeRecord(asset: asset, result: result, featureFile: file, featureCount: result.featureVector.count, isVideo: isVideo, screenshot: screenshot, place: place)
-            }
-        }
+        let resolved: VisionAnalysisResult
+        var featureFile: String? = nil
+        var featureCount = 0
         if let result {
-            return makeRecord(asset: asset, result: result, featureFile: nil, featureCount: 0, isVideo: isVideo, screenshot: screenshot, place: place)
+            resolved = result
+            if !result.featureVector.isEmpty {
+                featureFile = await store.saveFeatureVector(result.featureVector, for: id)
+                featureCount = featureFile == nil ? 0 : result.featureVector.count
+                if !result.faceVector.isEmpty {
+                    _ = await store.saveFaceVector(result.faceVector, for: id)
+                }
+            }
+        } else {
+            // Unreadable or iCloud-only asset with network access off. Keep real metadata so progress finishes.
+            resolved = VisionAnalysisResult(labels: [], hasFace: false, hasPerson: false, hasAnimal: false, faceCount: 0, isDocument: false, aestheticsScore: -0.5, isUtility: true, ocrText: "", focusX: 0.5, focusY: 0.5, averageColor: RGBAColor(r: 0.5, g: 0.5, b: 0.5), dominantColor: RGBAColor(r: 0.5, g: 0.5, b: 0.5), featureVector: [])
         }
-
-        // Unreadable or iCloud-only asset with network access off. Keep real metadata so progress finishes.
-        let fallback = VisionAnalysisResult(labels: [], hasFace: false, hasPerson: false, hasAnimal: false, faceCount: 0, isDocument: false, aestheticsScore: -0.5, isUtility: true, ocrText: "", focusX: 0.5, focusY: 0.5, averageColor: RGBAColor(r: 0.5, g: 0.5, b: 0.5), dominantColor: RGBAColor(r: 0.5, g: 0.5, b: 0.5), featureVector: [])
-        return makeRecord(asset: asset, result: fallback, featureFile: nil, featureCount: 0, isVideo: isVideo, screenshot: screenshot, place: place)
+        return makeRecord(asset: asset, result: resolved, featureFile: featureFile, featureCount: featureCount, isVideo: isVideo, screenshot: screenshot, screenRecording: screenRecording, place: place, sharpness: sharpness, exposure: exposure, fingerprint: fingerprint)
     }
 
-    private func makeRecord(asset: PHAsset, result: VisionAnalysisResult, featureFile: String?, featureCount: Int, isVideo: Bool, screenshot: Bool, place: Place?) -> AssetRecord {
+    private func makeRecord(asset: PHAsset, result: VisionAnalysisResult, featureFile: String?, featureCount: Int, isVideo: Bool, screenshot: Bool, screenRecording: Bool, place: Place?, sharpness: Double?, exposure: Double?, fingerprint: String?) -> AssetRecord {
         let coordinate = asset.location?.coordinate
+        var evidence = TagEvidence()
+        evidence.labels = result.labels
+        evidence.hasFace = result.hasFace
+        evidence.hasPerson = result.hasPerson
+        evidence.hasAnimal = result.hasAnimal
+        evidence.faceCount = result.faceCount
+        evidence.isDocument = result.isDocument
+        evidence.isScreenshot = screenshot
+        evidence.isUtility = result.isUtility
+        evidence.isVideo = isVideo
+        evidence.isScreenRecording = screenRecording
+        evidence.aestheticsScore = result.aestheticsScore
+        evidence.ocrText = result.ocrText
+        evidence.pixelWidth = asset.pixelWidth
+        evidence.pixelHeight = asset.pixelHeight
+        evidence.creationDate = asset.creationDate
+        evidence.placeName = place?.name
+        evidence.country = place?.country
+        evidence.averageColor = result.averageColor
+        evidence.dominantColor = result.dominantColor
+        evidence.sharpness = sharpness
+        evidence.exposure = exposure
+        evidence.fingerprint = fingerprint
+        evidence.largestFaceArea = result.largestFaceArea
+        let tags = PhotoTagger.tags(from: evidence, calendar: .current)
         return AssetRecord(id: asset.localIdentifier,
                            creationDate: asset.creationDate,
                            modificationDate: asset.modificationDate,
@@ -158,7 +213,8 @@ actor ScanEngine {
                            featureFile: featureFile,
                            featureCount: featureCount,
                            scannedAt: Date(),
-                           scannerVersion: AssetRecord.currentScannerVersion)
+                           scannerVersion: AssetRecord.currentScannerVersion,
+                           tags: tags)
     }
 
     // MARK: - Videos
@@ -216,7 +272,8 @@ actor ScanEngine {
                                     focusY: middle.focusY,
                                     averageColor: middle.averageColor,
                                     dominantColor: middle.dominantColor,
-                                    featureVector: middle.featureVector)
+                                    featureVector: middle.featureVector,
+                                    largestFaceArea: samples.map(\.largestFaceArea).max() ?? 0)
     }
 
     private func requestAVAsset(for asset: PHAsset) async -> AVAsset? {
