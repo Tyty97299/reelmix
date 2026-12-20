@@ -137,6 +137,20 @@ extension UI {
         return app.textFields.firstMatch
     }
 
+    /// Taps a text field and waits for the software keyboard. A stalled simulator can
+    /// take many seconds to show the keyboard after a tap, and typing before it shows
+    /// fails with "Neither element nor any descendant has keyboard focus".
+    @discardableResult
+    static func focusForTyping(_ app: XCUIApplication, _ field: XCUIElement) -> Bool {
+        for _ in 0..<3 {
+            if app.keyboards.firstMatch.exists { return true }
+            field.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 8) { return true }
+            sleep(1.0)
+        }
+        return app.keyboards.firstMatch.exists
+    }
+
     @discardableResult
     static func typeInto(_ app: XCUIApplication, text: String) -> Bool {
         let field = input(app)
@@ -145,8 +159,10 @@ extension UI {
         }
         if !field.isHittable { reveal(app, field) }
         guard field.exists && field.isHittable else { return false }
-        field.tap()
-        sleep(0.35)
+        guard focusForTyping(app, field) else {
+            Evidence.shared.issue("Keyboard did not appear for a text field")
+            return false
+        }
         field.typeText(text)
         sleep(0.2)
         return true
@@ -165,11 +181,13 @@ extension UI {
         }
         if !field.isHittable { reveal(app, field) }
         if field.exists && field.isHittable {
-            field.tap()
-            sleep(0.3)
-        }
-        if !text.isEmpty {
-            field.typeText(text)
+            if !text.isEmpty {
+                if focusForTyping(app, field) {
+                    field.typeText(text)
+                } else {
+                    Evidence.shared.issue("Make prompt keyboard did not appear")
+                }
+            }
         }
         sleep(0.25)
         dismissKeyboard(app)
