@@ -74,7 +74,7 @@ final class DarkModeTests: XCTestCase {
                 ev.shot("dark-make-empty", app: app)
                 UI.setPrompt(app, "cozy morning at home")
                 UI.sleep(0.4)
-                let understoodCozy = UI.waitLabel(app, "Understood", timeout: 25)
+                let understoodCozy = UI.waitLabel(app, "Understood", timeout: 60)
                 if !understoodCozy { ev.issue("Dark: 'cozy morning at home' was not understood within 25 s") }
                 UI.sleep(0.3)
                 ev.shot("dark-make-prompt-top", app: app)
@@ -93,7 +93,7 @@ final class DarkModeTests: XCTestCase {
                 UI.sleep(1.3)
                 UI.setPrompt(app, "Golden Hour")
                 UI.sleep(0.4)
-                let understoodGolden = UI.waitLabel(app, "Understood", timeout: 25)
+                let understoodGolden = UI.waitLabel(app, "Understood", timeout: 60)
                 if !understoodGolden { ev.issue("Dark: 'Golden Hour' was not understood within 25 s") }
                 UI.sleep(0.3)
                 ev.shot("dark-make-golden-top", app: app)

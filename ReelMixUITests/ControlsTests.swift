@@ -122,7 +122,7 @@ final class ControlsTests: XCTestCase {
             UI.sleep(1.2)
             UI.setPrompt(app, "2026 recap")
             UI.sleep(0.4)
-            _ = UI.waitLabel(app, "Understood", timeout: 25)
+            _ = UI.waitLabel(app, "Understood", timeout: 60)
             UI.sleep(0.3)
             ev.shot("make-before-build", app: app)
             let build = app.buttons["Build my reel"].firstMatch

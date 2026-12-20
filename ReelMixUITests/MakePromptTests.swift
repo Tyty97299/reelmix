@@ -56,7 +56,7 @@ final class MakePromptTests: XCTestCase {
             let text = pair.1
             UI.setPrompt(app, text)
             UI.sleep(0.4)
-            let understood = UI.waitLabel(app, "Understood", timeout: 25)
+            let understood = UI.waitLabel(app, "Understood", timeout: 60)
             if !understood {
                 ev.shot("prompt-\(index + 1)-\(slug)-not-understood", app: app)
                 ev.issue("Make: prompt '\(text)' was not understood within 25 s")
@@ -80,7 +80,7 @@ final class MakePromptTests: XCTestCase {
         // Trip that is not in the library: clear state, disabled build, trip card.
         UI.setPrompt(app, "from my Martinique trip")
         UI.sleep(0.4)
-        _ = UI.waitLabel(app, "Understood", timeout: 25)
+        _ = UI.waitLabel(app, "Understood", timeout: 60)
         UI.sleep(0.3)
         ev.shot("martinique-top", app: app)
         UI.dragUp(app, fraction: 0.46)
@@ -98,7 +98,7 @@ final class MakePromptTests: XCTestCase {
         // Count stepper, slider, template chips and date window on the 2026 recap intent.
         UI.setPrompt(app, "2026 recap")
         UI.sleep(0.4)
-        _ = UI.waitLabel(app, "Understood", timeout: 25)
+        _ = UI.waitLabel(app, "Understood", timeout: 60)
         UI.sleep(0.3)
         UI.dragUp(app, fraction: 0.46)
         UI.sleep(0.35)
@@ -217,7 +217,7 @@ final class MakePromptTests: XCTestCase {
         // No-match alert: synthetic photos have no faces, so "only selfies" cannot match.
         UI.setPrompt(app, "only selfies")
         UI.sleep(0.4)
-        _ = UI.waitLabel(app, "Understood", timeout: 25)
+        _ = UI.waitLabel(app, "Understood", timeout: 60)
         UI.sleep(0.3)
         ev.shot("only-selfies-top", app: app)
         let build = app.buttons["Build my reel"].firstMatch

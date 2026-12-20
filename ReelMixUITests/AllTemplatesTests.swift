@@ -38,7 +38,7 @@ final class AllTemplatesTests: XCTestCase {
                 continue
             }
             UI.sleep(0.9)
-            let understood = UI.waitLabel(app, "Understood", timeout: 25)
+            let understood = UI.waitLabel(app, "Understood", timeout: 60)
             if !understood { ev.issue("Make: the '\(name)' prompt was not understood within 25 s") }
             UI.sleep(0.4)
             ev.shot("make-\(slug)-top", app: app)

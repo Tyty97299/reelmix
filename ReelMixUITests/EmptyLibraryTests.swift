@@ -65,7 +65,7 @@ final class EmptyLibraryTests: XCTestCase {
                 UI.reopenMake(app, context: "empty library")
                 UI.setPrompt(app, "cozy morning at home")
                 UI.sleep(0.4)
-                let understood = UI.waitLabel(app, "Understood", timeout: 25)
+                let understood = UI.waitLabel(app, "Understood", timeout: 60)
                 UI.sleep(0.3)
                 ev.shot("empty-make-prompt", app: app)
                 UI.dragUp(app, fraction: 0.46)

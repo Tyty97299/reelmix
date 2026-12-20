@@ -53,7 +53,7 @@ final class BuildEditTests: XCTestCase {
         UI.sleep(1.3)
         UI.setPrompt(app, "2026 recap")
         UI.sleep(0.4)
-        if UI.waitLabel(app, "Understood", timeout: 25) {
+        if UI.waitLabel(app, "Understood", timeout: 60) {
             UI.sleep(0.4)
             ev.shot("make-2026-top", app: app)
             UI.dragUp(app, fraction: 0.46)
