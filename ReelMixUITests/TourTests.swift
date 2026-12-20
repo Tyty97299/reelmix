@@ -208,7 +208,17 @@ final class TourTests: XCTestCase {
             UI.sleep(0.8)
             UI.dragUp(app, fraction: 0.45)
             UI.sleep(0.3)
-            if UI.tap(app, "Rebuild index", timeout: 2) {
+            var rebuildTapped = false
+            for _ in 0..<6 {
+                if let hit = UI.hittableButton(app, labels: ["Rebuild index"]) {
+                    hit.tap()
+                    rebuildTapped = true
+                    break
+                }
+                UI.dragUp(app, fraction: 0.35)
+                UI.sleep(0.3)
+            }
+            if rebuildTapped {
                 UI.sleep(1.0)
                 ev.shot("settings-rebuild-confirm", app: app)
                 // iOS 26 shows a popover bubble with only the destructive action. Tap outside it to cancel.
