@@ -178,12 +178,15 @@ jobs:
           # A loaded CI runner can stall the simulator: XCUITest then loses the app with
           # "Timed out while evaluating UI query", "Failed to get matching snapshots" or
           # "App event loop idle notification not received", or a screenshot request times out.
-          # When the log shows one of those simulator stalls, shut the simulator down, erase it,
-          # prepare it again from scratch and run the whole shard again, up to three retries.
+          # A system permission alert that shows up minutes late (because the simulator was
+          # stalled) is dismissed with "Don't Allow" by XCUITest's default handler and also
+          # counts as a simulator stall. When the log shows one of these, shut the simulator
+          # down, erase it, prepare it again from scratch and run the whole shard again, up to
+          # three retries.
           # A real app problem fails every attempt.
           for attempt in 1 2 3; do
             if [ "$status" -eq 0 ]; then break; fi
-            if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshots|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot" "$LOG"; then
+            if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshots|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot|Default interruption handler attempting to dismiss alert" "$LOG"; then
               break
             fi
             echo "::notice title=Simulator stall::Shard ${{ matrix.shard }} hit a simulator stall; erasing and re-preparing the simulator, then retrying (retry $attempt of 3)."
