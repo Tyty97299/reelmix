@@ -175,12 +175,17 @@ jobs:
           if [ "$status" -eq 0 ]; then exit 0; fi
           # A loaded CI runner can stall the simulator: XCUITest then loses the app with
           # "Timed out while evaluating UI query", "Failed to get matching snapshots" or
-          # "App event loop idle notification not received". When the log shows one of those
-          # simulator stalls, reboot the simulator, clear the half-written evidence folder and
-          # run the whole shard one more time. A real app problem fails both attempts.
-          if grep -qE "Timed out while evaluating UI query|Failed to get matching snapshots|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle" "$LOG"; then
-            echo "::notice title=Simulator stall::Shard ${{ matrix.shard }} hit a simulator stall; rebooting the simulator and retrying once."
-            echo "--- attempt 1 ended with:"
+          # "App event loop idle notification not received", or a screenshot request times out.
+          # When the log shows one of those simulator stalls, reboot the simulator, clear the
+          # half-written evidence folder and run the whole shard again, up to two retries.
+          # A real app problem fails every attempt.
+          for attempt in 1 2; do
+            if [ "$status" -eq 0 ]; then break; fi
+            if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshots|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot" "$LOG"; then
+              break
+            fi
+            echo "::notice title=Simulator stall::Shard ${{ matrix.shard }} hit a simulator stall; rebooting the simulator and retrying (retry $attempt of 2)."
+            echo "--- attempt ended with:"
             grep -nE "error:|Timed out|idle notification|Failing tests|TEST EXECUTE FAILED" "$LOG" | tail -10 || true
             xcrun simctl shutdown "$UDID" || true
             sleep 8
@@ -193,11 +198,10 @@ jobs:
             if [ -n "$CONTAINER" ]; then rm -rf "$CONTAINER/Documents/ReelMixEvidence" || true; fi
             sleep 5
             echo "" >> "$LOG"
-            echo "=== retry: simulator rebooted, shard ${{ matrix.shard }} run again ===" >> "$LOG"
+            echo "=== retry $attempt: simulator rebooted, shard ${{ matrix.shard }} run again ===" >> "$LOG"
             status=0
             run_shard || status=$?
-            exit $status
-          fi
+          done
           exit $status
       - name: Report UI test failures
         if: failure()
