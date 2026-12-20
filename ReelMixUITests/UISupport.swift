@@ -174,6 +174,35 @@ struct UI {
         return nil
     }
 
+    /// Scrolls the current screen until a button with one of the labels is hittable.
+    /// The Settings tab keeps its scroll position between visits, so the page can open at
+    /// the top or at the bottom. This reads the button frame and scrolls toward it in
+    /// small steps in either direction, up to maxSteps drags.
+    static func scrollToButton(_ app: XCUIApplication, labels: [String], maxSteps: Int = 12) -> XCUIElement? {
+        let height = max(1, app.frame.height)
+        for _ in 0..<maxSteps {
+            for label in labels {
+                let match = app.buttons.matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
+                if !match.exists { continue }
+                let frame = match.frame
+                if match.isHittable { return match }
+                let midY = frame.midY
+                if midY > height * 0.80 {
+                    dragUp(app, fraction: 0.30)
+                } else if midY < height * 0.18 {
+                    dragDown(app, fraction: 0.30)
+                } else {
+                    // The center is on screen but still not hittable: give the page a moment
+                    // to settle (tab bar glass, scroll deceleration), then nudge it.
+                    sleep(0.5)
+                    if match.isHittable { return match }
+                    if midY > height * 0.62 { dragUp(app, fraction: 0.12) } else { dragDown(app, fraction: 0.12) }
+                }
+            }
+        }
+        return hittableButton(app, labels: labels)
+    }
+
     /// Taps whichever scan banner action is showing on the Home screen.
     @discardableResult
     static func tapScanBanner(_ app: XCUIApplication) -> String {
