@@ -206,17 +206,10 @@ final class TourTests: XCTestCase {
 
         if UI.tab(app, "Settings") {
             UI.sleep(0.8)
-            UI.dragUp(app, fraction: 0.45)
-            UI.sleep(0.3)
             var rebuildTapped = false
-            for _ in 0..<6 {
-                if let hit = UI.hittableButton(app, labels: ["Rebuild index"]) {
-                    hit.tap()
-                    rebuildTapped = true
-                    break
-                }
-                UI.dragUp(app, fraction: 0.35)
-                UI.sleep(0.3)
+            if let hit = UI.scrollToButton(app, labels: ["Rebuild index"]) {
+                hit.tap()
+                rebuildTapped = true
             }
             if rebuildTapped {
                 UI.sleep(1.0)

@@ -76,14 +76,10 @@ final class ControlsTests: XCTestCase {
             _ = UI.tab(app, "Settings")
             UI.sleep(0.8)
             var scrolled = false
-            for _ in 0..<8 {
-                if let hit = UI.hittableButton(app, labels: ["Rebuild index"]) {
-                    ev.shot("settings-bottom", app: app)
-                    hit.tap()
-                    scrolled = true
-                    break
-                }
-                UI.dragUp(app, fraction: 0.42)
+            if let hit = UI.scrollToButton(app, labels: ["Rebuild index"]) {
+                ev.shot("settings-bottom", app: app)
+                hit.tap()
+                scrolled = true
             }
             if scrolled {
                 UI.sleep(1.0)
