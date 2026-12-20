@@ -152,4 +152,8 @@ Every GitHub Actions failure notice is written here with what failed and how to 
 | --- | --- | --- | --- | --- |
 | 50581433794 | 12-20 04:37 | Build, test and release | Build ReelMix_v1.3.0.ipa: Build for a generic iOS device without signing | The first v1.3.0 compile stopped on two Swift errors. `Arranger.emphasise` called `others.reduce(0, +)` on a list of indices, which the type checker read as `(Double) -> Double`; it now sums with `others.reduce(0.0) { $0 + result[$1] }`. `EndingComposer.makeTile` passed a `CGImage` border straight to `Transitions.over`, which takes a `CIImage`; it now wraps it in `CIImage(cgImage:)`. The whole app target compiled with no other errors. Fixed in round 23. |
 
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50582692507 | 12-20 04:49 | Build, test and release | Unit tests: Run the unit tests | Round 23 code compiled: 101 unit tests passed and one new test failed, `EndingRecipeTests.testOldPlanJSONWithoutMusicStillDecodes`. The test built a plan with no music and expected a `music` key in its JSON, but Swift omits nil optionals when encoding, so the key was already absent. The test now builds the plan with music, removes the key to mimic an old saved reel, and checks that it decodes with music nil; a second plan without music is checked to encode no music key at all and still decode. Fixed in round 24. |
+
 Round 22 is the v1.3.0 quality overhaul (real photo tags, tag-based selection, story arrangement, layered multi-photo ending, match cut, beat grid, Photo tags browser and Music card). Any failed run of this round is added to the table above with what failed and how to fix it before the release is cut.
