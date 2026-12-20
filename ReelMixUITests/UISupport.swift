@@ -86,9 +86,9 @@ struct UI {
         sleep(0.2)
     }
 
-    static func dragDown(_ app: XCUIApplication, fraction: CGFloat = 0.6) {
+    static func dragDown(_ app: XCUIApplication, fraction: CGFloat = 0.6, from startFraction: CGFloat = 0.22) {
         dismissKeyboard(app)
-        let startY: CGFloat = 0.22
+        let startY: CGFloat = startFraction
         let endY = min(0.92, startY + fraction * 0.9)
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endY))
