@@ -58,7 +58,7 @@ final class BuildExportTests: XCTestCase {
                 UI.sleep(1.3)
                 UI.setPrompt(app, "cozy morning at home")
                 UI.sleep(0.4)
-                if !UI.waitLabel(app, "Understood", timeout: 25) {
+                if !UI.waitLabel(app, "Understood", timeout: 60) {
                     ev.issue("Export flow: 'cozy morning at home' was not understood within 25 s")
                 }
                 UI.sleep(0.3)

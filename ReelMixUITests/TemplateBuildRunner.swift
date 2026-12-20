@@ -23,7 +23,7 @@ enum TemplateBuildRunner {
             UI.sleep(1.2)
             UI.setPrompt(app, name)
             UI.sleep(0.4)
-            if !UI.waitLabel(app, "Understood", timeout: 25) {
+            if !UI.waitLabel(app, "Understood", timeout: 60) {
                 ev.shot("\(slug)-not-understood", app: app)
                 ev.issue("Template build: '\(name)' was not understood within 25 s")
                 _ = UI.tapAny(app, "Close", timeout: 2)

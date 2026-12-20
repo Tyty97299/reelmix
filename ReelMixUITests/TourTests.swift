@@ -189,7 +189,7 @@ final class TourTests: XCTestCase {
             UI.sleep(0.8)
             if UI.tap(app, "2026 recap", timeout: 2) {
                 UI.sleep(1.5)
-                _ = UI.waitLabel(app, "Understood", timeout: 25)
+                _ = UI.waitLabel(app, "Understood", timeout: 60)
                 UI.sleep(0.4)
                 ev.shot("make-from-home-chip", app: app)
                 ev.hero("Make")

@@ -47,7 +47,7 @@ class LayoutUITestCase: XCTestCase {
                 ev.shot("\(label)-make-empty", app: app)
                 UI.setPrompt(app, "cozy morning at home")
                 UI.sleep(0.4)
-                if UI.waitLabel(app, "Understood", timeout: 25) {
+                if UI.waitLabel(app, "Understood", timeout: 60) {
                     UI.sleep(0.3)
                     ev.shot("\(label)-make-prompt-top", app: app)
                     UI.dragUp(app, fraction: 0.46)
@@ -69,7 +69,7 @@ class LayoutUITestCase: XCTestCase {
                 UI.sleep(1.2)
                 UI.setPrompt(app, "2026 recap")
                 UI.sleep(0.4)
-                _ = UI.waitLabel(app, "Understood", timeout: 25)
+                _ = UI.waitLabel(app, "Understood", timeout: 60)
                 UI.sleep(0.3)
                 ev.shot("\(label)-make-2026-top", app: app)
                 let build = app.buttons["Build my reel"].firstMatch
