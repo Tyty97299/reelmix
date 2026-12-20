@@ -1,5 +1,5 @@
 name: Build, test and release
-# round 33: two-way Settings scroll for Open scan (dark shard); triggers the push run from main
+# round 34: boot the simulator before the unit tests and retry once on a simulator boot timeout
 
 on:
   push:
@@ -32,12 +32,39 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); c=[(r,x["name"],x["udid"]) for r,ds in d.get("devices",{}).items() if "iOS" in r for x in ds if x.get("isAvailable") and "iPhone" in x.get("name","")]; c.sort(reverse=True); print(c[0][2])')
           echo "Using simulator $UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Boot the simulator
+        run: |
+          set -uo pipefail
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b || true
       - name: Run the unit tests
         run: |
           set -o pipefail
-          xcodebuild test -project ReelMix.xcodeproj -scheme ReelMix -configuration Debug \
-            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-test \
-            2>&1 | tee /tmp/xcodebuild-test.log
+          UDID="${{ steps.sim.outputs.udid }}"
+          run_tests() {
+            xcodebuild test -project ReelMix.xcodeproj -scheme ReelMix -configuration Debug \
+              -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build-test \
+              2>&1 | tee /tmp/xcodebuild-test.log
+          }
+          status=0
+          run_tests || status=$?
+          if [ "$status" -eq 0 ]; then exit 0; fi
+          # A loaded runner can time out while booting the simulator before any test runs.
+          # When the log shows that, shut the simulator down, erase it, boot it again and
+          # run the unit tests one more time. A real test failure fails both attempts.
+          if grep -qE "Timed out trying to boot simulator|Unable to boot|Failed to boot|The test runner failed to initialize" /tmp/xcodebuild-test.log; then
+            echo "::notice title=Simulator boot timeout::Unit tests hit a simulator boot timeout; erasing the simulator and retrying once."
+            xcrun simctl shutdown "$UDID" || true
+            sleep 5
+            xcrun simctl erase "$UDID" || true
+            sleep 3
+            xcrun simctl boot "$UDID" || true
+            xcrun simctl bootstatus "$UDID" -b || true
+            status=0
+            run_tests || status=$?
+          fi
+          exit $status
       - name: Report test errors
         if: failure()
         run: bash Tools/ci_errors.sh /tmp/xcodebuild-test.log Tests '(error:|failed|TEST FAILED|Testing failed)'
