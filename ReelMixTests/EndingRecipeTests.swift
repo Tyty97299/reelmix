@@ -131,7 +131,7 @@ final class EndingRecipeTests: XCTestCase {
 
     func testOldPlanJSONWithoutMusicStillDecodes() throws {
         let shot = ReelShot(assetID: "asset-1", duration: 0.9, motion: .kenBurns, transitionOut: .cut, preferredFrame: .fill, reason: "test")
-        let plan = ReelPlan(templateID: TemplateLibrary.goldenHour.id, prompt: "p", engine: .rules, filters: FilterRules(), dateStart: nil, dateEnd: nil, year: nil, tripQuery: nil, tripID: nil, referenceSummary: nil, meanShotSeconds: nil, hookText: "H", lowerCaption: nil, endTitle: "T", endSubtitle: "S", shots: [shot])
+        let plan = ReelPlan(templateID: TemplateLibrary.goldenHour.id, prompt: "p", engine: .rules, filters: FilterRules(), dateStart: nil, dateEnd: nil, year: nil, tripQuery: nil, tripID: nil, referenceSummary: nil, meanShotSeconds: nil, hookText: "H", lowerCaption: nil, endTitle: "T", endSubtitle: "S", shots: [shot], music: MusicSettings(bpm: 120, source: "template beat grid"))
         let data = try JSONEncoder().encode(plan)
         var object = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         XCTAssertNotNil(object["music"])
@@ -140,5 +140,10 @@ final class EndingRecipeTests: XCTestCase {
         let decoded = try JSONDecoder().decode(ReelPlan.self, from: stripped)
         XCTAssertNil(decoded.music)
         XCTAssertEqual(decoded.shots.count, 1)
+        // A plan without music encodes no music key at all, and still decodes.
+        let plain = try JSONEncoder().encode(ReelPlan(templateID: TemplateLibrary.goldenHour.id, prompt: "p", engine: .rules, filters: FilterRules(), dateStart: nil, dateEnd: nil, year: nil, tripQuery: nil, tripID: nil, referenceSummary: nil, meanShotSeconds: nil, hookText: "H", lowerCaption: nil, endTitle: "T", endSubtitle: "S", shots: [shot]))
+        let plainText = String(decoding: plain, as: UTF8.self)
+        XCTAssertFalse(plainText.contains("\"music\""))
+        XCTAssertNil(try JSONDecoder().decode(ReelPlan.self, from: plain).music)
     }
 }
