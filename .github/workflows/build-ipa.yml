@@ -1,5 +1,5 @@
 name: Build, test and release
-# round 31: stall pattern also matches the singular XCUITest message "Failed to get matching snapshot"
+# round 32: stall pattern adds the keyboard focus message; tests wait for the keyboard before typing
 
 on:
   push:
@@ -183,11 +183,12 @@ jobs:
           # stalled) is dismissed with "Don't Allow" by XCUITest's default handler and also
           # counts as a simulator stall. When the log shows one of these, shut the simulator
           # down, erase it, prepare it again from scratch and run the whole shard again, up to
-          # three retries.
+          # three retries. Typing before the software keyboard shows on a stalled simulator fails
+          # with "Neither element nor any descendant has keyboard focus", so that counts too.
           # A real app problem fails every attempt.
           for attempt in 1 2 3; do
             if [ "$status" -eq 0 ]; then break; fi
-            if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshot|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot|Default interruption handler attempting to dismiss alert" "$LOG"; then
+            if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshot|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot|Default interruption handler attempting to dismiss alert|Neither element nor any descendant has keyboard focus" "$LOG"; then
               break
             fi
             echo "::notice title=Simulator stall::Shard ${{ matrix.shard }} hit a simulator stall; erasing and re-preparing the simulator, then retrying (retry $attempt of 3)."
