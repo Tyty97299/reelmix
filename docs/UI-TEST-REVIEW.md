@@ -45,3 +45,11 @@ Tested build: ReelMix 1.2.0 (build 3), iPhone simulators on macOS 26 runners wit
 - On the iOS 26 simulator the keyboard toolbar Done pill above the multi-line prompt fields did not dismiss the keyboard when the UI test tapped it (screenshots show the pill with the keyboard still up). Dragging the sheet down, scrolling, or tapping Build dismisses the keyboard, and the final screenshots were taken after that scroll gesture.
 - The system photo permission alert can take close to a minute to appear on the slowest (small iPhone) simulator. The test helper waits up to 90 s for the alert's own button before touching the app again; tapping the app while the alert is up makes XCUITest dismiss the alert with "Don’t Allow".
 - Saving the exported video to Photos can take about a minute on a busy simulator (five simulators share one runner); the Export card shows "Saving to Photos..." with a spinner until the save ends, then "Saved to Photos" with a Share again chip and the share sheet opens. The test now waits up to 5 minutes for that.
+
+## Round 22 (v1.3.0)
+
+- Settings now has a "Photo tags" button that opens a searchable browser of every indexed photo and its real tags. Photo rows show only text (no thumbnails), so they render fast on the simulator.
+- The photo detail sheet loads the photo and lists its tags in sections (What it is, People, Place, When, Weather look, Colours, Mood, Quality, Technical) with a "Re-index this photo" button. Sections with no evidence say unknown on purpose.
+- The Editor has a new "Music and beat" card after the Export card. It states in plain words that ReelMix does not download or stream Spotify audio, saves a pasted Spotify link or track name with the reel, and shows the BPM beat grid the cuts are timed to.
+- The shot editor has a "Why this photo" card with the plain reason line, the tag line and an "All tags" button that opens the photo detail sheet.
+- The layered ending (3 to 4 photo collage per template, caption under the tiles, hold at the end) and the match cut transition are visible in the exported preview video and in the saved reels; the tour hero screenshots show the new Settings and Editor cards.

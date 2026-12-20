@@ -241,6 +241,115 @@ enum TextOverlayRenderer {
         return ctx.makeImage()
     }
 
+    /// Caption layer for the layered ending: accent bar, title and subtitle on a transparent full canvas,
+    /// in the band under the photo tiles so it never covers them.
+    static func endTextOverlay(plan: ReelPlan, template: ReelTemplate) -> OverlayImage? {
+        let width = Int(canvasWidth), height = Int(canvasHeight)
+        let style = plan.captionStyle
+        let accent = color(ofHex: template.preview.accentHex)
+        let titleWeight: UIFont.Weight
+        let titleShadowBlur: CGFloat
+        let titleShadowOpacity: Float
+        let titleLineSpacing: CGFloat
+        let subtitleWeight: UIFont.Weight
+        let subtitleShadowBlur: CGFloat
+        let subtitleShadowOpacity: Float
+        let subtitleLineSpacing: CGFloat
+        switch style {
+        case .bold:
+            titleWeight = .black
+            titleShadowBlur = 20
+            titleShadowOpacity = 0.5
+            titleLineSpacing = 0
+            subtitleWeight = .medium
+            subtitleShadowBlur = 10
+            subtitleShadowOpacity = 0.35
+            subtitleLineSpacing = 2
+        case .clean:
+            titleWeight = .bold
+            titleShadowBlur = 16
+            titleShadowOpacity = 0.45
+            titleLineSpacing = 2
+            subtitleWeight = .medium
+            subtitleShadowBlur = 10
+            subtitleShadowOpacity = 0.35
+            subtitleLineSpacing = 4
+        case .editorial:
+            titleWeight = .semibold
+            titleShadowBlur = 14
+            titleShadowOpacity = 0.4
+            titleLineSpacing = 4
+            subtitleWeight = .regular
+            subtitleShadowBlur = 10
+            subtitleShadowOpacity = 0.3
+            subtitleLineSpacing = 4
+        }
+        let titleImage = makeTextImage(text: plan.endTitle,
+                                       maxWidth: textAreaWidth,
+                                       maxHeight: 230,
+                                       preferredSize: style.endTitlePreferredSize,
+                                       minSize: style.endTitleMinSize,
+                                       weight: titleWeight,
+                                       strokeWidth: style.endTitleStrokeWidth,
+                                       shadowBlur: titleShadowBlur,
+                                       shadowOpacity: titleShadowOpacity,
+                                       lineSpacing: titleLineSpacing,
+                                       uppercase: style.uppercasesText,
+                                       rounded: style.usesRoundedFont,
+                                       tracking: style.endTitleTracking)
+        let subtitleImage = makeTextImage(text: plan.endSubtitle,
+                                          maxWidth: textAreaWidth,
+                                          maxHeight: 110,
+                                          preferredSize: style.endSubtitlePreferredSize,
+                                          minSize: style.endSubtitleMinSize,
+                                          weight: subtitleWeight,
+                                          strokeWidth: style.endSubtitleStrokeWidth,
+                                          shadowBlur: subtitleShadowBlur,
+                                          shadowOpacity: subtitleShadowOpacity,
+                                          lineSpacing: subtitleLineSpacing,
+                                          uppercase: style.uppercasesSubtitle,
+                                          rounded: style.usesRoundedFont,
+                                          tracking: style.endSubtitleTracking)
+        guard titleImage != nil || subtitleImage != nil else { return nil }
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.clear(CGRect(x: 0, y: 0, width: canvasWidth, height: canvasHeight))
+        // Soft dark plate behind the words, from the caption band down, so they stay readable on any photo.
+        if let plate = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                  colors: [UIColor.black.withAlphaComponent(0).cgColor, UIColor.black.withAlphaComponent(0.58).cgColor] as CFArray,
+                                  locations: [0, 1]) {
+            context.drawLinearGradient(plate, start: CGPoint(x: 0, y: canvasHeight - 1080), end: CGPoint(x: 0, y: 0), options: [.drawsAfterEndLocation])
+        }
+
+        let barHeight: CGFloat = 10
+        let barGap: CGFloat = 22
+        let titleHeight = titleImage.map { CGFloat($0.height) } ?? 0
+        let subtitleHeight = subtitleImage.map { CGFloat($0.height) } ?? 0
+        let gap: CGFloat = (titleHeight > 0 && subtitleHeight > 0) ? 6 : 0
+        let total = barHeight + barGap + titleHeight + gap + subtitleHeight
+        let bandTop: CGFloat = 1112
+        let bandBottom: CGFloat = 1536
+        var cursorTop = bandTop + max(0, (bandBottom - bandTop - total) / 2)
+
+        let barWidth: CGFloat = 104
+        let barRectTop = CGRect(x: textAreaCenterX - barWidth / 2, y: cursorTop, width: barWidth, height: barHeight)
+        context.setFillColor(accent.cgColor)
+        context.addPath(CGPath(roundedRect: CGRect(x: barRectTop.minX, y: canvasHeight - barRectTop.maxY, width: barRectTop.width, height: barRectTop.height), cornerWidth: barHeight / 2, cornerHeight: barHeight / 2, transform: nil))
+        context.fillPath()
+        cursorTop += barHeight + barGap
+
+        if let titleImage {
+            let w = CGFloat(titleImage.width), h = CGFloat(titleImage.height)
+            context.draw(titleImage, in: CGRect(x: textAreaCenterX - w / 2, y: canvasHeight - cursorTop - h, width: w, height: h))
+            cursorTop += h + gap
+        }
+        if let subtitleImage {
+            let w = CGFloat(subtitleImage.width), h = CGFloat(subtitleImage.height)
+            context.draw(subtitleImage, in: CGRect(x: textAreaCenterX - w / 2, y: canvasHeight - cursorTop - h, width: w, height: h))
+        }
+        guard let image = context.makeImage() else { return nil }
+        return OverlayImage(image: image, x: 0, y: 0)
+    }
+
     static func endCardImage(plan: ReelPlan, template: ReelTemplate) -> CGImage? {
         let width = Int(canvasWidth), height = Int(canvasHeight)
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }

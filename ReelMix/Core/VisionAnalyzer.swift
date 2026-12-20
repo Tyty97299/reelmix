@@ -19,6 +19,10 @@ struct VisionAnalysisResult {
     var averageColor: RGBAColor
     var dominantColor: RGBAColor
     var featureVector: [Float]
+    /// Area of the biggest detected face as a share of the whole image (0 when there is no face).
+    var largestFaceArea: Double = 0
+    /// Feature print of the biggest face region, used for recurring-face groups.
+    var faceVector: [Float] = []
 }
 
 /// Runs Apple's Vision requests and Core Image colour extraction on one image.
@@ -82,9 +86,20 @@ enum VisionAnalyzer {
         // Crop focus: biggest face, otherwise the attention saliency box.
         var focusX = 0.5
         var focusY = 0.5
+        var largestFaceArea = 0.0
+        var faceVector: [Float] = []
         if let biggestFace = faceObservations.max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }) {
             focusX = Double(biggestFace.boundingBox.midX)
             focusY = Double(1.0 - biggestFace.boundingBox.midY)
+            largestFaceArea = Double(biggestFace.boundingBox.width * biggestFace.boundingBox.height)
+            // A real feature print of just the face region, for same-face grouping inside the library.
+            let faceRequest = VNGenerateImageFeaturePrintRequest()
+            faceRequest.regionOfInterest = biggestFace.boundingBox
+            let faceHandler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
+            try? faceHandler.perform([faceRequest])
+            if let observation = faceRequest.results?.first {
+                faceVector = floatVector(from: observation)
+            }
         } else if let box = (saliency.results?.first?.salientObjects ?? []).max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height })?.boundingBox {
             focusX = Double(box.midX)
             focusY = Double(1.0 - box.midY)
@@ -113,7 +128,9 @@ enum VisionAnalyzer {
                                     focusY: focusY,
                                     averageColor: colors.average,
                                     dominantColor: colors.dominant,
-                                    featureVector: featureVector)
+                                    featureVector: featureVector,
+                                    largestFaceArea: largestFaceArea,
+                                    faceVector: faceVector)
     }
 
     // MARK: - Feature print

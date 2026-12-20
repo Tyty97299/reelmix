@@ -93,6 +93,8 @@ struct BuildIntent: Codable, Hashable, Sendable {
     var tripQuery: String?
     var customHook: String?
     var engine: IntelligenceEngine
+    /// Soft tag wishes parsed from the request words. Optional so older intents still decode.
+    var tagWish: TagWish? = nil
 
     var template: ReelTemplate { TemplateLibrary.template(id: templateID) ?? TemplateLibrary.fallback }
     var resolvedCount: Int { count ?? template.shotCount }
@@ -113,6 +115,9 @@ struct BuildIntent: Codable, Hashable, Sendable {
         parts.append("\(resolvedCount) photos")
         let words = filters.summaryWords
         if !words.isEmpty { parts.append(words.joined(separator: ", ")) }
+        if let wishWords = tagWish?.summaryWords, !wishWords.isEmpty {
+            parts.append("looking for " + wishWords.joined(separator: ", "))
+        }
         return "\(label): " + parts.joined(separator: " · ")
     }
 
@@ -196,6 +201,8 @@ struct ReelPlan: Codable, Hashable, Sendable {
     var shots: [ReelShot]
     var createdAt: Date = Date()
     var captionStyle: CaptionStyle = .bold
+    /// Beat grid and any Spotify link or track the user gave. Optional so older saved reels still decode.
+    var music: MusicSettings? = nil
 
     var template: ReelTemplate { TemplateLibrary.template(id: templateID) ?? TemplateLibrary.fallback }
 

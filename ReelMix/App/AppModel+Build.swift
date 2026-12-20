@@ -103,7 +103,8 @@ extension AppModel {
                                 year: template.isYearRecap ? (plan.year ?? Calendar.current.component(.year, from: Date())) : plan.year,
                                 reference: extras.request.reference,
                                 preferredGroups: plan.filters.preferredGroups,
-                                calendar: .current)
+                                calendar: .current,
+                                tagWish: TagWishParser.parse(plan.prompt, filters: plan.filters))
     }
 
     func alternatives(for plan: ReelPlan, extras: EditorExtras, excludingIDs: Set<String>) async -> [SelectedPhoto] {
@@ -205,6 +206,7 @@ extension AppModel {
             }
 
             let calendar = Calendar.current
+            let wish = TagWishParser.parse(intent.rawText, filters: intent.filters)
             let requestForSelection = SelectionRequest(template: template,
                                                        filters: intent.filters,
                                                        dateStart: intent.dateStart,
@@ -215,7 +217,8 @@ extension AppModel {
                                                        year: template.isYearRecap ? (intent.year ?? calendar.component(.year, from: Date())) : intent.year,
                                                        reference: request.reference,
                                                        preferredGroups: intent.filters.preferredGroups,
-                                                       calendar: calendar)
+                                                       calendar: calendar,
+                                                       tagWish: wish)
             let eligible = PhotoSelector.filterEligible(allRecords, request: requestForSelection)
             guard !eligible.isEmpty else {
                 throw BuildPipelineError.message(noPhotosMessage(intent: intent, template: template, tripName: tripName, libraryCount: allRecords.count, dateFiltered: intent.dateStart != nil || intent.dateEnd != nil))
@@ -227,16 +230,35 @@ extension AppModel {
             guard !picked.isEmpty else {
                 throw BuildPipelineError.message(noPhotosMessage(intent: intent, template: template, tripName: tripName, libraryCount: allRecords.count, dateFiltered: intent.dateStart != nil || intent.dateEnd != nil))
             }
-            setProgress(.picking, 1.0, detail: "\(picked.count) photos picked")
-            intent.count = picked.count
+            // Real arrangement: strong opener, variety between neighbours, no near-identical neighbours, warm close.
+            setProgress(.picking, 0.65, detail: "Arranging: strong opener, variety, warm close")
+            try Task.checkCancellation()
+            let arranged = Arranger.arrange(photos: picked,
+                                            records: recordMap,
+                                            vectors: featureVectors,
+                                            template: template,
+                                            meanSeconds: meanShotSeconds,
+                                            calendar: calendar)
+            // Real beat grid: the reference video tempo when there is one, otherwise the template grid.
+            let referenceBPM = request.reference?.bpm
+            let bpm = referenceBPM ?? BeatGrid.templateBPM(for: template)
+            let snapped = BeatGrid.snap(durations: arranged.durations, bpm: bpm)
+            let music = MusicSettings(linkOrTrack: "", trackName: "", spotifyKind: nil, spotifyID: nil, bpm: bpm, source: referenceBPM != nil ? "reference video tempo" : "template beat grid")
+            setProgress(.picking, 0.85, detail: "Timing cuts to the \(Int(bpm.rounded())) BPM beat grid")
+            try Task.checkCancellation()
+            let pickedAll = arranged.photos
+            setProgress(.picking, 1.0, detail: "\(pickedAll.count) photos picked, arranged and timed")
+            intent.count = pickedAll.count
             let referenceSummary = request.referenceSummary ?? request.reference?.summaryLine
             guard let plan = PlanBuilder.makePlan(intent: intent,
                                                   template: template,
-                                                  photos: picked,
+                                                  photos: pickedAll,
                                                   tripID: tripID,
                                                   referenceSummary: referenceSummary,
                                                   meanShotSeconds: meanShotSeconds,
-                                                  calendar: calendar) else {
+                                                  calendar: calendar,
+                                                  durations: snapped,
+                                                  music: music) else {
                 throw BuildPipelineError.message("ReelMix could not put a plan together from those photos. Try a different request.")
             }
             try Task.checkCancellation()

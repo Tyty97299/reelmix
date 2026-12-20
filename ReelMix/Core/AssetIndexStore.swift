@@ -126,6 +126,36 @@ actor AssetIndexStore {
         return result
     }
 
+    // MARK: - Face prints
+
+    /// Deterministic file name for the face vector of one asset, next to the photo feature print.
+    nonisolated func faceFileName(for id: String) -> String {
+        "face-" + featureFileName(for: id)
+    }
+
+    func saveFaceVector(_ vector: [Float], for id: String) -> String? {
+        guard !vector.isEmpty else { return nil }
+        let name = faceFileName(for: id)
+        let url = printsURL.appendingPathComponent(name)
+        let data = vector.withUnsafeBufferPointer { buffer in Data(buffer: buffer) }
+        do {
+            try FileManager.default.createDirectory(at: printsURL, withIntermediateDirectories: true)
+            try data.write(to: url, options: [.atomic])
+            return name
+        } catch {
+            return nil
+        }
+    }
+
+    func faceVectors(for ids: [String]) -> [String: [Float]] {
+        var result: [String: [Float]] = [:]
+        for id in ids {
+            let url = printsURL.appendingPathComponent(faceFileName(for: id))
+            if let vector = Self.readVector(at: url) { result[id] = vector }
+        }
+        return result
+    }
+
     private nonisolated static func readVector(at url: URL) -> [Float]? {
         guard let data = try? Data(contentsOf: url), data.count >= 4, data.count % 4 == 0 else { return nil }
         var vector = [Float](repeating: 0, count: data.count / 4)

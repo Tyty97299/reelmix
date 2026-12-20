@@ -81,6 +81,7 @@ enum PromptInterpreter {
         }
 
         let hook = ruleHook(for: template, year: year, tripQuery: tripQuery)
+        let wish = TagWishParser.parse(text, filters: filters)
 
         return BuildIntent(rawText: text.trimmingCharacters(in: .whitespacesAndNewlines),
                            templateID: template.id,
@@ -91,7 +92,8 @@ enum PromptInterpreter {
                            dateEnd: dateEnd,
                            tripQuery: tripQuery,
                            customHook: hook,
-                           engine: engine)
+                           engine: engine,
+                           tagWish: wish.isEmpty ? nil : wish)
     }
 
     // MARK: - Count and dates

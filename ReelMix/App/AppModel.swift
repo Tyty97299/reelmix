@@ -40,6 +40,7 @@ final class AppModel: ObservableObject {
     @Published var isScanning = false
     @Published var lastScanDate: Date?
     @Published var indexSizeBytes: Int64 = 0
+    @Published var reindexingIDs: Set<String> = []
     @Published var datasetVersion = 0
     @Published var appearance: Appearance = AppearanceStore.load()
     @Published var aiStatus: AppleIntelligenceStatus = .unknown
@@ -176,6 +177,14 @@ final class AppModel: ObservableObject {
         let size = await store.indexSizeBytes()
         var map: [String: AssetRecord] = [:]
         for record in all { map[record.id] = record }
+        // Recurring-face groups: a real on-device cluster of face prints, recomputed from the index.
+        let faceVectors = await store.faceVectors(for: all.map { $0.id })
+        if !faceVectors.isEmpty {
+            let groups = PersonClusterer.assign(records: all, faceVectors: faceVectors)
+            for (id, people) in groups {
+                map[id]?.tags?.knownPeople = people
+            }
+        }
         records = map
         lastScanDate = last
         indexSizeBytes = size
@@ -312,6 +321,18 @@ final class AppModel: ObservableObject {
             await self.refreshFromStore()
             self.scanUpdate = nil
             self.startScan()
+        }
+    }
+
+    /// Re-indexes one photo from the detail screen and refreshes its real tags.
+    func reindexPhoto(id: String) {
+        guard authorizedForLibrary, !reindexingIDs.contains(id) else { return }
+        reindexingIDs.insert(id)
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            _ = await ScanEngine.shared.reindex(id: id, store: self.store)
+            self.reindexingIDs.remove(id)
+            await self.refreshFromStore()
         }
     }
 

@@ -31,6 +31,7 @@ struct EditorView: View {
     @State private var shareItem: ShareItem?
     @State private var editorMessage = ""
     @State private var showEditorAlert = false
+    @State private var musicInput = ""
     @FocusState private var instructionFocused: Bool
 
     init(session: EditorSession) {
@@ -53,6 +54,7 @@ struct EditorView: View {
                     captionCard
                     previewActionCard
                     exportCard
+                    musicCard
                 }
                 .padding(.horizontal, Theme.Space.screen)
                 .padding(.top, Theme.Space.small)
@@ -390,6 +392,102 @@ struct EditorView: View {
         .padding(Theme.Space.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .solidCard()
+    }
+
+    // MARK: - Music and beat
+
+    private var musicCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Music and beat")
+                    .font(Theme.TypeScale.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer()
+                if let bpm = plan.music?.bpm, bpm > 0 {
+                    BadgePill(text: "\(Int(bpm.rounded())) BPM", systemImage: "metronome.fill", tint: Theme.accent)
+                }
+            }
+            Text("ReelMix does not download or stream Spotify audio. A Spotify link or track name is saved with this reel so you can find it in TikTok or Spotify when you add the sound. The cuts are timed to the beat grid so the track lines up.")
+                .font(Theme.TypeScale.secondary)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("Paste a Spotify link or type a track name", text: $musicInput)
+                .font(Theme.TypeScale.bodyMedium)
+                .foregroundStyle(Theme.textPrimary)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .onSubmit { applyMusic() }
+                .padding(12)
+                .chipSurface(cornerRadius: Theme.Radius.control)
+                .accessibilityLabel("Music link or track name")
+            HStack(spacing: Theme.Space.small) {
+                SecondaryButton(title: "Save music", systemImage: "music.note", isEnabled: !musicInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                    applyMusic()
+                }
+                SecondaryButton(title: "Clear music", systemImage: "xmark", isEnabled: plan.music?.trackName.isEmpty == false || plan.music?.spotifyID != nil) {
+                    clearMusic()
+                }
+            }
+            if let music = plan.music, !music.trackName.isEmpty || music.spotifyID != nil {
+                Text(musicSummary(music))
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Music summary")
+            }
+            Text("The reel file stays silent. Cut timing uses \(beatWord).")
+                .font(Theme.TypeScale.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .solidCard()
+    }
+
+    private func musicSummary(_ music: MusicSettings) -> String {
+        var parts: [String] = []
+        if !music.trackName.isEmpty { parts.append(music.trackName) }
+        if let bpm = music.bpm, bpm > 0 { parts.append("\(Int(bpm.rounded())) BPM") }
+        parts.append(music.source)
+        if music.spotifyID != nil { parts.append("Spotify \(music.spotifyKind ?? "link") saved, audio not downloaded") }
+        return parts.joined(separator: " · ")
+    }
+
+    private var beatWord: String {
+        if let bpm = plan.music?.bpm, bpm > 0 { return "the \(Int(bpm.rounded())) BPM beat grid" }
+        return "the \(Int(plan.template.beatBPM.rounded())) BPM template grid"
+    }
+
+    private func applyMusic() {
+        let text = musicInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        var music = plan.music ?? MusicSettings(bpm: plan.template.beatBPM, source: "template beat grid")
+        if let parsed = SpotifyLink.parse(text) {
+            music.linkOrTrack = text
+            music.spotifyKind = parsed.kind
+            music.spotifyID = parsed.id
+            music.trackName = SpotifyLink.displayName(for: text)
+        } else {
+            music.linkOrTrack = ""
+            music.spotifyKind = nil
+            music.spotifyID = nil
+            music.trackName = text
+        }
+        plan.music = music
+        musicInput = ""
+        saveProjectIfNeeded()
+    }
+
+    private func clearMusic() {
+        guard var music = plan.music else { return }
+        music.linkOrTrack = ""
+        music.trackName = ""
+        music.spotifyKind = nil
+        music.spotifyID = nil
+        plan.music = music
+        saveProjectIfNeeded()
     }
 
     // MARK: - Actions

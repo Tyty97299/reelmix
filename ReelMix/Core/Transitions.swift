@@ -14,6 +14,7 @@ enum Transitions {
         case .slide: return 8
         case .whipPan: return 7
         case .zoomPunch: return 6
+        case .matchCut: return 6
         }
     }
 
@@ -49,6 +50,13 @@ enum Transitions {
         case .zoomPunch:
             let outScale: CGFloat = 1 + 0.24 * CGFloat(p)
             let inScale: CGFloat = 1.16 - 0.16 * CGFloat(p)
+            let outImage = scaleAboutCenter(a, outScale)
+            let inImage = scaleAboutCenter(b, inScale)
+            return dissolve(outImage, inImage, t: p)
+        case .matchCut:
+            // Matched framing: the outgoing frame pushes in while the incoming frame settles from the same push.
+            let outScale: CGFloat = 1 + 0.06 * CGFloat(p)
+            let inScale: CGFloat = 1.06 - 0.06 * CGFloat(p)
             let outImage = scaleAboutCenter(a, outScale)
             let inImage = scaleAboutCenter(b, inScale)
             return dissolve(outImage, inImage, t: p)
