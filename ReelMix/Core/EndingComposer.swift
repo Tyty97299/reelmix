@@ -75,7 +75,7 @@ enum EndingComposer {
             masked = blended.cropped(to: local)
         }
         if let border = borderImage(size: size, radius: 42) {
-            masked = Transitions.over(border, masked).cropped(to: local)
+            masked = Transitions.over(CIImage(cgImage: border), masked).cropped(to: local)
         }
         return masked.transformed(by: CGAffineTransform(translationX: tile.rect.origin.x, y: tile.rect.origin.y))
     }
