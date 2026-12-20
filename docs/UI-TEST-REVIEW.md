@@ -26,6 +26,7 @@ Tested build: ReelMix 1.2.0 (build 3), iPhone simulators on macOS 26 runners wit
 - The empty-library shard launched with the simulator's 6 built-in Photos samples, so it was testing a normal library. The app now honours `-reelmix.emptyLibrary` (a launch argument next to the existing `-reelmix.tab`, `-reelmix.open` and `-reelmix.prompt` hooks) so `PhotoLibraryService.fetchAllAssets` returns nothing and the real empty states and alert are exercised. The build wait went from 18 s to 45 s.
 - `UI.dragUp`/`dragDown` queried every nested ScrollView first, which cost 40 to 100 seconds per drag on the Editor screen. They now use plain screen coordinates (about 2 seconds per drag). The editor shard was split into `editor` and `export`, the template build shards take fewer playback and progress shots, and long scroll-to-top loops were shortened so every job stays under the 55 minute limit.
 - agent-device (pinned 0.22.7) prepares its runner slowly on the cloud runners and its snapshot backend reports "regular iOS snapshot presentation requires a valid viewport" after slow accessibility work; the alert accept call hit the XCTest runner watchdog. It did press real UI in the last run (Allow Photo Access, 15 evidence steps). The job installs the built app with `xcrun simctl install`, is trimmed and short, and stays non-blocking; the 14 XCUITest shards are the source of truth.
+- When five simulators share a loaded runner, the iOS 26 Liquid Glass compositor can stall the app for minutes and XCUITest then fails with "Timed out while evaluating UI query". Every shard except the tour now launches with the test-only argument `-reelmix.plainGlass`, which makes `GlassPanelModifier` draw the opaque surface the Reduce Transparency setting already uses. The tour keeps real Liquid Glass and takes the 6 hero PNGs.
 
 ## Behaviour confirmed (not bugs)
 
@@ -36,6 +37,7 @@ Tested build: ReelMix 1.2.0 (build 3), iPhone simulators on macOS 26 runners wit
 
 ## Limits
 
+- Screenshots taken by the non-tour shards show the opaque fallback surface (`-reelmix.plainGlass`), not Liquid Glass. The 6 hero PNGs and the tour run with real Liquid Glass.
 - Everything here ran in the iPhone simulator. Vision scanning, Apple Intelligence answers and final video playback still deserve a check on a real iPhone.
 - Apple Intelligence availability in the simulator depends on the host Mac; on runners without it ReelMix falls back to the on-device rules, which is the designed behaviour.
 - On the iOS 26 simulator the keyboard toolbar Done pill above the multi-line prompt fields did not dismiss the keyboard when the UI test tapped it (screenshots show the pill with the keyboard still up). Dragging the sheet down, scrolling, or tapping Build dismisses the keyboard, and the final screenshots were taken after that scroll gesture.

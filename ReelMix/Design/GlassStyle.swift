@@ -2,6 +2,13 @@ import SwiftUI
 
 // MARK: - Glass surfaces
 
+/// UI test hook: `-reelmix.plainGlass` draws the opaque surface instead of Liquid Glass.
+/// The CI simulators share a slow software renderer, where the Liquid Glass compositor can
+/// stall the app for minutes (XCUITest then fails with "Timed out while evaluating UI query").
+enum GlassRendering {
+    static let plain = ProcessInfo.processInfo.arguments.contains("-reelmix.plainGlass")
+}
+
 extension View {
     /// Floating chrome surface. Real Liquid Glass on iOS 26, a frosted material on iOS 18-25,
     /// and an opaque surface when Reduce Transparency is on.
@@ -36,7 +43,7 @@ struct GlassPanelModifier: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         Group {
-            if #available(iOS 26.0, *), !reduceTransparency {
+            if #available(iOS 26.0, *), !reduceTransparency, !GlassRendering.plain {
                 glassContent(content, shape: shape)
             } else {
                 fallbackContent(content, shape: shape)
@@ -66,7 +73,7 @@ struct GlassPanelModifier: ViewModifier {
 
     @ViewBuilder
     private func fallbackContent(_ content: Content, shape: RoundedRectangle) -> some View {
-        if reduceTransparency {
+        if reduceTransparency || GlassRendering.plain {
             content
                 .background(shape.fill(Theme.surface))
                 .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
