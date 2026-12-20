@@ -60,3 +60,4 @@ Tested build: ReelMix 1.2.0 (build 3), iPhone simulators on macOS 26 runners wit
 - Round 31: the workflow stall pattern now matches the singular XCUITest message `Failed to get matching snapshot` too; the bigtext shard hit it after the simulator stalled on a keyboard query, and the shard was not retried.
 - Round 32: text typing now waits for the software keyboard and taps the field again if a stalled simulator is slow to show it; the workflow stall pattern also retries a shard that fails with `Neither element nor any descendant has keyboard focus`.
 - Round 33: `UI.openScanFromSettings` now scrolls the Settings page in both directions to reach the Open scan button, so the dark tour's earlier scroll-down screenshots cannot hide it.
+- Round 34: the unit-test job boots the simulator with `simctl bootstatus` before running the tests and retries once when the log shows a simulator boot timeout (run 50686434901 hit the 60 s boot timeout before any test ran).
