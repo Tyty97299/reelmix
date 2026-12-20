@@ -50,9 +50,10 @@ extension UI {
     }
 
     @discardableResult
-    static func tapChip(_ app: XCUIApplication, _ label: String, maxSwipes: Int = 7) -> Bool {
+    static func tapChip(_ app: XCUIApplication, _ label: String, maxSwipes: Int = 9) -> Bool {
         let button = app.buttons[label].firstMatch
         var tries = 0
+        var nudged = false
         while tries < maxSwipes {
             if button.exists {
                 if button.isHittable {
@@ -61,14 +62,24 @@ extension UI {
                 }
                 let frame = button.frame
                 let screen = app.frame
-                // After scrolling, a chip row can sit at the top or bottom edge of
-                // the screen. Move the sheet first so the row is inside the screen;
-                // a sideways drag at the screen edge does not reach the chips.
-                if frame.midY < 150 {
-                    dragDown(app, fraction: 0.3)
-                } else if frame.midY > screen.height - 190 {
-                    dragUp(app, fraction: 0.3)
-                } else if frame.minX < screen.minX {
+                let offLeft = frame.minX < screen.minX + 4
+                let offRight = frame.maxX > screen.maxX - 4
+                // A chip in a horizontal row can sit off screen sideways, and the whole row
+                // can sit at the top or bottom edge of the screen (clipped by the sheet or
+                // the tab bar). Move the sheet first so the row is fully on screen; the drag
+                // starts on plain text, because a drag that starts on a control such as the
+                // photo count slider does nothing. If that does not move the row, drag the
+                // row itself sideways at the nearest point inside the screen.
+                if frame.midY < 150 || frame.midY > screen.height - 190 {
+                    let atTop = frame.midY < 150
+                    if !nudged {
+                        if atTop { dragDown(app, fraction: 0.3, from: 0.36) } else { dragUp(app, fraction: 0.3) }
+                        nudged = true
+                    } else {
+                        let y = atTop ? max(frame.midY, 76) : min(frame.midY, screen.height - 150)
+                        if offLeft { dragRight(app, atY: y) } else { dragLeft(app, atY: y) }
+                    }
+                } else if offLeft {
                     dragRight(app, atY: frame.midY)
                 } else {
                     dragLeft(app, atY: frame.midY)
