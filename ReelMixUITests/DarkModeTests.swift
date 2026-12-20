@@ -62,6 +62,13 @@ final class DarkModeTests: XCTestCase {
 
         if UI.tab(app, "Library") {
             UI.sleep(0.8)
+            if app.buttons["Allow Photo Access"].firstMatch.exists {
+                // The first-run permission step is still on screen (a slow simulator showed
+                // the system alert very late). Ask again before looking for Make a reel.
+                UI.ensureAuthorized(app)
+                _ = UI.waitForLibraryReady(app)
+                UI.sleep(1.0)
+            }
             if UI.tapAny(app, "Make a reel", timeout: 4) {
                 UI.sleep(1.3)
                 ev.shot("dark-make-empty", app: app)

@@ -253,29 +253,26 @@ extension UI {
         return ""
     }
 
-    static func ensureAuthorized(_ app: XCUIApplication) {
+    static func ensureAuthorized(_ app: XCUIApplication, rounds: Int = 4) {
         sleep(1.2)
         if app.staticTexts["Make a new reel"].exists || app.staticTexts["No photos in your library"].exists { return }
         let allow = app.buttons["Allow Photo Access"].firstMatch
-        if allow.waitForExistence(timeout: 8) {
-            allow.tap()
-            sleep(0.9)
-            // The system photo permission alert can take close to a minute to show
-            // up on a slow simulator. Wait for its button for a long time before
-            // touching the app again: a tap on the app while the alert is still on
-            // screen makes XCUITest's default handler dismiss the alert with
-            // "Don’t Allow", and the next tap on the app button then fails.
-            var tapped = answerPhotoAlert(allow: true, app: app, timeout: 90)
-            if tapped.isEmpty {
-                // No alert after 90 s: open it again if the app button is still there.
-                if allow.exists && allow.isHittable {
-                    allow.tap()
-                }
-                tapped = answerPhotoAlert(allow: true, app: app, timeout: 60)
-            }
-            Evidence.shared.log("Permission alert button tapped: \(tapped.isEmpty ? "NONE" : tapped)")
+        guard allow.waitForExistence(timeout: 8) else { return }
+        // The system photo permission alert can take minutes to show up on a slow, loaded
+        // simulator. Tap the app button again whenever the first-run screen is still up,
+        // and wait a long time for the alert's own button before touching the app again:
+        // a tap on the app while the alert is still on screen makes XCUITest's default
+        // handler dismiss the alert with "Don’t Allow".
+        var tapped = ""
+        for _ in 0..<rounds {
+            if allow.exists { allow.tap() }
+            tapped = answerPhotoAlert(allow: true, app: app, timeout: 100)
+            if !tapped.isEmpty { break }
             sleep(0.8)
+            if !allow.exists { break }
         }
+        Evidence.shared.log("Permission alert button tapped: \(tapped.isEmpty ? "NONE" : tapped)")
+        sleep(0.8)
     }
 
     static func waitForLibraryReady(_ app: XCUIApplication, timeout: TimeInterval = 150) -> Bool {
