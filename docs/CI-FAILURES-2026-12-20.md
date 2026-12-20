@@ -1,0 +1,9 @@
+# CI failure log section - ReelMix - 2026-12-20 (late)
+
+This section is pending merge into `docs/CI-FAILURES.md` at the top of the 2026-12-20 entries, newest first. After merging, delete this file.
+
+### 2026-12-20 - main (run 50665544122, round 32 code, commit f096c53)
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50665544122 | 21:59 | Build, test and release (main, commit f096c53) | Deep UI test (dark): Run the UI test shard | The IPA build passed (Build ReelMix_v1.3.0.ipa succeeded), unit tests, agent-device and 14 UI shards passed (small, tpl-a, tpl-b, export, editor, templates, edges, bigtext, tour, prompts, empty, perm, large, controls). Only the dark shard failed. The log shows three simulator stalls in a row ("Shard dark hit a simulator stall; erasing and re-preparing the simulator, then retrying", retry 1, 2 and 3 of 3). The first two runs of testDarkTour failed after 619 s and the third after 1283 s, all with "Failed to get matching snapshots: Timed out while evaluating UI query" at ReelMixUITests/DarkModeTests.swift:65 and ReelMixUITests/UIInteraction.swift:202. No app assertion failed: the app stopped answering accessibility queries on the shared CI simulator. The step then exited with code 65 and the publish job was skipped, so v1.3.0 has no release assets yet. How to fix: the shard already retries three times, so the stall survives an erase and re-prepare and the dark appearance itself is the trigger. Run the dark shard with the plain-glass launch argument (-reelmix.plainGlass) that every other shard already uses, or force the Reduce Transparency look in the dark appearance, and keep the glass rendering only in the tour shard, which passes. If the stall stays, shorten the dark shard to a smoke tour (open Home, Library and Settings in dark only) so a simulator stall cannot block the release, and cut the v1.3.0 release from run 50665544122's IPA artifact. |
