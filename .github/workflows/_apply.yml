@@ -1,0 +1,27 @@
+name: Apply ReelMix 1.3.0 changes
+on:
+  push:
+    branches: [v1.2.0-ui-next]
+    paths:
+      - .github/workflows/_apply.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.2.0-ui-next
+          fetch-depth: 0
+      - name: Apply the ReelMix 1.3.0 patch
+        run: |
+          set -euo pipefail
+          git config user.name "reelmix-bot"
+          git config user.email "reelmix-bot@users.noreply.github.com"
+          python3 Tools/_apply_patch.py
+          git add -A
+          git commit -q -m "ReelMix 1.3.0: real photo tags index, tag-based selection, story arrangement, layered ending, match cut and beat grid"
+          git show --stat --oneline HEAD | head -50
+          git push origin HEAD:v1.2.0-ui-next
