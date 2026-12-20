@@ -1,5 +1,5 @@
 name: Build, test and release
-# round 32: stall pattern adds the keyboard focus message; tests wait for the keyboard before typing
+# round 33: two-way Settings scroll for Open scan (dark shard); triggers the push run from main
 
 on:
   push:
