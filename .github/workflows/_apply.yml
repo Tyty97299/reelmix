@@ -1,5 +1,5 @@
 name: Apply ReelMix 1.3.0 changes
-# round 33: two-way Settings scroll for Open scan (dark shard, run 50665544122); workflow unchanged
+# round 34: log run 50686434901 (unit tests simulator boot timeout); workflow change goes to main directly
 on:
   push:
     branches: [v1.2.0-ui-next]
@@ -23,6 +23,6 @@ jobs:
           git config user.email "reelmix-bot@users.noreply.github.com"
           python3 Tools/_apply_patch.py
           git add -A
-          git commit -q -m "ReelMix 1.3.0: scroll Settings both ways for Open scan; log run 50665544122"
+          git commit -q -m "ReelMix 1.3.0: log run 50686434901 (unit test simulator boot timeout)"
           git show --stat --oneline HEAD | head -50
           git push origin HEAD:v1.2.0-ui-next
