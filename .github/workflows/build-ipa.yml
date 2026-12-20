@@ -42,6 +42,7 @@ jobs:
         run: bash Tools/ci_errors.sh /tmp/xcodebuild-test.log Tests '(error:|failed|TEST FAILED|Testing failed)'
       - name: Upload the test log
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: xcodebuild-test-log
@@ -103,6 +104,7 @@ jobs:
           retention-days: 90
       - name: Upload the build log
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: xcodebuild-log
@@ -215,6 +217,7 @@ jobs:
           retention-days: 30
       - name: Upload the UI logs
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ui-log-${{ matrix.shard }}
