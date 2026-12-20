@@ -217,15 +217,15 @@ struct UI {
         return ""
     }
 
-    /// Opens the scan sheet from the Settings tab, scrolling to its button.
+    /// Opens the scan sheet from the Settings tab, scrolling to its button in either
+    /// direction. The Settings page keeps its scroll position between visits, so the
+    /// button can be above the current position (the dark tour scrolls down first).
     @discardableResult
     static func openScanFromSettings(_ app: XCUIApplication) -> Bool {
-        for _ in 0..<7 {
-            if let hit = hittableButton(app, labels: ["Open scan", "View scan", "Open scan and indexing", "Open scan report"]) {
-                hit.tap()
-                return true
-            }
-            dragUp(app, fraction: 0.35)
+        let labels = ["Open scan", "View scan", "Open scan and indexing", "Open scan report"]
+        if let hit = scrollToButton(app, labels: labels, maxSteps: 12) {
+            hit.tap()
+            return true
         }
         return false
     }
