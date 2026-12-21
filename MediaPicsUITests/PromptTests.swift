@@ -3,12 +3,11 @@ import XCTest
 /// Prompt parsing shard: typed counts, ranges, orientation, dates, places, people,
 /// subjects, mood and the QUANTITY and ORIENTATION chips next to the prompt box.
 final class PromptTests: MediaPicsUITestCase {
+    // Representative prompts for every parsed field: count, range, "to" range, date,
+    // place, people, subject, mood and orientation. PromptParserTests covers the full list.
     private let prompts: [String] = [
         "make an album of 30-50 pictures of my 2026 year",
-        "30 photos of my 2026 year",
         "40 pictures of my 2026 year",
-        "50 photos from 2026",
-        "30-50 photos",
         "30 to 50 photos of this year",
         "40 beach photos from summer 2025",
         "30 portrait photos",
@@ -16,21 +15,16 @@ final class PromptTests: MediaPicsUITestCase {
         "30 square photos",
         "30 photos, any orientation",
         "30 photos of my dog, no people",
-        "40 photos of only people",
         "30 selfies only",
         "30 group photos with friends",
         "50 food photos, no animals",
         "40 night photos of my city",
-        "30 cozy photos of my cat",
         "30 warm golden photos",
-        "40 photos from last year",
         "40 photos from last month",
         "30 photos from July",
         "the best 50 pictures of my trip to Martinique",
         "30 mountain photos in portrait",
-        "40 photos of only food",
         "30 architecture photos",
-        "30 photos, no food, no people",
         "25 photos of my garden in spring",
         "60 photos with friends in landscape",
         "make an album called Beach Days with 30 photos",
@@ -52,11 +46,13 @@ final class PromptTests: MediaPicsUITestCase {
             let understood = app.staticTexts["Understood"].firstMatch
             if understood.waitForExistence(timeout: 4) {
                 ev.shot("\(label)-understood", app: app)
-                UI.dragUp(app, fraction: 0.35)
-                UI.sleep(0.35)
-                ev.shot("\(label)-controls", app: app)
-                UI.dragDown(app, fraction: 0.45)
-                UI.sleep(0.3)
+                if index % 4 == 0 {
+                    UI.dragUp(app, fraction: 0.35)
+                    UI.sleep(0.35)
+                    ev.shot("\(label)-controls", app: app)
+                    UI.dragDown(app, fraction: 0.45)
+                    UI.sleep(0.3)
+                }
             } else {
                 ev.shot("\(label)-not-understood", app: app)
                 ev.issue("Prompt \(index + 1) '\(text)' did not show the Understood line")

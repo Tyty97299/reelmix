@@ -103,7 +103,9 @@ final class Evidence {
                 try? data.write(to: root.appendingPathComponent(stem + ".jpg"))
             }
         }
-        if writeTree {
+        // Scroll steps repeat the same controls. Skip their slow tree snapshots to keep
+        // each shard well inside the runner time limit; every other state keeps its tree.
+        if writeTree && !name.contains("scroll") {
             let tree = (treeApp ?? app).debugDescription
             try? tree.write(to: root.appendingPathComponent(stem + ".txt"), atomically: true, encoding: .utf8)
         }
