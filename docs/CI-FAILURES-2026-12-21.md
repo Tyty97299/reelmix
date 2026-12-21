@@ -1,0 +1,7 @@
+# CI failure log (ReelMix) - 2026-12-21
+
+Section file. Merge these rows into docs/CI-FAILURES.md, then delete this file.
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 50733602440 | 05:14 | ReelMix 1.4.0 helper (branch v1.4.0, commit 8d8c7a5) | Apply the patch and push to main | The helper workflow downloaded a patch from dpaste (https://dpaste.com/92FSDBKBB.txt, 173854 bytes), applied it (the apply script printed "patch applied"), committed as "ReelMix 1.4.0: deeper video editing quality ..." and tried `git push origin HEAD:v1.4.0`. GitHub rejected the push: `! [remote rejected] HEAD -> v1.4.0 (refusing to allow a GitHub App to create or update workflow .github/workflows/build-ipa.yml without workflows permission)`. The patch changed `.github/workflows/build-ipa.yml`, and the Actions token has Contents: write but no Workflows permission, so no workflow file can be pushed from inside a job. Nothing landed: branch v1.4.0 stayed at 8d8c7a5 and main was not touched. How to fix: never patch `.github/workflows/*` from an Actions job. Apply the Swift-only changes by pushing the patch on the branch without any workflow file (the apply step should fail loudly if the patch touches `.github/workflows/`), and change the workflow file separately from outside Actions (GitHub web editor, or a token with Workflows permission). Same root cause as runs 50414678476 and 50414967291 on 2026-12-18. |
