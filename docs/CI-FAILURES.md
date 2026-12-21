@@ -1,4 +1,4 @@
-# CI failure log (ReelMix)
+# CI failure log (ReelMix and Media Pics)
 
 Every GitHub Actions failure notice is written here with what failed and how to fix it, then the email is deleted.
 
@@ -177,7 +177,7 @@ Round 25: the tour scroll fix, the workflow retry loop (up to two stall retries)
 
 ### 2026-12-20 - main (late, merged from docs/CI-FAILURES-2026-12-20.md; newest first)
 
-The section file `docs/CI-FAILURES-2026-12-20.md` held these rows while the 2026-12-20 (late) entries were pending. They are merged here under 2026-12-20, newest first, every existing row is kept, and the section file is deleted. From v1.4.0 on, every failed run is written directly in this file.
+The section file `docs/CI-FAILURES-2026-12-20.md` held these rows while the 2026-12-20 (late) entries were pending. They are merged here under 2026-12-20, newest first, every existing row is kept, and the section file is deleted. From v1.4.0 on, every failed run is written directly in this file. From Media Pics 1.0.0 on, the same rule applies.
 
 | Run | UTC | Workflow | Failed step | What failed and how to fix |
 | --- | --- | --- | --- | --- |
@@ -185,6 +185,21 @@ The section file `docs/CI-FAILURES-2026-12-20.md` held these rows while the 2026
 | 50646445942 | 15:51 | Build, test and release (main, commit d7ac710) | none - the run failed before any job started (0.0 s, no jobs, 0 check runs) | The push that ran on d7ac710 wrote a truncated `.github/workflows/build-ipa.yml`, so the file was not valid workflow YAML. GitHub rejected the workflow when it parsed it and made no jobs, so no build, tests, screenshots, IPA or release assets came from this run. The same round fixed it in commit 29e74ed ("ReelMix 1.3.0 round 30: restore the full workflow after a truncated update"), which put the whole file back on main. How to fix if it happens again: never write the workflow file with a partial string replacement or a cut-off heredoc. After editing, check the tail and the size of the file (`tail -5 .github/workflows/build-ipa.yml`, last line must be a complete block) and check the YAML locally (`python3 -c "import yaml; yaml.safe_load(open('.github/workflows/build-ipa.yml'))"`). Push only after both pass. A run with 0 jobs and 0.0 s always means a workflow-file problem, not a code problem, so look at the YAML at that commit first. Also: the Actions token has no `workflows` permission, so `.github/workflows/` changes must go through the GitHub API or the web editor, never a push from inside a workflow. |
 
 ### 2026-12-21 - main (round 35, v1.4.0)
+
+#### Run 50779177508 - Build, test and release - 15:38 UTC (started 10:25 UTC, 5 h 18 min) - main - commit e2982e2 (v1.4.0)
+- Failed job/step: `Deep UI test (editor)`, `Deep UI test (templates)`, `Deep UI test (bigtext)`. Cancelled: `Deep UI test (tpl-b)` at 14:44 UTC and `Deep UI test (prompts)` at 15:38 UTC.
+- What failed:
+  1. `Deep UI test (editor)`: "The hosted runner lost communication with the server." The job hung in the step `Draw the app icons and sample photos` from 10:35 UTC and GitHub ended it at 11:23 UTC with the runner-communication error. No test code ran.
+  2. `Deep UI test (bigtext)`: the same runner-communication error at 12:50 UTC after 49 minutes. No test failure, just a lost macOS runner.
+  3. `Deep UI test (templates)`: real test failure. `ReelMixUITests/AllTemplatesTests.swift:62` `testEveryTemplateCardOpensMake` failed after 2042 s with "UI issues in shard templates". These template cards were not reachable: Golden Hour, Wanderlust, Slow Living, City Beat, Year in Review, Good Taste, Pawfect Days, Hype Cut, After Dark, Clean Canvas, Main Character (and the list was cut off in the annotation). Exit code 65.
+  4. `Deep UI test (tpl-b)` and `Deep UI test (prompts)` were cancelled, most likely because the run hit the end of the macOS queue and the workflow stopped the remaining shards.
+  5. `Unit tests`, `Deep UI test (export)`, `(perm)`, `(small)`, `(tpl-a)`, `(large)`, `(empty)`, `(dark)`, `(edges)`, `(tour)` and `agent-device drive` all passed. The `Build ReelMix_v1.4.0.ipa` job passed too, so the v1.4.0 IPA was built. The release publish job did not run (skipped) because render/test jobs failed.
+- How to fix:
+  1. Templates shard: the template cards are in the list but the UI test cannot reach them. Make each card reachable before the test taps it: put the template grid in a lazy container that builds every cell, or give each card a stable accessibility identifier and scroll it into view with `UI.scrollIntoView` before tapping. Run the templates shard alone (`xcodebuild test ... -only-testing:ReelMixUITests/AllTemplatesTests`) and confirm all 11 cards open the Make sheet. The test spends 2042 s on this, so also cut the per-card wait to about 20 s so a stuck card fails fast instead of burning 34 minutes.
+  2. Editor and bigtext shards: the macOS runner was lost, so the app was not at fault. Re-run only these two jobs (`Re-run failed jobs` on run 50779177508). If they keep losing the runner, lower the parallelism of the UI matrix so fewer `macos-26-intel` runners run at once, and move the icon and sample-photo drawing step to a cached artifact instead of rebuilding it in every job.
+  3. After the templates fix is pushed, re-run the full workflow so the cancelled `tpl-b` and `prompts` shards run again and the release step can publish.
+
+Note for Media Pics 1.0.0: the failing `templates` UI test from this run was removed with the templates feature. The editor and bigtext shards lost their macOS runners (infrastructure), not test logic. The new Media Pics UI shards replace all ReelMix shards.
 
 | Run | UTC | Workflow | Failed step | What failed and how to fix |
 | --- | --- | --- | --- | --- |
@@ -214,3 +229,5 @@ Round 35 is the v1.4.0 deeper video editing pass (beat grid and bar landing, Ken
 Round 36 changes only the UI test helpers (`UI.scrollIntoView`, `UI.tapInView`, `UI.reopenMake`, `UI.closeSheet`, `UI.closeEditor`) and their caller in `MakePromptTests` (Limit dates switch, Start date button), and adds this entry and a note in docs/UI-TEST-REVIEW.md. The app code is unchanged.
 
 Round 22 is the v1.3.0 quality overhaul (real photo tags, tag-based selection, story arrangement, layered multi-photo ending, match cut, beat grid, Photo tags browser and Music card). Any failed run of this round is added to the table above with what failed and how to fix it before the release is cut.
+
+Media Pics round 1 (v1.0.0): the app is now photos-only. The ReelMix v1.4.0 runs above are kept for history. Every failed run of the Media Pics 1.0.0 work is logged in this file directly, newest first.

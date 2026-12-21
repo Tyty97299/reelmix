@@ -1,3 +1,22 @@
+## Round 1 (Media Pics 1.0.0)
+
+Tested build: Media Pics 1.0.0 (build 1), photo-album app, bundle identifier `com.tyty97299.reelmix`.
+
+Shards cover the whole app on iPhone simulators (macOS 26 runners, Xcode 26.6, iOS 26.5):
+
+- `tour`: first run, photo permission, the live tagging gate, the prompt box with the keyboard open and closed, the Understood line, every QUANTITY chip (30, 40, 50, 30-50) and every ORIENTATION chip (Any, Portrait, Landscape, Square), AI album, the album grid, the full-screen viewer with swipes both ways, rename, remix, delete and the tagging sheet and Settings and Photo tags. This shard keeps real Liquid Glass and takes the hero PNGs (Albums, Prompt, Album, Viewer, Scan, Settings).
+- `prompts`: 32 typed prompts (counts, ranges, years, months, seasons, places, people, subjects, mood, named album, no faces) with the Understood line after each one, chip states, typed values overriding chips, keyboard open and closed, and an album built from a typed prompt.
+- `albums`: ten albums built from different prompts (year, exact counts, portrait, landscape, square, no people, people only, food, range, trip), gallery scrolling, reopening an album, rename, two remixes and delete, plus the cancel paths of rename, remix and delete.
+- `viewer`: open the viewer from photo 1, swipe through the story, swipe back, reopen from another photo, scroll the grid and open a later photo.
+- `gate`: launches with `-mediapics.pausedTagging`; the paused partial state, the disabled AI album button with a valid prompt typed, a tap that does nothing, the tagging sheet with Continue tagging, and the enabled button with an album built after every photo is tagged.
+- `dark`: dark mode on every screen, sheet and control, plus the appearance chips (Light, Dark, System) and the Photo tags browser and detail.
+- `small`, `large`, `bigtext`: the layout tour on a small iPhone, a large iPhone and a large iPhone with accessibility extra large text: gallery, prompt and controls, tagging sheet, album grid, viewer, rename, remix, delete, Settings, Photo tags and the rebuild confirmation.
+- `perm`: first-run permission card, the system photo alert, full access, Settings access state, appearance, relaunch without a second alert, and an album flow.
+- `empty`: `-mediapics.emptyLibrary`: 0 of 0 photos tagged, the gate reason, disabled AI album button, chips, tagging sheet, Settings, Photo tags, rebuild confirmation.
+- `tags`: the Photo tags browser, search with a real word and a word with no matches, one photo detail and re-index, rebuild confirmation cancel path and the appearance chips.
+
+The app was built and the simulator shards were run by GitHub Actions on the v1.0.0 tree. The exact totals are in `UI-TEST-SUMMARY.json`; every shard saves a screenshot and an accessibility tree for each step.
+
 ## Round 36 (v1.4.0)
 
 Tested build: ReelMix 1.4.0 (build 5). Same 14 XCUITest shards and coverage as Round 35; this round changes only the UI test harness.

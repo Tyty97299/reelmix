@@ -2,7 +2,7 @@
 """Collects, analyzes and reports the deep UI test evidence.
 
 The XCUITest runner writes screenshots (half-size JPEG), accessibility trees (txt)
-and a progress log into its Documents/ReelMixEvidence folder on the simulator.
+and a progress log into its Documents/MediaPicsEvidence folder on the simulator.
 Commands:
   ui_evidence.py collect --udid UDID --out DIR --shard NAME
   ui_evidence.py analyze --dir DIR --out DIR/analysis.md
@@ -29,7 +29,7 @@ def newest_evidence_dir(udid):
     found = []
     if base.exists():
         for dirpath, dirnames, _ in os.walk(base):
-            if Path(dirpath).name == "ReelMixEvidence":
+            if Path(dirpath).name == "MediaPicsEvidence":
                 try:
                     found.append((Path(dirpath).stat().st_mtime, Path(dirpath)))
                 except OSError:
@@ -45,7 +45,7 @@ def collect(udid, out, shard):
         shutil.rmtree(out_path)
     out_path.mkdir(parents=True, exist_ok=True)
     if source is None:
-        message = "No ReelMixEvidence folder was found in the simulator data container for %s.\n" % udid
+        message = "No MediaPicsEvidence folder was found in the simulator data container for %s.\n" % udid
         (out_path / "collection.txt").write_text(message, encoding="utf-8")
         print(message.strip())
         return 1
@@ -262,7 +262,7 @@ def report_command(root, out, sheets, review):
     total_issues = sum(max(len(i["issues"]), (i["summary"] or {}).get("issues", 0)) for i in infos)
 
     lines = []
-    lines.append("# ReelMix deep UI test report")
+    lines.append("# MediaPics deep UI test report")
     lines.append("")
     lines.append("Generated: %s" % generated)
     repo = os.environ.get("GITHUB_REPOSITORY", "")

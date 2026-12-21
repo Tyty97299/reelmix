@@ -1,0 +1,340 @@
+import SwiftUI
+
+struct ViewerRoute: Identifiable {
+    let id = UUID()
+    let albumID: String
+    let startIndex: Int
+}
+
+/// One album: a live grid over the index with rename, delete and remix controls.
+struct AlbumGridView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    let albumID: String
+
+    @State private var showRename = false
+    @State private var showRemix = false
+    @State private var showDelete = false
+    @State private var viewer: ViewerRoute?
+    @State private var remixPrompt = ""
+    @State private var remixQuantity: AlbumQuantity = .defaultValue
+    @State private var remixOrientation: AlbumOrientation = .any
+
+    private var album: Album? {
+        model.albums.first { $0.id == albumID }
+    }
+
+    private var photos: [AlbumPhoto] {
+        guard let album else { return [] }
+        return model.albumPhotos(album)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Theme.softBackground.ignoresSafeArea()
+                if let album {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Theme.Space.large) {
+                            header(album)
+                            if let fallback = album.fallbackLine, !fallback.isEmpty {
+                                fallbackCard(fallback)
+                            }
+                            photoGrid
+                        }
+                        .padding(.horizontal, Theme.Space.screen)
+                        .padding(.top, Theme.Space.small)
+                        .padding(.bottom, 40)
+                        .frame(maxWidth: Theme.Layout.maxContentWidth)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .scrollIndicators(.hidden)
+                } else {
+                    Text("This album was removed.")
+                        .font(Theme.TypeScale.bodyMedium)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .navigationTitle(album?.name ?? "Album")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Close album") { dismiss() }
+                        .font(Theme.TypeScale.headline)
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityLabel("Close album")
+                }
+            }
+            .sheet(isPresented: $showRename) {
+                renameSheet
+            }
+            .sheet(isPresented: $showRemix) {
+                remixSheet
+            }
+            .confirmationDialog("Delete this album?", isPresented: $showDelete, titleVisibility: .visible) {
+                Button("Delete album", role: .destructive) {
+                    model.deleteAlbum(id: albumID)
+                    dismiss()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The album is removed from Media Pics. Your photos stay in your photo library.")
+            }
+            .fullScreenCover(item: $viewer) { route in
+                PhotoViewerView(albumID: route.albumID, startIndex: route.startIndex)
+                    .environmentObject(model)
+            }
+        }
+    }
+
+    // MARK: - Header
+
+    private func header(_ album: Album) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(album.name)
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text("“\(album.prompt)”")
+                    .font(Theme.TypeScale.bodyMedium)
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(album.understoodLine)
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Understood")
+                    .accessibilityValue(album.understoodLine)
+            }
+            HStack(spacing: Theme.Space.tight) {
+                BadgePill(text: "\(photos.count) photos", systemImage: "photo.fill", tint: Theme.accent)
+                BadgePill(text: album.orientation.label, systemImage: album.orientation.symbolName)
+                if album.remixCount > 0 {
+                    BadgePill(text: "Remixed \(album.remixCount)×", systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
+            HStack(spacing: Theme.Space.tight) {
+                albumAction("Remix", symbol: "arrow.triangle.2.circlepath") {
+                    remixPrompt = album.prompt
+                    remixQuantity = album.quantity
+                    remixOrientation = album.orientation
+                    showRemix = true
+                }
+                albumAction("Rename", symbol: "pencil") {
+                    remixPrompt = album.name
+                    showRename = true
+                }
+                albumAction("Delete", symbol: "trash", tint: Theme.danger) {
+                    showDelete = true
+                }
+            }
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: Theme.Radius.card)
+    }
+
+    private func albumAction(_ title: String, symbol: String, tint: Color = Theme.textPrimary, action: @escaping () -> Void) -> some View {
+        HapticButton(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .semibold))
+                Text(title)
+                    .font(Theme.TypeScale.captionMedium)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(tint)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 52)
+            .glassPanel(cornerRadius: Theme.Radius.control, shadow: false)
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+        }
+        .accessibilityLabel(title)
+    }
+
+    private func fallbackCard(_ line: String) -> some View {
+        HStack(alignment: .top, spacing: Theme.Space.tight) {
+            Image(systemName: "info.circle.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.warning)
+            Text(line)
+                .font(Theme.TypeScale.secondary)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("Closest set")
+                .accessibilityValue(line)
+        }
+        .padding(Theme.Space.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: Theme.Radius.nested)
+    }
+
+    // MARK: - Grid
+
+    private var photoGrid: some View {
+        let items = photos
+        return VStack(alignment: .leading, spacing: Theme.Space.small) {
+            SectionHeader(title: "Story order", subtitle: items.isEmpty ? "No photos in this album yet." : "\(items.count) photos as a story. Tap any photo to open it full screen.")
+            if items.isEmpty {
+                Text("Type a new prompt in Remix, or tag more photos, then try again.")
+                    .font(Theme.TypeScale.secondary)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(Theme.Space.card)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .solidCard()
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, photo in
+                        Button {
+                            viewer = ViewerRoute(albumID: albumID, startIndex: index)
+                        } label: {
+                            ZStack(alignment: .topLeading) {
+                                PhotoThumbView(assetID: photo.record.id,
+                                               pixelSize: CGSize(width: 500, height: 500),
+                                               contentMode: .fill)
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .frame(maxWidth: .infinity)
+                                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.thumbnail, style: .continuous))
+                                Text("\(index + 1)")
+                                    .font(Theme.TypeScale.label)
+                                    .foregroundStyle(Theme.photoOverlayText)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 3)
+                                    .background(Capsule().fill(Theme.photoOverlayScrim))
+                                    .padding(5)
+                            }
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                        .accessibilityLabel("Photo \(index + 1)")
+                        .accessibilityValue(photo.reason)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Rename sheet
+
+    private var renameSheet: some View {
+        NavigationStack {
+            ZStack {
+                Theme.softBackground.ignoresSafeArea()
+                VStack(alignment: .leading, spacing: Theme.Space.medium) {
+                    Text("Album name")
+                        .font(Theme.TypeScale.label)
+                        .foregroundStyle(Theme.textSecondary)
+                    TextField("Album name", text: $remixPrompt)
+                        .font(Theme.TypeScale.bodyMedium)
+                        .foregroundStyle(Theme.textPrimary)
+                        .padding(12)
+                        .chipSurface(cornerRadius: Theme.Radius.control)
+                        .accessibilityLabel("Album name")
+                        .accessibilityIdentifier("mediapics.renameField")
+                    PrimaryButton(title: "Save name", systemImage: "checkmark", isEnabled: !remixPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                        model.renameAlbum(id: albumID, to: remixPrompt)
+                        showRename = false
+                    }
+                    .accessibilityLabel("Save name")
+                    Spacer(minLength: 0)
+                }
+                .padding(Theme.Space.screen)
+            }
+            .navigationTitle("Rename album")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { showRename = false }
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    // MARK: - Remix sheet
+
+    private var remixSheet: some View {
+        NavigationStack {
+            ZStack {
+                Theme.softBackground.ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Space.medium) {
+                        Text("Write a new prompt. Media Pics rebuilds this album from your index as a live view. Your old album is not copied.")
+                            .font(Theme.TypeScale.secondary)
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        TextField("Make an album of 30-50 pictures of my 2026 year", text: $remixPrompt, axis: .vertical)
+                            .font(Theme.TypeScale.bodyMedium)
+                            .foregroundStyle(Theme.textPrimary)
+                            .lineLimit(1...4)
+                            .padding(12)
+                            .chipSurface(cornerRadius: Theme.Radius.control)
+                            .accessibilityLabel("Album prompt")
+                            .accessibilityIdentifier("mediapics.remixPrompt")
+                            .onChange(of: remixPrompt) { _, newValue in
+                                let value = AlbumPromptParser.parse(newValue)
+                                if let newQuantity = value.quantity { remixQuantity = newQuantity }
+                                if let newOrientation = value.orientation { remixOrientation = newOrientation }
+                            }
+                        Text("QUANTITY")
+                            .font(Theme.TypeScale.label)
+                            .foregroundStyle(Theme.textSecondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Theme.Space.tight) {
+                                ForEach(AlbumQuantity.presets, id: \.self) { preset in
+                                    GlassChip(title: preset.label, isSelected: remixQuantity == preset) {
+                                        remixQuantity = preset
+                                    }
+                                    .accessibilityLabel(preset.label)
+                                }
+                            }
+                        }
+                        Text("ORIENTATION")
+                            .font(Theme.TypeScale.label)
+                            .foregroundStyle(Theme.textSecondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Theme.Space.tight) {
+                                ForEach(AlbumOrientation.allCases) { option in
+                                    GlassChip(title: option.label, systemImage: option.symbolName, isSelected: remixOrientation == option) {
+                                        remixOrientation = option
+                                    }
+                                    .accessibilityLabel(option.label)
+                                }
+                            }
+                        }
+                        PrimaryButton(title: model.isBuildingAlbum ? "Making your album..." : "Remix album",
+                                      systemImage: "arrow.triangle.2.circlepath",
+                                      isEnabled: !model.isBuildingAlbum && !remixPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                            let promptSnapshot = remixPrompt
+                            let quantitySnapshot = remixQuantity
+                            let orientationSnapshot = remixOrientation
+                            Task {
+                                let updated = await model.remixAlbum(id: albumID, prompt: promptSnapshot, quantity: quantitySnapshot, orientation: orientationSnapshot)
+                                if updated != nil { showRemix = false }
+                            }
+                        }
+                        .accessibilityLabel("Remix album")
+                    }
+                    .padding(Theme.Space.screen)
+                }
+                .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.immediately)
+            }
+            .navigationTitle("Remix album")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { showRemix = false }
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityLabel("Close")
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+}

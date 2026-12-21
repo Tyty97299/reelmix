@@ -1,0 +1,86 @@
+import XCTest
+import Foundation
+@testable import MediaPics
+
+enum TestCalendar {
+    static func utc() -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.locale = Locale(identifier: "en_US_POSIX")
+        return calendar
+    }
+
+    static func date(_ year: Int, _ month: Int, _ day: Int, hour: Int = 12) -> Date {
+        let components = DateComponents(year: year, month: month, day: day, hour: hour)
+        return utc().date(from: components)!
+    }
+}
+
+enum TestFixtures {
+    static func record(id: String,
+                       labels: [String] = [],
+                       hasFace: Bool = false,
+                       hasPerson: Bool = false,
+                       hasAnimal: Bool = false,
+                       isVideo: Bool = false,
+                       isScreenshot: Bool = false,
+                       isDocument: Bool = false,
+                       isUtility: Bool = false,
+                       aesthetics: Float = 0.2,
+                       date: Date? = nil,
+                       latitude: Double? = nil,
+                       longitude: Double? = nil,
+                       width: Int = 3024,
+                       height: Int = 4032,
+                       placeName: String? = nil,
+                       country: String? = nil,
+                       tags: PhotoTags? = nil) -> AssetRecord {
+        AssetRecord(id: id,
+                    creationDate: date,
+                    isVideo: isVideo,
+                    pixelWidth: width,
+                    pixelHeight: height,
+                    labels: labels,
+                    hasFace: hasFace,
+                    hasPerson: hasPerson,
+                    hasAnimal: hasAnimal,
+                    faceCount: hasFace ? 1 : 0,
+                    isDocument: isDocument,
+                    isScreenshot: isScreenshot,
+                    isUtility: isUtility,
+                    aestheticsScore: aesthetics,
+                    latitude: latitude,
+                    longitude: longitude,
+                    placeName: placeName,
+                    country: country,
+                    tags: tags)
+    }
+
+    static func tags(subject: SubjectKind = .landscape,
+                     mood: MoodTag = .unknown,
+                     peopleCount: Int? = 0,
+                     timeOfDay: TimeOfDay = .midday,
+                     place: String? = nil,
+                     tagVersion: Int = PhotoTagger.version) -> PhotoTags {
+        var tags = PhotoTags()
+        tags.subject = subject
+        tags.subjects = subject == .unknown ? [] : [subject]
+        tags.mood = mood
+        tags.peopleCount = peopleCount
+        tags.timeOfDay = timeOfDay
+        tags.placeName = place
+        tags.tagVersion = tagVersion
+        tags.sharpness = 0.8
+        return tags
+    }
+
+    static func snapshot(_ records: [AssetRecord]) -> [String: AssetRecord] {
+        var map: [String: AssetRecord] = [:]
+        for record in records { map[record.id] = record }
+        return map
+    }
+
+    static func progress(total: Int, tagged: Int, scanning: Bool = false, rate: Double? = nil, eta: Double? = nil) -> TaggingProgress {
+        TaggingProgress(total: total, tagged: tagged, isScanning: scanning, photosPerSecond: rate, etaSeconds: eta)
+    }
+}
