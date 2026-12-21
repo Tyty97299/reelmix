@@ -234,7 +234,7 @@ enum PersonClusterer {
             var bestIndex: Int? = nil
             var bestDistance = Float.greatestFiniteMagnitude
             for (index, cluster) in clusters.enumerated() {
-                guard let distance = PhotoSelector.featureDistance(vector, cluster.representative) else { continue }
+                guard let distance = PhotoSelectorMath.featureDistance(vector, cluster.representative) else { continue }
                 if distance < bestDistance {
                     bestDistance = distance
                     bestIndex = index

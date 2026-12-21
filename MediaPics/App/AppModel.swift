@@ -382,11 +382,10 @@ final class AppModel: ObservableObject {
             alertMessage = "Type what kind of album you want first."
             return nil
         }
-        let (parse, note) = await LocalIntelligence.interpret(trimmed)
+        let (_, note) = await LocalIntelligence.interpret(trimmed)
         let vectors = await featureVectors(for: Array(records.values))
         let outcome = AlbumBuilder.remix(album: albums[index],
                                          prompt: trimmed,
-                                         parse: parse,
                                          quantity: quantity,
                                          orientation: orientation,
                                          records: records,
