@@ -1,1 +1,1 @@
-ReelMix 1.4.0: fix zoom blur full canvas and the colour gain test; log failed run 50734173450
+ReelMix 1.4.0: light leak fills the full canvas; log failed run 50745617475
