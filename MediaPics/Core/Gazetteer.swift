@@ -10,14 +10,6 @@ struct Place: Hashable, Sendable {
     let aliases: [String]
 }
 
-struct TripMatchResult: Sendable {
-    let query: String
-    let matchedTrips: [Trip]
-    let closestTrips: [Trip]
-
-    var isMatch: Bool { !matchedTrips.isEmpty }
-}
-
 /// A small offline gazetteer. No CLGeocoder, no network: nearest-city matching from bundled data.
 enum Gazetteer {
     static let places: [Place] = parse(GazetteerData.table)
@@ -120,53 +112,7 @@ enum Gazetteer {
         return nil
     }
 
-    private static func termsForTrip(_ trip: Trip) -> [String] {
-        var terms: Set<String> = []
-        for value in [trip.placeName, trip.country, trip.region ?? "", trip.countryCode] where !value.isEmpty {
-            terms.insert(canonical(value))
-        }
-        let near = placesWithin(latitude: trip.latitude, longitude: trip.longitude, radiusKm: 160)
-        for place in near {
-            for entry in searchTerms(for: place) { terms.insert(entry.term) }
-        }
-        // Also include the place with the same name, so aliases like NYC always match.
-        for place in places where canonical(place.name) == canonical(trip.placeName) && canonical(place.country) == canonical(trip.country) {
-            for entry in searchTerms(for: place) { terms.insert(entry.term) }
-        }
-        return Array(terms)
-    }
-
     static func placesWithin(latitude: Double, longitude: Double, radiusKm: Double) -> [Place] {
         places.filter { distanceKm(lat1: latitude, lon1: longitude, lat2: $0.latitude, lon2: $0.longitude) <= radiusKm }
-    }
-
-    /// Matches a plain trip query like "Martinique" or "NYC" against detected trips.
-    /// When nothing matches, the closest trips are ordered by distance to the queried place,
-    /// or by recency when the query is not in the gazetteer.
-    static func matchTrips(query: String, trips: [Trip]) -> TripMatchResult {
-        let q = canonical(query)
-        guard !q.isEmpty else { return TripMatchResult(query: query, matchedTrips: [], closestTrips: Array(trips.prefix(3))) }
-        var scored: [(trip: Trip, score: Int)] = []
-        for trip in trips {
-            var score = 0
-            for term in termsForTrip(trip) {
-                if term == q { score = max(score, 3) }
-                else if term.count >= 4 && q.count >= 4 && (term.contains(q) || q.contains(term)) { score = max(score, 2) }
-                else if term.count >= 3 && q.hasPrefix(term + " ") { score = max(score, 1) }
-            }
-            scored.append((trip, score))
-        }
-        let matched = scored.filter { $0.score > 0 }.sorted { $0.score == $1.score ? $0.trip.startDate > $1.trip.startDate : $0.score > $1.score }.map { $0.trip }
-        let unmatched = scored.filter { $0.score == 0 }.map { $0.trip }
-        let closest: [Trip]
-        if let queryPlace = place(matching: q) {
-            closest = unmatched.sorted {
-                distanceKm(lat1: queryPlace.latitude, lon1: queryPlace.longitude, lat2: $0.latitude, lon2: $0.longitude)
-                    < distanceKm(lat1: queryPlace.latitude, lon1: queryPlace.longitude, lat2: $1.latitude, lon2: $1.longitude)
-            }
-        } else {
-            closest = unmatched.sorted { $0.startDate > $1.startDate }
-        }
-        return TripMatchResult(query: query, matchedTrips: matched, closestTrips: Array(closest.prefix(3)))
     }
 }

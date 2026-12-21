@@ -62,7 +62,6 @@ final class IndexGateTests: XCTestCase {
                                          quantity: AlbumQuantity(lower: 5, upper: 5),
                                          orientation: .any,
                                          records: snapshot,
-                                         photoIDs: pool.map(\.id),
                                          progress: TestFixtures.progress(total: 10, tagged: 9),
                                          now: now,
                                          calendar: calendar)
@@ -74,7 +73,6 @@ final class IndexGateTests: XCTestCase {
                                              quantity: AlbumQuantity(lower: 5, upper: 5),
                                              orientation: .any,
                                              records: snapshot,
-                                             photoIDs: pool.map(\.id),
                                              progress: TestFixtures.progress(total: 10, tagged: 2),
                                              now: now,
                                              calendar: calendar)
@@ -84,7 +82,6 @@ final class IndexGateTests: XCTestCase {
                                        quantity: AlbumQuantity(lower: 5, upper: 5),
                                        orientation: .any,
                                        records: snapshot,
-                                       photoIDs: pool.map(\.id),
                                        progress: TestFixtures.progress(total: 10, tagged: 10),
                                        now: now,
                                        calendar: calendar)
@@ -101,7 +98,6 @@ final class IndexGateTests: XCTestCase {
                                         quantity: .defaultValue,
                                         orientation: .any,
                                         records: TestFixtures.snapshot(pool),
-                                        photoIDs: ["p0"],
                                         progress: TestFixtures.progress(total: 1, tagged: 1),
                                         now: now,
                                         calendar: calendar)
