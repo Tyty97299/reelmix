@@ -25,7 +25,6 @@ final class CountRuleTests: XCTestCase {
                                         quantity: AlbumQuantity(lower: 30, upper: 30),
                                         orientation: .any,
                                         records: TestFixtures.snapshot(pool),
-                                        photoIDs: [],
                                         progress: TestFixtures.progress(total: 60, tagged: 60),
                                         now: now,
                                         calendar: calendar)

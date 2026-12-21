@@ -13,7 +13,6 @@ enum AlbumBuilder {
                       quantity: AlbumQuantity,
                       orientation: AlbumOrientation,
                       records: [String: AssetRecord],
-                      photoIDs: [String],
                       featureVectors: [String: [Float]] = [:],
                       progress: TaggingProgress,
                       now: Date = Date(),
@@ -27,7 +26,7 @@ enum AlbumBuilder {
             return .blocked("Type what kind of album you want first.")
         }
         let parse = AlbumPromptParser.parse(trimmed, now: now, calendar: calendar)
-        return build(prompt: trimmed, parse: parse, quantity: quantity, orientation: orientation, records: records, featureVectors: featureVectors, now: now, calendar: calendar)
+        return build(prompt: trimmed, parse: parse, quantity: quantity, orientation: orientation, records: records, featureVectors: featureVectors, progress: progress, now: now, calendar: calendar)
     }
 
     /// Builds an album from an already parsed request. Used by remix and by the first build.
@@ -37,8 +36,12 @@ enum AlbumBuilder {
                       orientation: AlbumOrientation,
                       records: [String: AssetRecord],
                       featureVectors: [String: [Float]] = [:],
+                      progress: TaggingProgress,
                       now: Date = Date(),
                       calendar: Calendar = .current) -> AlbumBuildOutcome {
+        if let reason = IndexGate.blockReason(total: progress.total, tagged: progress.tagged) {
+            return .blocked(reason)
+        }
         let rules = AlbumRules(parse: parse, quantity: quantity, orientation: orientation)
         let candidates = Array(records.values).filter { AlbumSelector.isPhotoOnly($0) }
         let result = AlbumSelector.select(records: candidates, rules: rules, featureVectors: featureVectors)
@@ -69,7 +72,6 @@ enum AlbumBuilder {
                       quantity: AlbumQuantity,
                       orientation: AlbumOrientation,
                       records: [String: AssetRecord],
-                      photoIDs: [String],
                       featureVectors: [String: [Float]] = [:],
                       progress: TaggingProgress,
                       now: Date = Date(),
@@ -82,7 +84,7 @@ enum AlbumBuilder {
             return .blocked("Type what kind of album you want first.")
         }
         let parse = AlbumPromptParser.parse(trimmed, now: now, calendar: calendar)
-        switch build(prompt: trimmed, parse: parse, quantity: quantity, orientation: orientation, records: records, featureVectors: featureVectors, now: now, calendar: calendar) {
+        switch build(prompt: trimmed, parse: parse, quantity: quantity, orientation: orientation, records: records, featureVectors: featureVectors, progress: progress, now: now, calendar: calendar) {
         case .blocked(let reason):
             return .blocked(reason)
         case .built(let fresh, let photos):

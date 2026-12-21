@@ -349,6 +349,7 @@ final class AppModel: ObservableObject {
                                          orientation: orientation,
                                          records: records,
                                          featureVectors: vectors,
+                                         progress: progress,
                                          now: Date(),
                                          calendar: .current)
         switch outcome {

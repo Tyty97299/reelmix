@@ -231,3 +231,13 @@ Round 36 changes only the UI test helpers (`UI.scrollIntoView`, `UI.tapInView`, 
 Round 22 is the v1.3.0 quality overhaul (real photo tags, tag-based selection, story arrangement, layered multi-photo ending, match cut, beat grid, Photo tags browser and Music card). Any failed run of this round is added to the table above with what failed and how to fix it before the release is cut.
 
 Media Pics round 1 (v1.0.0): the app is now photos-only. The ReelMix v1.4.0 runs above are kept for history. Every failed run of the Media Pics 1.0.0 work is logged in this file directly, newest first.
+
+### 2026-12-21 - main (Media Pics 1.0.0, round 1, first run 50865893624)
+
+- **Run 50863636239 (helper, v1.4.0 branch): failure.** The helper patch changed `.github/workflows/build-ipa.yml` on the helper branch. GitHub rejects a bot push that changes a workflow file (`refusing to allow a GitHub App to create or update workflow ... without workflows permission`). Fix: the helper patch no longer touches `.github/workflows`; the Media Pics workflow was committed to `main` with the user token.
+- **Runs 50864847973 and 50864847940 (branch v1.4.0): cancelled.** Started by the helper branch push with the old ReelMix workflow; cancelled by hand so they do not waste runners.
+- **Run 50865893624 (main, Media Pics 1.0.0 workflow commit a22ce92): failure at compile.** The build job failed with 11 errors and 1 warning; the unit test job and the UI shards could not build. Errors:
+  1. `MediaPics/Core/PhotoLibraryService.swift:130:33: error: value of type 'PHPhotoLibrary' has no member 'presentLimitedLibraryPicker'`. The method is declared in PhotosUI. Fix: added `import PhotosUI`.
+  2. `MediaPics/Core/Gazetteer.swift` (lines 15, 16, 123, 146, 149, 159, 161): `cannot find type 'Trip' in scope` and a type-check timeout. `Trip`, `TripMatchResult`, `termsForTrip` and `matchTrips` were ReelMix types removed with the reel feature. Fix: removed the Trip-based parts; the gazetteer keeps `Place`, `nearest`, `findMention` and `place(matching:)`.
+  3. `MediaPics/App/AppModel.swift:388:49: error: extra argument 'parse' in call` and `:390:66: error: missing argument for parameter 'photoIDs' in call`. `AlbumBuilder.build` and `AlbumBuilder.remix` still asked for `photoIDs` instead of the parsed prompt. Fix: the builder takes `parse` and `progress` (the indexing gate stays in the builder); `photoIDs` is gone; the unit tests call the new signature.
+- **Lesson:** the first Media Pics build never compiled locally (the cloud VM has no Xcode). Keep the builder and parser signatures stable between app, tests and views, and keep an `import` check on reused PhotoKit files.
