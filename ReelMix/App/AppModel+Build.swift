@@ -240,11 +240,13 @@ extension AppModel {
                                             meanSeconds: meanShotSeconds,
                                             calendar: calendar)
             // Real beat grid: the reference video tempo when there is one, otherwise the template grid.
+            // v1.4.0: every shot becomes a whole or half beat and the reel lands on a bar line.
             let referenceBPM = request.reference?.bpm
             let bpm = referenceBPM ?? BeatGrid.templateBPM(for: template)
-            let snapped = BeatGrid.snap(durations: arranged.durations, bpm: bpm)
-            let music = MusicSettings(linkOrTrack: "", trackName: "", spotifyKind: nil, spotifyID: nil, bpm: bpm, source: referenceBPM != nil ? "reference video tempo" : "template beat grid")
-            setProgress(.picking, 0.85, detail: "Timing cuts to the \(Int(bpm.rounded())) BPM beat grid")
+            let timing = BeatGrid.quantize(durations: arranged.durations, bpm: bpm)
+            let snapped = timing?.durationsSeconds ?? BeatGrid.snap(durations: arranged.durations, bpm: bpm)
+            let music = MusicSettings(linkOrTrack: "", trackName: "", spotifyKind: nil, spotifyID: nil, bpm: bpm, source: referenceBPM != nil ? "reference video tempo" : "template beat grid", firstBeat: 0)
+            setProgress(.picking, 0.85, detail: "Timing cuts to the \(Int(bpm.rounded())) BPM beat grid, landing on the bar")
             try Task.checkCancellation()
             let pickedAll = arranged.photos
             setProgress(.picking, 1.0, detail: "\(pickedAll.count) photos picked, arranged and timed")

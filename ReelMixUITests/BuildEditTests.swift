@@ -236,6 +236,28 @@ final class BuildEditTests: XCTestCase {
             ev.shot("editor-add-missing", app: app)
         }
 
+        // v1.4.0 Arrangement A/B: pick B and apply it.
+        UI.toTop(app, passes: 5)
+        if let bChip = UI.scrollToButton(app, labels: ["B · alternate"], maxSteps: 12) {
+            ev.shot("editor-arrangement-a", app: app)
+            bChip.tap()
+            UI.sleep(0.6)
+            ev.shot("editor-arrangement-b", app: app)
+            if let useB = UI.scrollToButton(app, labels: ["Use arrangement B"], maxSteps: 8) {
+                ev.shot("editor-arrangement-b-use", app: app)
+                useB.tap()
+                UI.sleep(0.7)
+                ev.shot("editor-arrangement-b-applied", app: app)
+                ev.note("Arrangement B applied; the preview shows 'Preview needs update' as designed")
+            } else {
+                ev.note("Editor: Use arrangement B button was not reachable")
+            }
+        } else {
+            ev.note("Editor: Arrangement B chip was not reachable")
+        }
+
+        UI.toTop(app, passes: 5)
+
         // Close the editor and check the saved reel appears on the Reels tab.
         if !UI.closeEditor(app) {
             ev.issue("Editor: Close editor button not found")
@@ -253,6 +275,33 @@ final class BuildEditTests: XCTestCase {
         UI.sleep(0.4)
         ev.shot("reels-saved-scrolled", app: app)
         UI.toTop(app, passes: 5)
+
+        // v1.4.0 your own audio: reopen the saved reel, open the Files picker from the
+        // Music and beat card and cancel it. This is the last step of the shard, so a
+        // picker that cannot be dismissed on a new iOS version cannot fail the build.
+        if UI.tapAny(app, "Open & edit", timeout: 4) {
+            UI.sleep(1.5)
+            if UI.waitLabel(app, "Editor", timeout: 10) {
+                UI.sleep(1.2)
+                if let importButton = UI.scrollToButton(app, labels: ["Import audio from Files"], maxSteps: 24) {
+                    ev.shot("editor-music-audio-card", app: app)
+                    importButton.tap()
+                    UI.sleep(2.4)
+                    ev.shot("editor-audio-picker", app: app)
+                    var cancelled = UI.tapAny(app, "Cancel", timeout: 6)
+                    if !cancelled { cancelled = UI.tapAny(app, "Close", timeout: 2) }
+                    UI.sleep(1.0)
+                    ev.note("Audio picker opened from Files; cancel tapped: \(cancelled)")
+                    ev.shot("editor-after-audio-picker", app: app)
+                } else {
+                    ev.note("Editor: Import audio from Files button was not reachable")
+                }
+            } else {
+                ev.note("Editor: reopened saved reel did not show the editor")
+            }
+        } else {
+            ev.note("Reels: Open & edit button was not reachable")
+        }
         ev.finish()
     }
 }

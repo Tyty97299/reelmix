@@ -1,6 +1,7 @@
 import SwiftUI
 import Photos
 import UIKit
+import UniformTypeIdentifiers
 
 enum EditorRoute: Identifiable {
     case slot(shotID: UUID)
@@ -32,6 +33,11 @@ struct EditorView: View {
     @State private var editorMessage = ""
     @State private var showEditorAlert = false
     @State private var musicInput = ""
+    @State private var showAudioImporter = false
+    @State private var audioKind: AudioImportKind = .track
+    @State private var audioStatus: String?
+    @State private var isAnalyzingAudio = false
+    @State private var showArrangementB = false
     @FocusState private var instructionFocused: Bool
 
     init(session: EditorSession) {
@@ -49,6 +55,7 @@ struct EditorView: View {
                     topBar
                     previewCard
                     shotStrip
+                    arrangementCard
                     instructionCard
                     templateCard
                     captionCard
@@ -96,6 +103,9 @@ struct EditorView: View {
         }
         .sheet(item: $shareItem) { item in
             ShareSheet(items: [item.url])
+        }
+        .fileImporter(isPresented: $showAudioImporter, allowedContentTypes: [.audio], allowsMultipleSelection: false) { result in
+            handleAudioImport(result)
         }
         .alert("ReelMix", isPresented: $showEditorAlert) {
             Button("OK", role: .cancel) {}
@@ -425,16 +435,41 @@ struct EditorView: View {
                 SecondaryButton(title: "Save music", systemImage: "music.note", isEnabled: !musicInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
                     applyMusic()
                 }
-                SecondaryButton(title: "Clear music", systemImage: "xmark", isEnabled: plan.music?.trackName.isEmpty == false || plan.music?.spotifyID != nil) {
+                SecondaryButton(title: "Clear music", systemImage: "xmark", isEnabled: plan.music?.trackName.isEmpty == false || plan.music?.spotifyID != nil || plan.music?.hasImportedAudio == true) {
                     clearMusic()
                 }
             }
-            if let music = plan.music, !music.trackName.isEmpty || music.spotifyID != nil {
+            if let music = plan.music, !music.trackName.isEmpty || music.spotifyID != nil || music.hasImportedAudio {
                 Text(musicSummary(music))
                     .font(Theme.TypeScale.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Music summary")
+            }
+            Divider().overlay(Theme.hairline)
+            Text("Your own audio")
+                .font(Theme.TypeScale.bodyMedium)
+                .foregroundStyle(Theme.textPrimary)
+            Text("Import a voice memo or a track you own from Files. ReelMix reads the beat grid from that file and plans the mix: music is ducked under the voice, with a fade in and a fade out. The reel file stays silent and the audio is never uploaded.")
+                .font(Theme.TypeScale.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Theme.Space.tight) {
+                ForEach(AudioImportKind.allCases) { kind in
+                    GlassChip(title: kind.label, systemImage: kind.symbol, isSelected: audioKind == kind) {
+                        audioKind = kind
+                    }
+                }
+            }
+            SecondaryButton(title: isAnalyzingAudio ? "Reading the audio file..." : "Import audio from Files", systemImage: "folder.badge.plus", isEnabled: !isAnalyzingAudio) {
+                showAudioImporter = true
+            }
+            if let audioStatus {
+                Text(audioStatus)
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Imported audio status")
             }
             Text("The reel file stays silent. Cut timing uses \(beatWord).")
                 .font(Theme.TypeScale.caption)
@@ -446,12 +481,74 @@ struct EditorView: View {
         .solidCard()
     }
 
+    // MARK: - Arrangement A/B
+
+    private var arrangementCard: some View {
+        let alternate = PlanBuilder.alternateArrangement(of: plan, records: model.records)
+        let shown = showArrangementB ? alternate : plan
+        return VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Arrangement A/B")
+                    .font(Theme.TypeScale.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Text(showArrangementB ? "B · alternate" : "A · current")
+                    .font(Theme.TypeScale.label)
+                    .foregroundStyle(Theme.accent)
+            }
+            Text("Two arrangements of the same photos. A is your current order. B plays the same photos and shot lengths in the opposite order: the warm closer opens the reel and the strong opener closes it.")
+                .font(Theme.TypeScale.secondary)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Theme.Space.tight) {
+                GlassChip(title: "A · current", systemImage: "a.circle.fill", isSelected: !showArrangementB) {
+                    showArrangementB = false
+                }
+                GlassChip(title: "B · alternate", systemImage: "b.circle.fill", isSelected: showArrangementB) {
+                    showArrangementB = true
+                }
+            }
+            Text(arrangementOrderLine(shown))
+                .font(Theme.TypeScale.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if showArrangementB {
+                SecondaryButton(title: "Use arrangement B", systemImage: "arrow.left.arrow.right", isEnabled: plan.shots.count > 1) {
+                    plan = alternate
+                    showArrangementB = false
+                    markDirty()
+                }
+            }
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .solidCard()
+    }
+
+    private func arrangementOrderLine(_ value: ReelPlan) -> String {
+        guard let first = value.shots.first, let last = value.shots.last else { return "No shots yet." }
+        return "Opens with: \(PlanBuilder.baseReason(first.reason)). Closes with: \(PlanBuilder.baseReason(last.reason)). \(value.shots.count) shots on the beat grid."
+    }
+
     private func musicSummary(_ music: MusicSettings) -> String {
         var parts: [String] = []
         if !music.trackName.isEmpty { parts.append(music.trackName) }
         if let bpm = music.bpm, bpm > 0 { parts.append("\(Int(bpm.rounded())) BPM") }
         parts.append(music.source)
         if music.spotifyID != nil { parts.append("Spotify \(music.spotifyKind ?? "link") saved, audio not downloaded") }
+        if let audioFileName = music.audioFileName { parts.append("track \(audioFileName)") }
+        if let voiceFileName = music.voiceFileName {
+            let seconds = music.voiceDuration.map { String(format: "%.1f s", $0) }
+            parts.append("voice memo \(voiceFileName)" + (seconds.map { " (\($0))" } ?? ""))
+        }
+        if music.duckUnderVoice == true, music.voiceFileName != nil {
+            parts.append("music ducked under the voice")
+        }
+        if music.hasImportedAudio {
+            let fadeIn = music.fadeIn ?? AudioMixPlan.defaultFadeIn
+            let fadeOut = music.fadeOut ?? AudioMixPlan.defaultFadeOut
+            parts.append(String(format: "fade in %.2f s, fade out %.2f s", fadeIn, fadeOut))
+        }
         return parts.joined(separator: " · ")
     }
 
@@ -486,7 +583,108 @@ struct EditorView: View {
         music.trackName = ""
         music.spotifyKind = nil
         music.spotifyID = nil
+        music.audioFileName = nil
+        music.audioDuration = nil
+        music.audioKind = nil
+        music.voiceFileName = nil
+        music.voiceDuration = nil
+        music.audioConfidence = nil
+        music.duckUnderVoice = nil
+        music.fadeIn = nil
+        music.fadeOut = nil
+        music.musicLevel = nil
+        music.duckedLevel = nil
+        music.firstBeat = 0
+        music.bpm = plan.template.beatBPM
+        music.source = "template beat grid"
         plan.music = music
+        PlanBuilder.applyBeatTiming(to: &plan, records: model.records)
+        audioStatus = nil
+        markDirty()
+        saveProjectIfNeeded()
+    }
+
+    // MARK: - Audio import from Files
+
+    private func handleAudioImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            let text = error.localizedDescription
+            if !text.isEmpty { audioStatus = "Audio import closed: \(text)" }
+        case .success(let urls):
+            guard let source = urls.first else { return }
+            let kind = audioKind
+            isAnalyzingAudio = true
+            audioStatus = "Reading \(source.lastPathComponent)..."
+            Task { @MainActor in
+                let outcome = await Task.detached(priority: .userInitiated) { () -> (String?, AudioFileAnalyzer.Result?, String?) in
+                    do {
+                        let imported = try AudioLibrary.importFile(from: source)
+                        let analysis = try AudioFileAnalyzer.analyze(url: imported.url)
+                        return (imported.fileName, analysis, nil)
+                    } catch {
+                        return (nil, nil, error.localizedDescription)
+                    }
+                }.value
+                isAnalyzingAudio = false
+                applyAudioResult(fileName: outcome.0, analysis: outcome.1, kind: kind, failure: outcome.2)
+            }
+        }
+    }
+
+    private func applyAudioResult(fileName: String?, analysis: AudioFileAnalyzer.Result?, kind: AudioImportKind, failure: String?) {
+        guard let fileName, let analysis else {
+            audioStatus = "Could not read that audio file. \(failure ?? "Try a voice memo or a track saved in Files.")"
+            return
+        }
+        var music = plan.music ?? MusicSettings(bpm: plan.template.beatBPM, source: "template beat grid")
+        var tookGrid = false
+        if kind == .track {
+            music.audioFileName = fileName
+            music.audioDuration = analysis.duration
+            if let bpm = analysis.bpm {
+                music.bpm = bpm
+                music.firstBeat = analysis.firstBeat
+                music.audioConfidence = analysis.confidence
+                music.source = "imported audio beat grid"
+                tookGrid = true
+            } else {
+                music.source = "imported audio, tempo not detected, template beat grid kept"
+            }
+        } else {
+            music.voiceFileName = fileName
+            music.voiceDuration = analysis.duration
+            music.duckUnderVoice = true
+            if music.audioFileName == nil, let bpm = analysis.bpm {
+                music.bpm = bpm
+                music.firstBeat = analysis.firstBeat
+                music.audioConfidence = analysis.confidence
+                music.source = "imported voice memo beat grid"
+                tookGrid = true
+            }
+        }
+        music.audioKind = kind.rawValue
+        music.fadeIn = AudioMixPlan.defaultFadeIn
+        music.fadeOut = AudioMixPlan.defaultFadeOut
+        music.musicLevel = music.musicLevel ?? AudioMixPlan.defaultMusicLevel
+        music.duckedLevel = music.duckedLevel ?? AudioMixPlan.defaultDuckedLevel
+        if music.voiceFileName != nil { music.duckUnderVoice = true }
+        plan.music = music
+        // Beat grid from the imported file: re-time the shots to the new tempo and land on the bar.
+        if tookGrid, let bpm = music.bpm, let timing = BeatGrid.quantize(durations: plan.shots.map { $0.duration }, bpm: bpm, firstBeat: 0) {
+            let newDurations = timing.durationsSeconds
+            if newDurations.count == plan.shots.count {
+                for index in plan.shots.indices { plan.shots[index].duration = newDurations[index] }
+            }
+        }
+        PlanBuilder.applyBeatTiming(to: &plan, records: model.records)
+        let seconds = String(format: "%.1f s", analysis.duration)
+        if let bpm = analysis.bpm {
+            audioStatus = "Read \(fileName) (\(kind.rawValue), \(seconds), \(Int(bpm.rounded())) BPM). The beat grid comes from this file. Reels stay silent: your audio is used only for the beat grid and the mix plan."
+        } else {
+            audioStatus = "Read \(fileName) (\(kind.rawValue), \(seconds)). No steady tempo was found, so the beat grid stays as it was."
+        }
+        markDirty()
         saveProjectIfNeeded()
     }
 
@@ -502,8 +700,6 @@ struct EditorView: View {
         let durations = template.slotDurations(count: count, meanSeconds: mean)
         for index in updated.shots.indices {
             if index < durations.count { updated.shots[index].duration = durations[index] }
-            updated.shots[index].motion = template.motion(at: index)
-            updated.shots[index].transitionOut = template.transition(after: index)
             updated.shots[index].preferredFrame = template.preferredFrame(at: index)
             updated.shots[index].lowerCaption = template.isYearRecap ? updated.shots[index].lowerCaption : template.lowerCaption
         }
@@ -516,6 +712,13 @@ struct EditorView: View {
             updated.endSubtitle = template.endSubtitle
         }
         updated.meanShotSeconds = mean
+        if let timing = BeatGrid.quantize(durations: updated.shots.map { $0.duration }, bpm: updated.music?.bpm ?? template.beatBPM, firstBeat: updated.music?.firstBeat ?? 0),
+           timing.durationsSeconds.count == updated.shots.count {
+            let newDurations = timing.durationsSeconds
+            for index in updated.shots.indices { updated.shots[index].duration = newDurations[index] }
+            updated.meanShotSeconds = newDurations.reduce(0, +) / Double(max(1, newDurations.count))
+        }
+        PlanBuilder.applyBeatTiming(to: &updated, records: model.records)
         plan = updated
         markDirty()
     }

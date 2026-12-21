@@ -36,6 +36,8 @@ struct PreparedShot {
     let cardInnerSize: CGSize?
     let cardDecoration: CIImage?
     let cardMask: CGImage?
+    /// Small exposure and white balance correction so neighbours do not flicker (v1.4.0).
+    let colour: ColourAdjustment
 }
 
 /// Composes one 1080x1920 frame: framing, motion on focus, cards, grade and lower caption.
@@ -60,13 +62,16 @@ enum ShotComposer {
     }
 
     private static func motion(for kind: MotionKind, at u: Double) -> MotionValues {
-        let t = CGFloat(max(0, min(1, u)))
+        // Eased at both ends: slow start, gentle middle, slow finish.
+        let t = CGFloat(MotionPlanner.ease(u))
         switch kind {
         case .zoomIn: return MotionValues(scaleBoost: 1.0 + 0.085 * t, offsetX: 0, offsetY: 0)
         case .zoomOut: return MotionValues(scaleBoost: 1.085 - 0.085 * t, offsetX: 0, offsetY: 0)
         case .panLeft: return MotionValues(scaleBoost: 1.11, offsetX: CGFloat(lerp(0.038, -0.038, Double(t))) * canvasWidth, offsetY: 0)
         case .panRight: return MotionValues(scaleBoost: 1.11, offsetX: CGFloat(lerp(-0.038, 0.038, Double(t))) * canvasWidth, offsetY: 0)
         case .kenBurns: return MotionValues(scaleBoost: 1.04 + 0.12 * t, offsetX: 0, offsetY: 0)
+        case .kenBurnsOut: return MotionValues(scaleBoost: 1.16 - 0.12 * t, offsetX: 0, offsetY: 0)
+        case .still: return MotionValues(scaleBoost: 1.0, offsetX: 0, offsetY: 0)
         }
     }
 
@@ -78,11 +83,11 @@ enum ShotComposer {
         return oriented.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY)).cropped(to: CGRect(origin: .zero, size: extent.size))
     }
 
-    static func prepare(index: Int, shot: ReelShot, template: ReelTemplate, source: CIImage?, imageAspect: Double, record: AssetRecord?, captionStyle: CaptionStyle = .bold) -> PreparedShot {
+    static func prepare(index: Int, shot: ReelShot, template: ReelTemplate, source: CIImage?, imageAspect: Double, record: AssetRecord?, captionStyle: CaptionStyle = .bold, colour: ColourAdjustment = .neutral) -> PreparedShot {
         let resolved = ReelTemplate.resolveFrame(chosen: shot.frame, preference: shot.preferredFrame, imageAspect: imageAspect, template: template)
         let focusX = clamp(record?.focusX ?? 0.5, 0.05, 0.95)
         let focusY = clamp(record?.focusY ?? 0.5, 0.05, 0.95)
-        let caption = shot.lowerCaption.flatMap { TextOverlayRenderer.captionOverlay(text: $0, style: captionStyle) }
+        let caption = shot.lowerCaption.flatMap { TextOverlayRenderer.captionOverlay(text: $0, style: captionStyle, look: template.look) }
         var background: CIImage? = nil
         var outerSize: CGSize? = nil
         var innerSize: CGSize? = nil
@@ -102,13 +107,17 @@ enum ShotComposer {
             mask = makeRoundedMask(size: inner, radius: 34)
             decoration = makeCardDecoration(outerSize: outer, cornerRadius: 46, pad: 90)
         }
-        return PreparedShot(index: index, shot: shot, template: template, source: source, imageAspect: imageAspect, resolvedFrame: resolved, focusX: focusX, focusY: focusY, captionOverlay: caption, background: background, cardOuterSize: outerSize, cardInnerSize: innerSize, cardDecoration: decoration, cardMask: mask)
+        return PreparedShot(index: index, shot: shot, template: template, source: source, imageAspect: imageAspect, resolvedFrame: resolved, focusX: focusX, focusY: focusY, captionOverlay: caption, background: background, cardOuterSize: outerSize, cardInnerSize: innerSize, cardDecoration: decoration, cardMask: mask, colour: colour)
     }
 
     // MARK: - One frame
 
     static func compose(prepared: PreparedShot, localFrame: Int, shotFrames: Int) -> CIImage {
-        let u = shotFrames > 1 ? max(0, min(1, Double(localFrame) / Double(shotFrames - 1))) : 0
+        var u = shotFrames > 1 ? max(0, min(1, Double(localFrame) / Double(shotFrames - 1))) : 0
+        // A speed ramp time-warps the motion (1x to 0.5x and back) inside the same beat-timed shot.
+        if let ramp = prepared.shot.speedRamp {
+            u = ramp.timeWarp(at: u)
+        }
         var output: CIImage
         if let source = prepared.source {
             switch prepared.resolvedFrame {
@@ -122,7 +131,7 @@ enum ShotComposer {
         } else {
             output = placeholderBackground(prepared)
         }
-        output = grade(output, with: prepared.template.grade).cropped(to: canvas)
+        output = grade(output, with: prepared.template.grade, colour: prepared.colour).cropped(to: canvas)
         if let caption = prepared.captionOverlay {
             output = over(caption.ciImage, output).cropped(to: canvas)
         }
@@ -279,6 +288,19 @@ enum ShotComposer {
     }
 
     // MARK: - Grade and helpers
+
+    /// Applies the small exposure and white balance match first, then the template grade.
+    static func grade(_ image: CIImage, with colorGrade: ColorGrade, colour: ColourAdjustment) -> CIImage {
+        guard !colour.isNeutral else { return grade(image, with: colorGrade) }
+        let matched = image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: colour.rGain, y: 0, z: 0, w: 0),
+            "inputGVector": CIVector(x: 0, y: colour.gGain, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: colour.bGain, w: 0),
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+            "inputBiasVector": CIVector(x: colour.brightness, y: colour.brightness, z: colour.brightness, w: 0)
+        ])
+        return grade(matched, with: colorGrade)
+    }
 
     static func grade(_ image: CIImage, with grade: ColorGrade) -> CIImage {
         var output = image

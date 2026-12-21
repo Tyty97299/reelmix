@@ -416,6 +416,7 @@ struct SlotEditorView: View {
         plan.shots[index].cropY = 0
         plan.shots[index].zoom = 1
         plan.shots[index].isUserPicked = true
+        PlanBuilder.applyBeatTiming(to: &plan, records: model.records)
         PlanBuilder.refreshYearRecap(&plan, recordsByID: model.records)
         onChanged()
     }

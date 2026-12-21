@@ -21,13 +21,24 @@ struct OverlayImage {
 enum TextOverlayRenderer {
     static let canvasWidth = CGFloat(ReelTemplate.outputWidth)
     static let canvasHeight = CGFloat(ReelTemplate.outputHeight)
-    static let safeRight = canvasWidth * 0.85
-    static let safeBottom = canvasHeight * 0.80
-    static let sideMargin: CGFloat = 58
+    // TikTok safe zones: below the top bar, above the caption bar and left of the side buttons.
+    static let safeTop: CGFloat = 232
+    static let safeLeft: CGFloat = 48
+    static let safeRight = canvasWidth * 0.84
+    static let safeBottom = canvasHeight * 0.78
+    static let sideMargin: CGFloat = 48
     static let textAreaMinX = sideMargin
-    static let textAreaWidth = safeRight - sideMargin * 2
-    static let textAreaCenterX = safeRight / 2
+    // The text image carries 18 pt of transparent padding on each side; the width keeps the
+    // padded image inside the safe zone too.
+    static let textPadAllowance: CGFloat = 36
+    static let textAreaWidth = safeRight - sideMargin * 2 - textPadAllowance
+    static let textAreaCenterX = (sideMargin + safeRight) / 2
     static let hookFrames = Int(2.0 * Double(ReelTemplate.framesPerSecond))
+
+    /// The TikTok safe box every word stays inside.
+    static var safeZone: SafeZone {
+        SafeZone(left: Double(safeLeft), top: Double(safeTop), right: Double(safeRight), bottom: Double(safeBottom))
+    }
 
     // MARK: - Fonts and text images
 
@@ -140,7 +151,7 @@ enum TextOverlayRenderer {
 
     // MARK: - Slot overlays
 
-    static func hookOverlay(text: String, style: CaptionStyle = .bold) -> OverlayImage? {
+    static func hookOverlay(text: String, style: CaptionStyle = .bold, look: ColourLook = .natural) -> OverlayImage? {
         let weight: UIFont.Weight
         let shadowBlur: CGFloat
         let shadowOpacity: Float
@@ -165,7 +176,7 @@ enum TextOverlayRenderer {
         guard let image = makeTextImage(text: text,
                                         maxWidth: textAreaWidth,
                                         maxHeight: 370,
-                                        preferredSize: style.hookPreferredSize,
+                                        preferredSize: style.hookPreferredSize * CGFloat(look.titleScale),
                                         minSize: style.hookMinSize,
                                         weight: weight,
                                         strokeWidth: style.hookStrokeWidth,
@@ -174,12 +185,12 @@ enum TextOverlayRenderer {
                                         lineSpacing: lineSpacing,
                                         uppercase: style.uppercasesText,
                                         rounded: style.usesRoundedFont,
-                                        tracking: style.hookTracking) else { return nil }
+                                        tracking: style.hookTracking + CGFloat(look.trackingBonus)) else { return nil }
         let x = textAreaCenterX - CGFloat(image.width) / 2
-        return OverlayImage(image: image, x: x, y: 166)
+        return OverlayImage(image: image, x: x, y: safeTop)
     }
 
-    static func captionOverlay(text: String, style: CaptionStyle = .bold) -> OverlayImage? {
+    static func captionOverlay(text: String, style: CaptionStyle = .bold, look: ColourLook = .natural) -> OverlayImage? {
         let weight: UIFont.Weight
         let shadowBlur: CGFloat
         let shadowOpacity: Float
@@ -204,7 +215,7 @@ enum TextOverlayRenderer {
         guard let image = makeTextImage(text: text,
                                         maxWidth: textAreaWidth,
                                         maxHeight: 310,
-                                        preferredSize: style.captionPreferredSize,
+                                        preferredSize: style.captionPreferredSize * CGFloat(look.lowerThirdScale),
                                         minSize: style.captionMinSize,
                                         weight: weight,
                                         strokeWidth: style.captionStrokeWidth,
@@ -213,7 +224,7 @@ enum TextOverlayRenderer {
                                         lineSpacing: lineSpacing,
                                         uppercase: style.uppercasesText,
                                         rounded: style.usesRoundedFont,
-                                        tracking: style.captionTracking) else { return nil }
+                                        tracking: style.captionTracking + CGFloat(look.trackingBonus) * 0.6) else { return nil}
         let x = textAreaCenterX - CGFloat(image.width) / 2
         let y = safeBottom - 42 - CGFloat(image.height)
         return OverlayImage(image: image, x: x, y: y)
@@ -327,7 +338,7 @@ enum TextOverlayRenderer {
         let gap: CGFloat = (titleHeight > 0 && subtitleHeight > 0) ? 6 : 0
         let total = barHeight + barGap + titleHeight + gap + subtitleHeight
         let bandTop: CGFloat = 1112
-        let bandBottom: CGFloat = 1536
+        let bandBottom: CGFloat = 1490
         var cursorTop = bandTop + max(0, (bandBottom - bandTop - total) / 2)
 
         let barWidth: CGFloat = 104

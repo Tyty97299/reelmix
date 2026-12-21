@@ -67,11 +67,24 @@ struct EndingRecipe: Hashable, Sendable {
     /// True when the last part of the ending is a frozen frame: nothing changes after holdStartFrame.
     var holdsLastFrame: Bool { holdStartFrame >= 0 && holdStartFrame < frames }
 
+    /// Frame where the last tile has fully landed (appeared and finished popping in).
+    var lastLandingFrame: Int {
+        tiles.map { $0.appearsFrame + $0.popFrames }.max() ?? 0
+    }
+
     /// Builds the recipe for a real reel: `endFrames` is the number of frames the template gives the ending.
     static func make(design: EndingDesign, shotCount: Int, endFrames: Int) -> EndingRecipe {
+        make(design: design, shotCount: shotCount, endFrames: endFrames, lastBeatFrame: nil)
+    }
+
+    /// Builds the recipe on the beat grid: when `lastBeatFrame` (an ending-local frame) is given,
+    /// the last tile finishes popping in exactly on that final beat. The caption fades in after
+    /// it and the finished frame then holds.
+    static func make(design: EndingDesign, shotCount: Int, endFrames: Int, lastBeatFrame: Int?) -> EndingRecipe {
         let frames = max(1, endFrames)
         let dissolve = min(10, max(3, frames / 6))
         let hold = max(6, Int((Double(frames) * 0.26).rounded()))
+        let holdStart = frames - hold
         let buildFrames = max(6, frames - dissolve - hold - 6)
         let maxTiles = max(0, min(design.capacity, shotCount, buildFrames / 4 + 1))
         let count: Int
@@ -81,18 +94,31 @@ struct EndingRecipe: Hashable, Sendable {
             count = maxTiles
         }
         let rects = layout(design: design, count: count)
-        let stagger = count > 0 ? max(2, buildFrames / count) : 2
+        let pop = 6
+        let earliestLanding = dissolve + pop + (count > 1 ? 2 * (count - 1) : 0)
+        let landing: Int
+        if let lastBeatFrame {
+            landing = min(max(earliestLanding, lastBeatFrame), max(earliestLanding, holdStart))
+        } else {
+            landing = min(max(dissolve + pop, frames - hold - 3), max(dissolve + pop, frames - 2))
+        }
+        let stagger: Int
+        if count > 1 {
+            stagger = max(2, (landing - pop - dissolve) / (count - 1))
+        } else {
+            stagger = 2
+        }
         var tiles: [EndingTile] = []
         for (index, rect) in rects.enumerated() {
-            let appears = dissolve + min(max(0, buildFrames - 2), index * stagger)
-            tiles.append(EndingTile(shotOffsetFromEnd: index, rect: rect, appearsFrame: appears, popFrames: 6))
+            let appears = max(dissolve, landing - pop - (count - 1 - index) * stagger)
+            tiles.append(EndingTile(shotOffsetFromEnd: index, rect: rect, appearsFrame: appears, popFrames: pop))
         }
         let lastAppear = tiles.map(\.appearsFrame).max() ?? dissolve
         let textStart = min(max(dissolve, frames - hold - 3), max(dissolve, lastAppear + 2))
         return EndingRecipe(design: design,
                             frames: frames,
                             dissolveFrames: dissolve,
-                            holdStartFrame: frames - hold,
+                            holdStartFrame: holdStart,
                             textStartFrame: textStart,
                             tiles: tiles)
     }

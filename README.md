@@ -24,7 +24,7 @@ python3 Tools/make_icon.py
 xcodebuild test -project ReelMix.xcodeproj -scheme ReelMix -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-GitHub Actions builds an unsigned archive on every push and attaches `ReelMix_v1.3.0.ipa` to the `v1.3.0` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
+GitHub Actions builds an unsigned archive on every push and attaches `ReelMix_v1.4.0.ipa` to the `v1.4.0` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
 
 ## Deep UI test
 
@@ -34,9 +34,25 @@ Every push runs 14 XCUITest shards on iPhone simulators (small, regular and larg
 
 - Apple Intelligence needs iOS 26 and Apple Intelligence turned on, on iPhone 15 Pro or later. Without it the app uses on-device keyword rules and works fully.
 - Vision, scanning, Apple Intelligence output and video rendering need a real iPhone to test end to end. CI compiles every target, runs the pure unit tests and drives the app in the iPhone simulator.
-- Rendered videos are silent. Add your own sound in TikTok or another editor. A Spotify link or track name is saved with the reel, but ReelMix does not download or stream Spotify audio.
+- Rendered videos stay silent; add your own sound in TikTok or another editor. You can import your own audio file (a voice memo or a track you own) from Files: ReelMix copies it into its own folder, builds the beat grid from it, ducks the music under the voice and fades in and out, and the reel uses that plan. A Spotify link or track name is saved with the reel, but ReelMix never downloads or streams Spotify audio.
 - Apple's cloud model (Foundation Models with Private Cloud Compute) needs iOS 27 and the Xcode 27 SDK. This build targets iOS 18 and ships with Xcode 26.6, so request understanding uses the on-device model when it is available and on-device rules otherwise.
 - ReelMix is portrait-only on iPhone.
+
+## Version 1.4.0 (build 5)
+
+One goal: deeper video editing quality.
+
+- Beat grid: every cut snaps to the nearest beat and every shot lasts whole or half beats, so the reel lands on the bar. Each slot reason line shows its beat position (for example "cut 3, beat 9").
+- Still-image motion: every photo gets a gentle Ken Burns push or pull, alternating push and pull between neighbours, eased at both ends and anchored so faces stay in frame. No motion is added to photos that are already motion clips (video or screen recording).
+- Speed ramps: short action bursts (2 shots at most, Hype Cut) ramp 1x to 0.5x and back so the action reads and the beat still lands.
+- Colour: neighbouring photos are matched in exposure and white balance so the reel does not flicker; skin tones are protected; each template has its own subtle look (warm film, cool clean, high contrast, natural).
+- Titles: template-driven title card and lower third on a real typography scale, kept inside the TikTok safe zones (no text under the caption bar or the right-side buttons).
+- Transitions: whip pan, light leak and zoom blur added, and no flashy transition sits on the beat drop.
+- Audio: import your own audio file (voice memo or owned track) from Files. The beat grid comes from that file, music ducks under the voice, and the fade in and out is kept. Spotify audio stays undownloaded and rendered reels stay silent, as before.
+- Ending: the collage build lands its last tile on the final beat, then holds.
+- Templates and Settings: template cards play a short real preview (a rendered clip per template), the Settings editing card explains the new rules, and an A/B toggle in the editor shows two arrangements of the same photos so you can pick.
+- New unit tests: EditingV14Tests covers every rule above.
+- Release: `ReelMix_v1.4.0.ipa` with the UI test report, contact sheets, hero screenshots and the full evidence archive.
 
 ## Version 1.3.0 (build 4)
 
