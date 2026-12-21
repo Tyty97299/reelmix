@@ -10,6 +10,50 @@ extension UI {
         return true
     }
 
+    /// Scrolls an element into the comfortable middle of the screen, clear of the
+    /// pinned bottom action bar (about 190 pt at the bottom) and of the top edge.
+    /// A control that peeks out under the bottom bar reports hittable, and a plain
+    /// tap on it then scrolls the sheet and can land on Build my reel instead.
+    @discardableResult
+    static func scrollIntoView(_ app: XCUIApplication, _ element: XCUIElement, maxSteps: Int = 8) -> Bool {
+        let screen = app.frame
+        let lowLimit = screen.height - 190
+        let highLimit: CGFloat = 90
+        for _ in 0..<maxSteps {
+            guard element.exists else { return false }
+            let frame = element.frame
+            if frame.width > 0 && frame.maxY <= lowLimit && frame.minY >= highLimit && element.isHittable { return true }
+            if frame.midY > lowLimit {
+                dragUp(app, fraction: 0.22)
+            } else if frame.maxY < highLimit {
+                dragDown(app, fraction: 0.25, from: 0.45)
+            } else {
+                dragUp(app, fraction: 0.12)
+            }
+            sleep(0.3)
+        }
+        return element.exists && element.isHittable
+    }
+
+    /// Taps an element by its own centre point only after scrollIntoView puts it
+    /// clear of the screen edges, so XCUITest does not scroll-and-tap on its own.
+    @discardableResult
+    static func tapInView(_ app: XCUIApplication, _ element: XCUIElement, timeout: TimeInterval = 8.0) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if scrollIntoView(app, element, maxSteps: 4) {
+                let screen = app.frame
+                let frame = element.frame
+                if frame.width > 0 && frame.maxY <= screen.height - 170 && frame.minY >= 80 && element.isHittable {
+                    element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    return true
+                }
+            }
+            sleep(0.4)
+        }
+        return false
+    }
+
     /// Taps the first hittable button with this exact label. Use it when the same
     /// label exists on a background screen behind a sheet.
     @discardableResult
@@ -315,18 +359,42 @@ extension UI {
     /// Closes the current sheet and opens the Make sheet again from Home.
     @discardableResult
     static func reopenMake(_ app: XCUIApplication, context: String = "") -> Bool {
-        // A build that finished after a cancel attempt opens the editor instead of
-        // the Make sheet. Close the editor first so Make a reel is on screen again.
-        let closeEditorButton = app.buttons["Close editor"].firstMatch
-        if closeEditorButton.exists && closeEditorButton.isHittable {
-            _ = closeEditor(app)
-            sleep(1.0)
-        }
-        closeSheet(app)
-        sleep(0.5)
-        if tapAny(app, "Make a reel", timeout: 4) {
-            sleep(1.2)
-            return true
+        for _ in 0..<3 {
+            // A build that is still running takes over the screen with its own
+            // Cancel build button. Cancel it so the sheet can be closed.
+            let cancel = app.buttons["Cancel build"].firstMatch
+            if cancel.exists && cancel.isHittable {
+                cancel.tap()
+                _ = waitGone(app, "Cancel build", timeout: 20)
+                sleep(0.8)
+            }
+            // A build that finished opens the editor instead of the Make sheet.
+            // Close the editor first, even when its own Close button is scrolled
+            // off screen (closeEditor scrolls back up to it).
+            if app.buttons["Close editor"].exists {
+                _ = closeEditor(app)
+                sleep(1.0)
+            }
+            closeSheet(app)
+            sleep(0.5)
+            if app.buttons["Close editor"].exists {
+                _ = closeEditor(app)
+                sleep(1.0)
+            }
+            // The floating action button on Home also carries the label "Make a
+            // reel". A tap on it behind an open sheet does nothing, so pick the
+            // wide Home button and confirm the Make sheet really opened.
+            let homeButtons = app.buttons.matching(NSPredicate(format: "label ==[c] 'Make a reel'")).allElementsBoundByIndex
+            if let home = homeButtons.first(where: { $0.exists && $0.isHittable && $0.frame.width > 150 }) {
+                home.tap()
+                let field = input(app)
+                if field.waitForExistence(timeout: 10) {
+                    sleep(0.8)
+                    return true
+                }
+            } else {
+                sleep(0.8)
+            }
         }
         Evidence.shared.issue("Make: Make a reel button not found after closing the sheet\(context.isEmpty ? "" : " (\(context))")")
         return false
@@ -336,6 +404,23 @@ extension UI {
     /// scrolls the sheet back to the top (a drag down only scrolls a long sheet) until
     /// the button is hittable, and drags the sheet down only as a last resort.
     static func closeSheet(_ app: XCUIApplication) {
+        // A running build shows Cancel build instead of Close.
+        let cancel = app.buttons["Cancel build"].firstMatch
+        if cancel.exists && cancel.isHittable {
+            cancel.tap()
+            _ = waitGone(app, "Cancel build", timeout: 20)
+            sleep(0.6)
+        }
+        // The editor is a sheet with its own Close editor button, which scrolls
+        // off screen when the editor is scrolled down. closeEditor scrolls back.
+        if app.buttons["Close editor"].exists {
+            _ = closeEditor(app)
+            sleep(1.0)
+            // If the editor closed over the Make sheet, that sheet is still open
+            // and still has a Close button: only return when the prompt field is
+            // gone too (we are back on Home).
+            if !app.buttons["Close editor"].exists && !input(app).exists { return }
+        }
         // A scrolled sheet can push its Close button out of the accessibility tree,
         // so try Close/Done before each scroll-to-top pass instead of giving up
         // when the button cannot be found yet. A "Done" button in the lower half
@@ -382,9 +467,10 @@ extension UI {
     @discardableResult
     static func closeEditor(_ app: XCUIApplication) -> Bool {
         let close = app.buttons["Close editor"].firstMatch
-        for _ in 0..<6 {
+        for _ in 0..<8 {
             if close.exists && close.isHittable {
                 close.tap()
+                sleep(0.8)
                 return true
             }
             dragDown(app, fraction: 0.6)
@@ -392,6 +478,7 @@ extension UI {
         }
         if close.exists && close.isHittable {
             close.tap()
+            sleep(0.8)
             return true
         }
         return false

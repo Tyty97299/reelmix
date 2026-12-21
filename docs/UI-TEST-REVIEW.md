@@ -1,3 +1,11 @@
+## Round 36 (v1.4.0)
+
+Tested build: ReelMix 1.4.0 (build 5). Same 14 XCUITest shards and coverage as Round 35; this round changes only the UI test harness.
+
+Harness notes added in this round:
+
+- Run 50750575097 (prompts shard): the `Limit dates` switch sat under the pinned `Build my reel` bar. Its plain `tap()` made XCUITest scroll the sheet and land on the build button instead, so a build started during the adjust checks and opened the Editor. `UI.reopenMake` then skipped `closeEditor` (the Editor's Close button was scrolled off screen), `closeSheet` could not close the Editor, and `tapAny("Make a reel")` matched the floating action button behind the sheet, so the `only selfies` and `2026 recap` checks ran against the Editor and logged four issues. New `UI.scrollIntoView` and `UI.tapInView` helpers bring a control clear of the bottom bar and tap it by its own centre point; `MakePromptTests` uses them for the `Limit dates` switch and the `Start date` button; `UI.reopenMake` cancels a running build, closes the Editor even when its Close button is scrolled off screen, picks the wide Home `Make a reel` button and waits for the prompt field; `UI.closeSheet` also handles `Cancel build` and the Editor; `UI.closeEditor` has two more scroll passes.
+
 ## Round 35 (v1.4.0)
 
 Tested build: ReelMix 1.4.0 (build 5), 14 XCUITest shards on iPhone simulators (macOS 26 runners, Xcode 26.6, iOS 26.5): regular, large, small (SE class), dark, bigtext, denied, empty, tour, all templates, prompt and make, editor, export, controls, and the coverage sweep. Each shard runs with `-reelmix.plainGlass` (the `UI.launch` default for every shard except the tour) unless the tour needs the full glass, and every shard keeps the longer waits and the erase-then-retry loop, so a simulator stall retries the shard instead of failing the build.
