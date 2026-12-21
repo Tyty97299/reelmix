@@ -1,5 +1,5 @@
 name: Build, test and release
-# round 35 (v1.4.0): deeper video editing pass, release v1.4.0, plain glass for the dark shard
+# Media Pics 1.0.0 (build 1): photo-album app, release v1.0.0 with MediaPics_v1.0.0.ipa
 
 on:
   push:
@@ -43,7 +43,7 @@ jobs:
           set -o pipefail
           UDID="${{ steps.sim.outputs.udid }}"
           run_tests() {
-            xcodebuild test -project ReelMix.xcodeproj -scheme ReelMix -configuration Debug \
+            xcodebuild test -project MediaPics.xcodeproj -scheme MediaPics -configuration Debug \
               -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build-test \
               2>&1 | tee /tmp/xcodebuild-test.log
           }
@@ -79,7 +79,7 @@ jobs:
           retention-days: 14
 
   build:
-    name: Build ReelMix_v1.4.0.ipa
+    name: Build MediaPics_v1.0.0.ipa
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -93,10 +93,10 @@ jobs:
       - name: Build for a generic iOS device without signing
         run: |
           set -o pipefail
-          xcodebuild -project ReelMix.xcodeproj -scheme ReelMix -configuration Release -sdk iphoneos \
+          xcodebuild -project MediaPics.xcodeproj -scheme MediaPics -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=1.4.0 CURRENT_PROJECT_VERSION=5 build 2>&1 | tee /tmp/xcodebuild.log
+            MARKETING_VERSION=1.0.0 CURRENT_PROJECT_VERSION=1 build 2>&1 | tee /tmp/xcodebuild.log
       - name: Report build errors
         if: failure()
         run: bash Tools/ci_errors.sh /tmp/xcodebuild.log Build
@@ -107,27 +107,28 @@ jobs:
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)
           echo "App bundle: $APP_PATH"
           test -n "$APP_PATH" && test -d "$APP_PATH"
-          test -f "$APP_PATH/Info.plist" && test -f "$APP_PATH/ReelMix"
+          test -f "$APP_PATH/Info.plist" && test -f "$APP_PATH/MediaPics"
           for key in BGTaskSchedulerPermittedIdentifiers NSPhotoLibraryUsageDescription NSPhotoLibraryAddUsageDescription; do
             /usr/libexec/PlistBuddy -c "Print :$key" "$APP_PATH/Info.plist"
           done
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
-          test "$VERSION" = "1.4.0" && test "$BUILD" = "5" && test "$BUNDLE" = "com.tyty97299.reelmix"
-          rm -rf Payload ReelMix_v1.4.0.ipa
+          DISPLAY=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
+          test "$VERSION" = "1.0.0" && test "$BUILD" = "1" && test "$BUNDLE" = "com.tyty97299.reelmix" && test "$DISPLAY" = "Media Pics"
+          rm -rf Payload MediaPics_v1.0.0.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload ReelMix_v1.4.0.ipa
-          SIZE=$(stat -f%z ReelMix_v1.4.0.ipa)
+          ditto -c -k --sequesterRsrc --keepParent Payload MediaPics_v1.0.0.ipa
+          SIZE=$(stat -f%z MediaPics_v1.0.0.ipa)
           echo "IPA size in bytes: $SIZE"
           test "$SIZE" -gt 100000
           echo "ipa_bytes=$SIZE" >> "$GITHUB_OUTPUT"
       - name: Upload the IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ReelMix-unsigned-ipa
-          path: ReelMix_v1.4.0.ipa
+          name: MediaPics-unsigned-ipa
+          path: MediaPics_v1.0.0.ipa
           if-no-files-found: error
           retention-days: 90
       - name: Upload the build log
@@ -148,20 +149,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: tour, device: any, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/TourTests/testFirstRunAndAllTabs" }
-          - { shard: templates, device: any, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/AllTemplatesTests/testEveryTemplateCardOpensMake" }
-          - { shard: prompts, device: any, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/MakePromptTests/testPromptsAndControls" }
-          - { shard: editor, device: any, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/BuildEditTests/testBuildAndEdit" }
-          - { shard: export, device: any, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/BuildExportTests/testTemplatesUpdateExport" }
-          - { shard: tpl-a, device: any, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/TemplateBuildTestsA/testBuildsTemplatesA" }
-          - { shard: tpl-b, device: any, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/TemplateBuildTestsB/testBuildsTemplatesB" }
-          - { shard: dark, device: any, media: "yes", content_size: "", appearance: "dark", tests: "ReelMixUITests/DarkModeTests/testDarkTour" }
-          - { shard: small, device: small, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/LayoutSmallTests/testLayoutSmall" }
-          - { shard: large, device: large, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/LayoutLargeTests/testLayoutLarge" }
-          - { shard: bigtext, device: large, media: "yes", content_size: "accessibility-extra-large", appearance: "", tests: "ReelMixUITests/LayoutBigTextTests/testLayoutLargeText" }
-          - { shard: perm, device: any, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/PermissionTests/testNotDeterminedDeniedAndAlerts" }
-          - { shard: empty, device: any, media: "no", content_size: "", appearance: "", tests: "ReelMixUITests/EmptyLibraryTests/testEmptyLibraryStates" }
-          - { shard: edges, device: any, media: "yes", content_size: "", appearance: "", tests: "ReelMixUITests/ControlsTests/testControls" }
+          - { shard: tour, device: any, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/TourTests/testAlbumsPromptAndAlbumTour" }
+          - { shard: prompts, device: any, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/PromptTests/testPromptsAndControls" }
+          - { shard: albums, device: any, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/AlbumTests/testAlbumsGalleryAndControls" }
+          - { shard: viewer, device: any, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/ViewerTests/testFullScreenViewer" }
+          - { shard: gate, device: any, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/GateTests/testIndexGateBlocksUntilEveryPhotoIsTagged" }
+          - { shard: dark, device: any, media: "yes", content_size: "", appearance: "dark", tests: "MediaPicsUITests/DarkModeTests/testDarkTour" }
+          - { shard: small, device: small, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/LayoutSmallTests/testLayoutSmall" }
+          - { shard: large, device: large, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/LayoutLargeTests/testLayoutLarge" }
+          - { shard: bigtext, device: large, media: "yes", content_size: "accessibility-extra-large", appearance: "", tests: "MediaPicsUITests/LayoutBigTextTests/testLayoutLargeText" }
+          - { shard: perm, device: any, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/PermissionTests/testPhotoPermissionStates" }
+          - { shard: empty, device: any, media: "no", content_size: "", appearance: "", tests: "MediaPicsUITests/EmptyLibraryTests/testEmptyLibraryStates" }
+          - { shard: tags, device: any, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/PhotoTagsTests/testPhotoTagsBrowserAndDetail" }
     steps:
       - uses: actions/checkout@v4
       - name: Show toolchain
@@ -180,7 +179,7 @@ jobs:
       - name: Build the app and UI tests for the simulator
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project ReelMix.xcodeproj -scheme ReelMixUITests -configuration Debug \
+          xcodebuild build-for-testing -project MediaPics.xcodeproj -scheme MediaPicsUITests -configuration Debug \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-ui \
             2>&1 | tee /tmp/xcodebuild-ui-build.log
       - name: Report UI build errors
@@ -195,7 +194,7 @@ jobs:
           LOG="/tmp/xcodebuild-ui-${{ matrix.shard }}.log"
           UDID="${{ steps.sim.outputs.udid }}"
           run_shard() {
-            xcodebuild test-without-building -project ReelMix.xcodeproj -scheme ReelMixUITests -configuration Debug \
+            xcodebuild test-without-building -project MediaPics.xcodeproj -scheme MediaPicsUITests -configuration Debug \
               -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build-ui $ONLY \
               >> "$LOG" 2>&1
           }
@@ -287,7 +286,7 @@ jobs:
       - name: Build the app for the simulator
         run: |
           set -o pipefail
-          xcodebuild -project ReelMix.xcodeproj -scheme ReelMix -configuration Debug -sdk iphonesimulator \
+          xcodebuild -project MediaPics.xcodeproj -scheme MediaPics -configuration Debug -sdk iphonesimulator \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-agent \
             2>&1 | tee /tmp/xcodebuild-agent.log
       - name: Prepare the agent-device iOS runner
@@ -362,7 +361,7 @@ jobs:
           retention-days: 90
 
   release:
-    name: Publish v1.4.0
+    name: Publish v1.0.0
     runs-on: ubuntu-latest
     needs: [test, build, ui-test, ui-report]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -371,7 +370,7 @@ jobs:
       - name: Download the IPA
         uses: actions/download-artifact@v4
         with:
-          name: ReelMix-unsigned-ipa
+          name: MediaPics-unsigned-ipa
           path: dist
       - name: Download the UI test report
         uses: actions/download-artifact@v4
@@ -390,34 +389,25 @@ jobs:
           path: dist/evidence
       - name: Assemble and check the release files
         run: bash Tools/ci_release_assemble.sh
-      - name: Attach the IPA, screenshots and report to the v1.4.0 release
+      - name: Attach the IPA, screenshots and report to the v1.0.0 release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.4.0' }}
-          name: ReelMix 1.4.0 (unsigned)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          name: Media Pics 1.0.0 (unsigned)
           body: |
-            Unsigned ReelMix 1.4.0 build, made by GitHub Actions on a macOS runner.
+            Unsigned Media Pics 1.0.0 build, made by GitHub Actions on a macOS runner.
 
-            ReelMix turns the photos on your iPhone into TikTok-ready videos.
-            - Vision scans your photos on this iPhone. No account, no ads, no network calls.
-            - Free Apple Intelligence request understanding when available, with an on-device rule fallback that always works.
-            - 12 TikTok-ready templates, including Slow Living and City Beat: 1080x1920, 30 fps, H.264 MP4, 6 to 15 seconds, silent.
-            - Saved reels tab: every built reel is saved with its plan and MP4, so you can reopen, re-edit, share again or delete it later.
-            - Caption styles: Bold, Clean and Editorial type drawn into the hook, shot captions and end card. Still silent, no stickers, no sound.
-            - Reference video import, automatic photo picking with hard rules, one-tap swaps, framing controls and real progress.
-            - v1.3.0 photo index: every photo gets a real tag set on device (subject, people count, recurring face group, place, time of day, season, weather look, colours, mood, sharpness, exposure, duplicate fingerprint); unsure tags stay unknown. See every tag in Settings, Photo tags, and re-index one photo.
-            - v1.3.0 selection and arrangement: photos are ranked by their tags against your words, hard filters are never relaxed, and the story gets a strong opener, variety between neighbours, no near-identical neighbours, the best shot held longest and a warm closing shot. Every slot keeps its plain reason line.
-            - v1.3.0 layered ending: the last 2 to 3 seconds build a 3 or 4 photo collage (grid, hero tiles, filmstrip or stacked cards, per template) with the caption, then the last frame holds. New match cut transition. Cuts are timed to a real beat grid (template tempo or reference video tempo); a Spotify link or track name is saved with the reel, but Spotify audio is not downloaded and videos stay silent.
-            - v1.4.0 beat grid: every cut lands on the nearest beat or half-beat, shot lengths are whole or half beats, the reel lands on the bar and the ending collage lands its last tile on the final beat before the hold. Each slot's reason line shows its beat position (for example "cut 3, beat 9").
-            - v1.4.0 motion and speed: a gentle Ken Burns push or pull on every still photo, direction alternating between neighbours and eased at both ends, with the focus point kept in frame; no motion on photos that are already a motion clip. Short action bursts (at most two shots) ramp 1x to 0.5x and back without moving the beat.
-            - v1.4.0 colour: exposure and white balance are matched across neighbouring photos so the reel does not flicker, skin tones are protected, and each template keeps its own subtle look (warm film, cool clean, high contrast).
-            - v1.4.0 titles and transitions: a template-driven title card and lower third with a real type scale inside the TikTok safe zones; new whip pan, light leak and zoom blur transitions, and a flashy transition is never put on the beat drop.
-            - v1.4.0 audio: import your own voice memo or a track you own from Files. The beat grid is built from that file, the music is ducked under the voice, and fades in and out are planned. Spotify audio stays undownloaded and reels stay silent.
-            - v1.4.0 template cards play a short real preview instead of a still, and Arrangement A/B in the Editor shows two arrangements of the same photos so you can pick one.
-            - Version 1.4.0, build 5. Requires iOS 18.0 or later.
+            Media Pics is a photos-only app. Type a prompt, and it builds a real photo album from your own photos.
+            - Photo-only index: every photo is tagged on this iPhone with Vision (subject, people, place, date, time of day, season, weather look, colours, mood, sharpness, exposure, orientation, duplicate fingerprint). Videos and screen recordings are skipped.
+            - Indexing gate: the AI album button stays disabled until every photo is tagged. The app shows "1,204 of 3,500 photos tagged" and the time left from the measured tagging speed. The gate is enforced in the album builder too, not only in the UI. Tagging resumes by itself after a restart or a memory warning.
+            - Prompt parsing: the app reads the count or count range, dates, places, people, subjects and mood from your words. It picks exactly that many real photos with on-device rules plus Apple Intelligence when it is available, and gives the closest set with a one-line reason when there are not enough matches.
+            - Album controls next to the prompt box: QUANTITY (30, 40, 50 photos, or 30-50) and ORIENTATION (any, portrait, landscape, square). Tap them or type them. The picks follow each photo's stored orientation and the count.
+            - Album name, cover photo and story order are chosen for you. Albums are live views over the index: rename, delete and remix with a new prompt; photos are never copied.
+            - Screens: albums gallery, album grid, full-screen viewer, rename, delete and remix. Every screen uses Apple's Liquid Glass style.
+            - Version 1.0.0, build 1. Bundle identifier stays com.tyty97299.reelmix, so this build replaces ReelMix on your iPhone. Requires iOS 18.0 or later.
 
             This release comes with the deep UI test evidence: UI-TEST-REPORT.md, the
-            contact sheets, the six home-tab screenshots and UI-Test-Evidence.zip. The
+            contact sheets, the hero screenshots and UI-Test-Evidence.zip. The
             review notes are at the top of UI-TEST-REPORT.md.
 
             Install with Sideloadly or AltStore using your own Apple ID. The app is not
@@ -425,7 +415,7 @@ jobs:
             every 7 days with a free Apple ID. Apple Intelligence features need iOS 26,
             Apple Intelligence turned on, and an iPhone 15 Pro or later.
           files: |
-            dist/ReelMix_v1.4.0.ipa
+            dist/MediaPics_v1.0.0.ipa
             dist/screenshots/*.png
             dist/UI-TEST-REPORT.md
             dist/UI-TEST-SUMMARY.json
