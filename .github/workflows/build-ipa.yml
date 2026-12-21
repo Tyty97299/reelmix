@@ -1,5 +1,5 @@
 name: Build, test and release
-# round 34: boot the simulator before the unit tests and retry once on a simulator boot timeout
+# round 35 (v1.4.0): deeper video editing pass, release v1.4.0, plain glass for the dark shard
 
 on:
   push:
@@ -79,7 +79,7 @@ jobs:
           retention-days: 14
 
   build:
-    name: Build ReelMix_v1.3.0.ipa
+    name: Build ReelMix_v1.4.0.ipa
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -96,7 +96,7 @@ jobs:
           xcodebuild -project ReelMix.xcodeproj -scheme ReelMix -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=1.3.0 CURRENT_PROJECT_VERSION=4 build 2>&1 | tee /tmp/xcodebuild.log
+            MARKETING_VERSION=1.4.0 CURRENT_PROJECT_VERSION=5 build 2>&1 | tee /tmp/xcodebuild.log
       - name: Report build errors
         if: failure()
         run: bash Tools/ci_errors.sh /tmp/xcodebuild.log Build
@@ -114,12 +114,12 @@ jobs:
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
-          test "$VERSION" = "1.3.0" && test "$BUILD" = "4" && test "$BUNDLE" = "com.tyty97299.reelmix"
-          rm -rf Payload ReelMix_v1.3.0.ipa
+          test "$VERSION" = "1.4.0" && test "$BUILD" = "5" && test "$BUNDLE" = "com.tyty97299.reelmix"
+          rm -rf Payload ReelMix_v1.4.0.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload ReelMix_v1.3.0.ipa
-          SIZE=$(stat -f%z ReelMix_v1.3.0.ipa)
+          ditto -c -k --sequesterRsrc --keepParent Payload ReelMix_v1.4.0.ipa
+          SIZE=$(stat -f%z ReelMix_v1.4.0.ipa)
           echo "IPA size in bytes: $SIZE"
           test "$SIZE" -gt 100000
           echo "ipa_bytes=$SIZE" >> "$GITHUB_OUTPUT"
@@ -127,7 +127,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ReelMix-unsigned-ipa
-          path: ReelMix_v1.3.0.ipa
+          path: ReelMix_v1.4.0.ipa
           if-no-files-found: error
           retention-days: 90
       - name: Upload the build log
@@ -343,6 +343,9 @@ jobs:
           set -euo pipefail
           ls -la all
           REVIEW=""
+          if [ -d docs ]; then
+            echo "docs present"
+          fi
           if [ -f docs/UI-TEST-REVIEW.md ]; then REVIEW="docs/UI-TEST-REVIEW.md"; fi
           python3 Tools/ui_evidence.py report --root all --out UI-TEST-REPORT.md --sheets contact-sheets --review "$REVIEW"
           echo "Contact sheets: $(ls contact-sheets | wc -l | tr -d ' ')"
@@ -359,7 +362,7 @@ jobs:
           retention-days: 90
 
   release:
-    name: Publish v1.3.0
+    name: Publish v1.4.0
     runs-on: ubuntu-latest
     needs: [test, build, ui-test, ui-report]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -387,13 +390,13 @@ jobs:
           path: dist/evidence
       - name: Assemble and check the release files
         run: bash Tools/ci_release_assemble.sh
-      - name: Attach the IPA, screenshots and report to the v1.3.0 release
+      - name: Attach the IPA, screenshots and report to the v1.4.0 release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.3.0' }}
-          name: ReelMix 1.3.0 (unsigned)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.4.0' }}
+          name: ReelMix 1.4.0 (unsigned)
           body: |
-            Unsigned ReelMix 1.3.0 build, made by GitHub Actions on a macOS runner.
+            Unsigned ReelMix 1.4.0 build, made by GitHub Actions on a macOS runner.
 
             ReelMix turns the photos on your iPhone into TikTok-ready videos.
             - Vision scans your photos on this iPhone. No account, no ads, no network calls.
@@ -405,7 +408,13 @@ jobs:
             - v1.3.0 photo index: every photo gets a real tag set on device (subject, people count, recurring face group, place, time of day, season, weather look, colours, mood, sharpness, exposure, duplicate fingerprint); unsure tags stay unknown. See every tag in Settings, Photo tags, and re-index one photo.
             - v1.3.0 selection and arrangement: photos are ranked by their tags against your words, hard filters are never relaxed, and the story gets a strong opener, variety between neighbours, no near-identical neighbours, the best shot held longest and a warm closing shot. Every slot keeps its plain reason line.
             - v1.3.0 layered ending: the last 2 to 3 seconds build a 3 or 4 photo collage (grid, hero tiles, filmstrip or stacked cards, per template) with the caption, then the last frame holds. New match cut transition. Cuts are timed to a real beat grid (template tempo or reference video tempo); a Spotify link or track name is saved with the reel, but Spotify audio is not downloaded and videos stay silent.
-            - Version 1.3.0, build 4. Requires iOS 18.0 or later.
+            - v1.4.0 beat grid: every cut lands on the nearest beat or half-beat, shot lengths are whole or half beats, the reel lands on the bar and the ending collage lands its last tile on the final beat before the hold. Each slot's reason line shows its beat position (for example "cut 3, beat 9").
+            - v1.4.0 motion and speed: a gentle Ken Burns push or pull on every still photo, direction alternating between neighbours and eased at both ends, with the focus point kept in frame; no motion on photos that are already a motion clip. Short action bursts (at most two shots) ramp 1x to 0.5x and back without moving the beat.
+            - v1.4.0 colour: exposure and white balance are matched across neighbouring photos so the reel does not flicker, skin tones are protected, and each template keeps its own subtle look (warm film, cool clean, high contrast).
+            - v1.4.0 titles and transitions: a template-driven title card and lower third with a real type scale inside the TikTok safe zones; new whip pan, light leak and zoom blur transitions, and a flashy transition is never put on the beat drop.
+            - v1.4.0 audio: import your own voice memo or a track you own from Files. The beat grid is built from that file, the music is ducked under the voice, and fades in and out are planned. Spotify audio stays undownloaded and reels stay silent.
+            - v1.4.0 template cards play a short real preview instead of a still, and Arrangement A/B in the Editor shows two arrangements of the same photos so you can pick one.
+            - Version 1.4.0, build 5. Requires iOS 18.0 or later.
 
             This release comes with the deep UI test evidence: UI-TEST-REPORT.md, the
             contact sheets, the six home-tab screenshots and UI-Test-Evidence.zip. The
@@ -416,7 +425,7 @@ jobs:
             every 7 days with a free Apple ID. Apple Intelligence features need iOS 26,
             Apple Intelligence turned on, and an iPhone 15 Pro or later.
           files: |
-            dist/ReelMix_v1.3.0.ipa
+            dist/ReelMix_v1.4.0.ipa
             dist/screenshots/*.png
             dist/UI-TEST-REPORT.md
             dist/UI-TEST-SUMMARY.json
