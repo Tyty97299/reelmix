@@ -1,1 +1,1 @@
-ReelMix 1.4.0: deeper video editing quality (beat grid, eased Ken Burns, speed ramps, colour matching, safe-zone titles, new transitions, own audio, ending beat, template previews, A/B)
+ReelMix 1.4.0: fix zoom blur full canvas and the colour gain test; log failed run 50734173450
