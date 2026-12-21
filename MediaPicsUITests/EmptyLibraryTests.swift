@@ -17,9 +17,11 @@ final class EmptyLibraryTests: MediaPicsUITestCase {
         }
         _ = UI.waitLabelContains(app, "No photos are in your library yet", timeout: 4)
         ev.shot("empty-gate-reason", app: app)
-        UI.dragUp(app, fraction: 0.40)
-        UI.sleep(0.35)
-        ev.shot("empty-gallery-scrolled", app: app)
+        for step in 1...3 {
+            UI.dragUp(app, fraction: 0.40)
+            UI.sleep(0.35)
+            ev.shot("empty-gallery-scroll-\(step)", app: app)
+        }
         UI.toTop(app, passes: 5)
         UI.sleep(0.4)
 

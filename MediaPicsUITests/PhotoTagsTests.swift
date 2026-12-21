@@ -50,7 +50,7 @@ final class PhotoTagsTests: MediaPicsUITestCase {
         openTags.tap()
         UI.sleep(1.3)
         ev.shot("tags-browser-top", app: app)
-        for step in 1...2 {
+        for step in 1...5 {
             UI.dragUp(app, fraction: 0.42)
             UI.sleep(0.35)
             ev.shot("tags-browser-scroll-\(step)", app: app)
@@ -107,7 +107,7 @@ final class PhotoTagsTests: MediaPicsUITestCase {
                 row.tap()
                 UI.sleep(1.3)
                 ev.shot("tags-detail-top", app: app)
-                for step in 1...3 {
+                for step in 1...6 {
                     UI.dragUp(app, fraction: 0.42)
                     UI.sleep(0.35)
                     ev.shot("tags-detail-scroll-\(step)", app: app)

@@ -9,6 +9,13 @@ final class TourTests: MediaPicsUITestCase {
         UI.toTop(app, passes: 5)
         UI.sleep(0.5)
         ev.shot("tour-gallery-top", app: app)
+        for step in 1...4 {
+            UI.dragUp(app, fraction: 0.40)
+            UI.sleep(0.35)
+            ev.shot("tour-gallery-scroll-\(step)", app: app)
+        }
+        UI.toTop(app, passes: 5)
+        UI.sleep(0.4)
 
         // The gate card must be open and the AI album button locked without a prompt.
         if !UI.waitLabel(app, "All photos tagged", timeout: 10) {
@@ -84,7 +91,7 @@ final class TourTests: MediaPicsUITestCase {
         ev.hero("Album")
 
         // Scroll the album grid.
-        for step in 1...3 {
+        for step in 1...6 {
             UI.dragUp(app, fraction: 0.45)
             UI.sleep(0.4)
             ev.shot("tour-album-grid-scroll-\(step)", app: app)
@@ -94,7 +101,7 @@ final class TourTests: MediaPicsUITestCase {
         // Open the viewer and move through the story.
         if openPhoto(app, number: 1, label: "tour") {
             ev.hero("Viewer")
-            for step in 1...4 {
+            for step in 1...8 {
                 app.swipeLeft()
                 UI.sleep(0.8)
                 ev.shot("tour-viewer-swipe-\(step)", app: app)
@@ -129,9 +136,11 @@ final class TourTests: MediaPicsUITestCase {
             UI.sleep(1.5)
             ev.shot("tour-tagging-sheet-top", app: app)
             ev.hero("Scan")
-            UI.dragUp(app, fraction: 0.45)
-            UI.sleep(0.4)
-            ev.shot("tour-tagging-sheet-scrolled", app: app)
+            for step in 1...3 {
+                UI.dragUp(app, fraction: 0.45)
+                UI.sleep(0.4)
+                ev.shot("tour-tagging-sheet-scroll-\(step)", app: app)
+            }
             UI.closeSheet(app)
             UI.sleep(0.8)
         } else {

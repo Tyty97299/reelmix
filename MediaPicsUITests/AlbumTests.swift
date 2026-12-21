@@ -27,7 +27,7 @@ final class AlbumTests: MediaPicsUITestCase {
             if makeAlbum(app, prompt: item.0, label: label) {
                 ev.shot("\(label)-header", app: app)
                 // The album header shows the prompt, the understood line, the count and the chips.
-                for step in 1...2 {
+                for step in 1...5 {
                     UI.dragUp(app, fraction: 0.45)
                     UI.sleep(0.35)
                     ev.shot("\(label)-grid-scroll-\(step)", app: app)
@@ -55,7 +55,7 @@ final class AlbumTests: MediaPicsUITestCase {
         // Gallery scrolled through all cards.
         UI.toTop(app, passes: 5)
         UI.sleep(0.4)
-        for step in 1...4 {
+        for step in 1...6 {
             UI.dragUp(app, fraction: 0.42)
             UI.sleep(0.35)
             ev.shot("albums-gallery-scroll-\(step)", app: app)
