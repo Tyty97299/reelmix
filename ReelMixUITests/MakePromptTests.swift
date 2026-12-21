@@ -182,34 +182,41 @@ final class MakePromptTests: XCTestCase {
         }
 
         let dateToggle = app.switches["Limit dates"].firstMatch.exists ? app.switches["Limit dates"].firstMatch : app.buttons["Limit dates"].firstMatch
-        bring(dateToggle)
         if dateToggle.exists {
-            if !dateToggle.isHittable { UI.reveal(app, dateToggle) }
-            if dateToggle.isHittable {
+            // Bring the switch well above the pinned Build bar first. It reports
+            // hittable while it peeks out under the bar, and a plain tap then
+            // scrolls the sheet and can land on Build my reel instead.
+            if UI.scrollIntoView(app, dateToggle) {
                 ev.shot("adjust-2026-date-before", app: app)
-                dateToggle.tap()
-                UI.sleep(0.6)
-                ev.shot("adjust-2026-date-off", app: app)
-                dateToggle.tap()
-                UI.sleep(0.6)
-                ev.shot("adjust-2026-date-on", app: app)
+                if UI.tapInView(app, dateToggle) {
+                    UI.sleep(0.6)
+                    ev.shot("adjust-2026-date-off", app: app)
+                    if UI.tapInView(app, dateToggle) {
+                        UI.sleep(0.6)
+                        ev.shot("adjust-2026-date-on", app: app)
+                    } else {
+                        ev.issue("Make adjust: date limit toggle was not hittable when turning it back on")
+                    }
+                } else {
+                    ev.issue("Make adjust: date limit toggle is not hittable")
+                }
             } else {
-                ev.issue("Make adjust: date limit toggle is not hittable")
+                ev.issue("Make adjust: date limit toggle could not be scrolled into view")
             }
         } else {
             ev.issue("Make adjust: date limit toggle not found")
         }
         let startDate = app.buttons["Start date"].firstMatch
         if startDate.exists {
-            bring(startDate)
-            UI.sleep(0.3)
-            if startDate.isHittable {
-                startDate.tap()
-                UI.sleep(1.2)
-                ev.shot("adjust-2026-date-picker", app: app)
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.07)).tap()
-                UI.sleep(0.8)
-                ev.shot("adjust-2026-after-date-picker", app: app)
+            if UI.scrollIntoView(app, startDate) {
+                UI.sleep(0.3)
+                if UI.tapInView(app, startDate) {
+                    UI.sleep(1.2)
+                    ev.shot("adjust-2026-date-picker", app: app)
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.07)).tap()
+                    UI.sleep(0.8)
+                    ev.shot("adjust-2026-after-date-picker", app: app)
+                }
             }
         }
         UI.reopenMake(app, context: "adjust controls")
