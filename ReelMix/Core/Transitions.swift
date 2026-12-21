@@ -68,14 +68,10 @@ enum Transitions {
             let inScale: CGFloat = 0.84 + 0.16 * CGFloat(p)
             let blur = max(0.1, 46 * sin(Double.pi * p))
             let center = CIVector(x: canvas.midX, y: canvas.midY)
-            let outImage = scaleAboutCenter(a, outScale).clampedToExtent()
-                .applyingFilter("CIZoomBlur", parameters: [kCIInputCenterKey: center, kCIInputAmountKey: blur])
-                .cropped(to: canvas)
-            let inImage = scaleAboutCenter(b, inScale).clampedToExtent()
-                .applyingFilter("CIZoomBlur", parameters: [kCIInputCenterKey: center, kCIInputAmountKey: blur])
-                .cropped(to: canvas)
+            let outImage = zoomBlurred(fullCanvas(a, scale: outScale), blur: blur, center: center)
+            let inImage = zoomBlurred(fullCanvas(b, scale: inScale), blur: blur, center: center)
             let eased = p * p * (3 - 2 * p)
-            return dissolve(outImage, inImage, t: eased)
+            return dissolve(outImage, inImage, t: eased).cropped(to: canvas)
         case .lightLeak:
             // A warm sweep of light crosses the frame while one shot dissolves into the next.
             let eased = p * p * (3 - 2 * p)
@@ -103,12 +99,37 @@ enum Transitions {
     }
 
     static func scaleAboutCenter(_ image: CIImage, _ scale: CGFloat) -> CIImage {
+        image.transformed(by: centerTransform(scale)).cropped(to: canvas)
+    }
+
+    private static func centerTransform(_ scale: CGFloat) -> CGAffineTransform {
         let cx = canvas.midX
         let cy = canvas.midY
-        let transform = CGAffineTransform(translationX: cx, y: cy)
+        return CGAffineTransform(translationX: cx, y: cy)
             .scaledBy(x: scale, y: scale)
             .translatedBy(x: -cx, y: -cy)
-        return image.transformed(by: transform).cropped(to: canvas)
+    }
+
+    /// Blurs and zooms the image around the centre and always returns a full 1080x1920 frame.
+    /// When a zoom below 1 would leave the frame short at the edges, the missing area is black.
+    static func zoomBlurred(_ image: CIImage, blur: Double, center: CIVector) -> CIImage {
+        let blurred = image.clampedToExtent()
+            .applyingFilter("CIZoomBlur", parameters: [kCIInputCenterKey: center, kCIInputAmountKey: blur])
+        return fillCanvas(blurred)
+    }
+
+    /// Scales around the centre and fills any uncovered edge so the frame stays 1080x1920.
+    static func fullCanvas(_ image: CIImage, scale: CGFloat) -> CIImage {
+        fillCanvas(image.transformed(by: centerTransform(scale)))
+    }
+
+    /// Crops to the canvas. If the image does not cover the whole canvas, the rest is filled black.
+    static func fillCanvas(_ image: CIImage) -> CIImage {
+        let cropped = image.cropped(to: canvas)
+        let extent = cropped.extent
+        let covers = extent.width >= canvas.width - 0.5 && extent.height >= canvas.height - 0.5
+        if covers { return cropped }
+        return over(cropped, black).cropped(to: canvas)
     }
 
     static func dissolve(_ from: CIImage, _ to: CIImage, t: Double) -> CIImage {
