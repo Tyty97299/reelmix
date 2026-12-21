@@ -245,3 +245,7 @@ Media Pics round 1 (v1.0.0): the app is now photos-only. The ReelMix v1.4.0 runs
   1. `MediaPics/Models/PhotoTags.swift:237:38: error: cannot find 'PhotoSelector' in scope`. The person clusterer still called the old ReelMix type name. Fix: `PhotoSelectorMath.featureDistance`.
   2. `MediaPics/App/AppModel.swift:389:49: error: extra argument 'parse' in call`. `AlbumBuilder.remix` parses the new prompt itself, so the caller must not pass `parse`. Fix: removed the extra argument in the remix call.
   - The unit test job and the UI shards were cancelled by the follow-up push.
+- **Run 50870770086 (main, commit b55412b): failure (third round, app compiled).** The app target compiled and the unit tests ran: 4 unit assertions failed and the UI test target failed to compile.
+  1. Unit tests `CountRuleTests` lines 71, 75, 79 (`19` vs `20`) and line 125 (`9` vs `10`): `AlbumSelector.order` dropped the last picked photo when it moved a warm or calm closing photo to the end (`result.removeLast()` before appending the closing photo). Fix: append the closing photo without removing one; the album now keeps the exact count.
+  2. `error: type 'UI' has no member 'slug'` in the UI test target (`PhotoTagsTests`, `EmptyLibraryTests`, `DarkModeTests`, `LayoutUITestCase`, `PromptTests` and others use `UI.slug` for screenshot names). Fix: added `UI.slug` to `UISupport.swift`.
+  - The remaining queued UI shards were cancelled by the follow-up push.

@@ -350,7 +350,6 @@ enum AlbumSelector {
             lastSubject = next.tags?.subject
         }
         if let closing {
-            if result.count > 2 { result.removeLast() }
             result.append(closing)
         }
         return result
