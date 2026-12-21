@@ -8,17 +8,17 @@ import urllib.request
 
 # Media Pics 1.0.0 full tree patch, in 8 dpaste parts (base64 of gzip of git diff).
 URLS = [
-    'https://dpaste.com/9KQ4WZGKU',
-    'https://dpaste.com/596GLTK3C',
-    'https://dpaste.com/BPHTUG23C',
-    'https://dpaste.com/CD94YFXZH',
-    'https://dpaste.com/G7D4LRQ2N',
-    'https://dpaste.com/EQYVG5XJ6',
-    'https://dpaste.com/26PX38Z25',
-    'https://dpaste.com/HJ87QHPJ4',
+    'https://dpaste.com/2B3XKZPB9',
+    'https://dpaste.com/BFV3WPRSY',
+    'https://dpaste.com/2TZNRC2PC',
+    'https://dpaste.com/FMYL73TJQ',
+    'https://dpaste.com/9BZAUJBJ9',
+    'https://dpaste.com/3T568WAEF',
+    'https://dpaste.com/GBXWJNDLJ',
+    'https://dpaste.com/9EM3MDBRR',
 ]
-SIZE = 1137642
-SHA = '0c196c7f58585c98dbaf09c08f560e3ab6f746c47831701e8ab62cb4dec5302e'
+SIZE = 1121206
+SHA = 'c67b2526409014e4f82252a571e589769a4b2213af1b227f626edf6a2f96471f'
 
 b64 = []
 for url in URLS:
