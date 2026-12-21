@@ -1,30 +1,48 @@
+import base64
+import gzip
 import hashlib
 import subprocess
 import sys
+import time
 import urllib.request
 
-URLS = ['https://dpaste.com/8552D36B7.txt']
-SIZE = 20706
-SHA = 'd3305766d9c6210e73dac4f88c2be7ae7eaa995c2286e14b34792adf5fbd08af'
-data = None
+# Media Pics 1.0.0 full tree patch, in 8 dpaste parts (base64 of gzip of git diff).
+URLS = [
+    'https://dpaste.com/9KQ4WZGKU',
+    'https://dpaste.com/596GLTK3C',
+    'https://dpaste.com/BPHTUG23C',
+    'https://dpaste.com/CD94YFXZH',
+    'https://dpaste.com/G7D4LRQ2N',
+    'https://dpaste.com/EQYVG5XJ6',
+    'https://dpaste.com/26PX38Z25',
+    'https://dpaste.com/HJ87QHPJ4',
+]
+SIZE = 1137642
+SHA = '0c196c7f58585c98dbaf09c08f560e3ab6f746c47831701e8ab62cb4dec5302e'
+
+b64 = []
 for url in URLS:
-    for attempt in range(4):
+    chunk = None
+    for attempt in range(12):
         try:
-            with urllib.request.urlopen(url, timeout=30) as response:
-                data = response.read()
-            print('downloaded', url, len(data), 'bytes')
+            request = urllib.request.Request(url + '.txt', headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                chunk = response.read().decode()
             break
         except Exception as error:
             print('download failed', url, error)
-    if data is not None:
-        break
-if data is None:
-    sys.exit('no patch downloaded')
+            time.sleep(20)
+    if chunk is None:
+        sys.exit('no patch downloaded: ' + url)
+    print('downloaded', url, len(chunk), 'bytes')
+    b64.append(chunk.strip())
+
+data = gzip.decompress(base64.b64decode(''.join(b64)))
 digest = hashlib.sha256(data).hexdigest()
 if len(data) != SIZE or digest != SHA:
     sys.exit('patch size or sha256 mismatch: %d %s' % (len(data), digest))
-with open('/tmp/ui.patch', 'wb') as handle:
+with open('/tmp/mediapics.patch', 'wb') as handle:
     handle.write(data)
-subprocess.run(['git', 'apply', '--check', '/tmp/ui.patch'], check=True)
-subprocess.run(['git', 'apply', '/tmp/ui.patch'], check=True)
-print('patch applied')
+subprocess.run(['git', 'apply', '--check', '/tmp/mediapics.patch'], check=True)
+subprocess.run(['git', 'apply', '/tmp/mediapics.patch'], check=True)
+print('Media Pics patch applied')

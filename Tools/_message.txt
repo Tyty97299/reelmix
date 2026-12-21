@@ -1,1 +1,1 @@
-ReelMix 1.4.0: harden the Make sheet UI test helpers; log run 50750575097
+Media Pics 1.0.0: photos-only album app replaces ReelMix
