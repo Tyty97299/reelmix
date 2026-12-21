@@ -1,1 +1,1 @@
-Media Pics 1.0.0 UI matrix: wider screenshot coverage across all 12 shards
+Media Pics 1.0.0: lighter prompts shard and no tree snapshots on scroll steps
