@@ -23,8 +23,18 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild -showsdks
+      - name: Cache the generated app icons
+        uses: actions/cache@v4
+        with:
+          path: MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024*.png
+          key: mediapics-icons-${{ hashFiles('Tools/make_icon.py') }}
       - name: Draw the app icons
-        run: python3 Tools/make_icon.py
+        run: |
+          if [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-dark.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-tinted.png ]; then
+            python3 Tools/make_icon.py
+          else
+            echo "Using cached app icons"
+          fi
       - name: Pick an iPhone simulator
         id: sim
         run: |
@@ -88,8 +98,18 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild -showsdks
+      - name: Cache the generated app icons
+        uses: actions/cache@v4
+        with:
+          path: MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024*.png
+          key: mediapics-icons-${{ hashFiles('Tools/make_icon.py') }}
       - name: Draw the app icons
-        run: python3 Tools/make_icon.py
+        run: |
+          if [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-dark.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-tinted.png ]; then
+            python3 Tools/make_icon.py
+          else
+            echo "Using cached app icons"
+          fi
       - name: Build for a generic iOS device without signing
         run: |
           set -o pipefail
@@ -147,6 +167,7 @@ jobs:
     timeout-minutes: 200
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         include:
           - { shard: tour, device: any, media: "yes", content_size: "", appearance: "", tests: "MediaPicsUITests/TourTests/testAlbumsPromptAndAlbumTour" }
@@ -167,10 +188,21 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild -showsdks
+      - name: Cache the generated icons and sample photos
+        uses: actions/cache@v4
+        with:
+          path: |
+            MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024*.png
+            .ci-samples
+          key: mediapics-assets-${{ hashFiles('Tools/make_icon.py', 'Tools/make_sample_photos.py') }}
       - name: Draw the app icons and sample photos
         run: |
-          python3 Tools/make_icon.py
-          python3 Tools/make_sample_photos.py
+          if [ ! -f .ci-samples/sample_36.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-dark.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-tinted.png ]; then
+            python3 Tools/make_icon.py
+            python3 Tools/make_sample_photos.py
+          else
+            echo "Using cached icons and sample photos"
+          fi
       - name: Pick an iPhone simulator
         id: sim
         run: python3 Tools/ci_sim.py --kind "${{ matrix.device }}" --github-output
@@ -214,7 +246,7 @@ jobs:
           # A real app problem fails every attempt.
           for attempt in 1 2 3; do
             if [ "$status" -eq 0 ]; then break; fi
-            if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshot|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot|Default interruption handler attempting to dismiss alert|Neither element nor any descendant has keyboard focus" "$LOG"; then
+            if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshot|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot|Default interruption handler attempting to dismiss alert|Neither element nor any descendant has keyboard focus|Timed out while synthesizing event|Timed out trying to boot simulator|Failed to prepare device|Unable to boot device|IDELaunchReport" "$LOG"; then
               break
             fi
             echo "::notice title=Simulator stall::Shard ${{ matrix.shard }} hit a simulator stall; erasing and re-preparing the simulator, then retrying (retry $attempt of 3)."
@@ -274,10 +306,21 @@ jobs:
           npm install -g agent-device@0.22.7
           which agent-device
           agent-device --version || true
+      - name: Cache the generated icons and sample photos
+        uses: actions/cache@v4
+        with:
+          path: |
+            MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024*.png
+            .ci-samples
+          key: mediapics-assets-${{ hashFiles('Tools/make_icon.py', 'Tools/make_sample_photos.py') }}
       - name: Draw the app icons and sample photos
         run: |
-          python3 Tools/make_icon.py
-          python3 Tools/make_sample_photos.py
+          if [ ! -f .ci-samples/sample_36.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-dark.png ] || [ ! -f MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-tinted.png ]; then
+            python3 Tools/make_icon.py
+            python3 Tools/make_sample_photos.py
+          else
+            echo "Using cached icons and sample photos"
+          fi
       - name: Pick an iPhone simulator
         id: sim
         run: python3 Tools/ci_sim.py --kind any --github-output
