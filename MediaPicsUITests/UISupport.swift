@@ -10,6 +10,25 @@ struct UI {
         Thread.sleep(forTimeInterval: seconds)
     }
 
+    /// A file-name-safe form of a label, for screenshot names.
+    static func slug(_ text: String) -> String {
+        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        let allowed = CharacterSet.alphanumerics
+        var out = ""
+        var lastDash = false
+        for scalar in folded.unicodeScalars {
+            if allowed.contains(scalar) {
+                out.unicodeScalars.append(scalar)
+                lastDash = false
+            } else if !lastDash && !out.isEmpty {
+                out.append("-")
+                lastDash = true
+            }
+        }
+        while out.hasSuffix("-") { out.removeLast() }
+        return out.isEmpty ? "item" : out
+    }
+
     /// Launches the app. Most shards pass `-mediapics.plainGlass`: the opaque surface keeps
     /// busy CI simulators responsive. The tour keeps real Liquid Glass for the hero PNGs.
     static func launch(_ arguments: [String] = [], plainGlass: Bool = true) -> XCUIApplication {
