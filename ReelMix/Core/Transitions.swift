@@ -6,6 +6,7 @@ enum Transitions {
     static let canvas = CGRect(x: 0, y: 0, width: CGFloat(ReelTemplate.outputWidth), height: CGFloat(ReelTemplate.outputHeight))
     static let black = CIImage(color: CIColor(red: 0, green: 0, blue: 0)).cropped(to: canvas)
     static let white = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: canvas)
+    static let clear = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: canvas)
 
     static func frameCount(for kind: TransitionKind) -> Int {
         switch kind {
@@ -93,7 +94,9 @@ enum Transitions {
             "inputColor1": CIColor(red: 1.0, green: 0.46, blue: 0.28, alpha: 0)
         ]
         if let leak = CIFilter(name: "CIRadialGradient", parameters: parameters)?.outputImage {
-            return leak.cropped(to: canvas)
+            // A radial gradient has a finite extent bounded by its outer radius, so it is
+            // composited over a transparent full-canvas layer to always cover 1080x1920.
+            return over(leak.cropped(to: canvas), clear).cropped(to: canvas)
         }
         return CIImage(color: CIColor(red: 1.0, green: 0.80, blue: 0.44, alpha: CGFloat(0.32 * strength))).cropped(to: canvas)
     }
