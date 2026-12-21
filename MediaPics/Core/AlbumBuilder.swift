@@ -1,0 +1,112 @@
+import Foundation
+
+/// The result of one album build. The gate is checked here, at the model level, so
+/// no screen or shortcut can make an album before every photo is tagged.
+enum AlbumBuildOutcome: Sendable {
+    case blocked(String)
+    case built(album: Album, photos: [AlbumPhoto])
+}
+
+enum AlbumBuilder {
+    /// Builds a new album from plain words and the current index snapshot.
+    static func build(prompt: String,
+                      quantity: AlbumQuantity,
+                      orientation: AlbumOrientation,
+                      records: [String: AssetRecord],
+                      photoIDs: [String],
+                      featureVectors: [String: [Float]] = [:],
+                      progress: TaggingProgress,
+                      now: Date = Date(),
+                      calendar: Calendar = .current) -> AlbumBuildOutcome {
+        // Model-level gate: every photo must be tagged first.
+        if let reason = IndexGate.blockReason(total: progress.total, tagged: progress.tagged) {
+            return .blocked(reason)
+        }
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return .blocked("Type what kind of album you want first.")
+        }
+        let parse = AlbumPromptParser.parse(trimmed, now: now, calendar: calendar)
+        return build(prompt: trimmed, parse: parse, quantity: quantity, orientation: orientation, records: records, featureVectors: featureVectors, now: now, calendar: calendar)
+    }
+
+    /// Builds an album from an already parsed request. Used by remix and by the first build.
+    static func build(prompt: String,
+                      parse: AlbumPromptParse,
+                      quantity: AlbumQuantity,
+                      orientation: AlbumOrientation,
+                      records: [String: AssetRecord],
+                      featureVectors: [String: [Float]] = [:],
+                      now: Date = Date(),
+                      calendar: Calendar = .current) -> AlbumBuildOutcome {
+        let rules = AlbumRules(parse: parse, quantity: quantity, orientation: orientation)
+        let candidates = Array(records.values).filter { AlbumSelector.isPhotoOnly($0) }
+        let result = AlbumSelector.select(records: candidates, rules: rules, featureVectors: featureVectors)
+        let name = AlbumSelector.albumName(for: parse, orientation: orientation, now: now, calendar: calendar)
+        let liveIDs = result.photos.map(\.id).filter { records[$0] != nil }
+        let album = Album(
+            id: UUID().uuidString,
+            name: name,
+            prompt: prompt,
+            quantityLower: quantity.lower,
+            quantityUpper: quantity.upper,
+            orientation: orientation,
+            assetIDs: liveIDs,
+            coverID: AlbumSelector.coverID(for: result.photos, parse: parse),
+            targetCount: result.targetCount,
+            fallbackLine: result.fallbackLine,
+            understoodLine: understoodLine(parse: parse, quantity: quantity, orientation: orientation),
+            createdAt: now,
+            updatedAt: now,
+            remixCount: 0
+        )
+        return .built(album: album, photos: result.photos)
+    }
+
+    /// Remixes an existing album with a new prompt, keeping its identity.
+    static func remix(album: Album,
+                      prompt: String,
+                      quantity: AlbumQuantity,
+                      orientation: AlbumOrientation,
+                      records: [String: AssetRecord],
+                      photoIDs: [String],
+                      featureVectors: [String: [Float]] = [:],
+                      progress: TaggingProgress,
+                      now: Date = Date(),
+                      calendar: Calendar = .current) -> AlbumBuildOutcome {
+        if let reason = IndexGate.blockReason(total: progress.total, tagged: progress.tagged) {
+            return .blocked(reason)
+        }
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return .blocked("Type what kind of album you want first.")
+        }
+        let parse = AlbumPromptParser.parse(trimmed, now: now, calendar: calendar)
+        switch build(prompt: trimmed, parse: parse, quantity: quantity, orientation: orientation, records: records, featureVectors: featureVectors, now: now, calendar: calendar) {
+        case .blocked(let reason):
+            return .blocked(reason)
+        case .built(let fresh, let photos):
+            var updated = album
+            updated.name = fresh.name
+            updated.prompt = fresh.prompt
+            updated.quantityLower = fresh.quantityLower
+            updated.quantityUpper = fresh.quantityUpper
+            updated.orientation = fresh.orientation
+            updated.assetIDs = fresh.assetIDs
+            updated.coverID = fresh.coverID
+            updated.targetCount = fresh.targetCount
+            updated.fallbackLine = fresh.fallbackLine
+            updated.understoodLine = fresh.understoodLine
+            updated.updatedAt = now
+            updated.remixCount += 1
+            return .built(album: updated, photos: photos)
+        }
+    }
+
+    static func understoodLine(parse: AlbumPromptParse, quantity: AlbumQuantity, orientation: AlbumOrientation) -> String {
+        var copy = parse
+        copy.quantity = quantity
+        copy.orientation = orientation
+        return copy.understoodLine
+    }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Drives ReelMix with Callstack's agent-device CLI on a booted iOS simulator.
+# Drives MediaPics with Callstack's agent-device CLI on a booted iOS simulator.
 #
 # Usage:
 #   agent_device_drive.sh prepare <udid>
@@ -93,7 +93,7 @@ drive() {
   log "Driving $BUNDLE on $UDID with $CLI"
   "$CLI" --version >> "$LOG" 2>&1 || true
   # Install the app this job built so agent-device and the simctl fallback can open it.
-  local app="build-agent/Build/Products/Debug-iphonesimulator/ReelMix.app"
+  local app="build-agent/Build/Products/Debug-iphonesimulator/MediaPics.app"
   if [ -d "$app" ]; then
     xcrun simctl install "$UDID" "$app" >> "$LOG" 2>&1 || true
   fi
@@ -106,7 +106,7 @@ drive() {
   sleep 5
   shot "home-first-run"
 
-  if attempt "press Allow Photo Access" press 'label="Allow Photo Access"'; then
+  if attempt "press Allow Full Access" press 'label="Allow Full Access"'; then
     sleep 2
     shot "permission-alert"
     ad alert get >> "$LOG" 2>&1 || true
@@ -115,38 +115,53 @@ drive() {
     sleep 2
     shot "after-allow"
   else
-    log "Allow Photo Access was not pressed; the flow continues with the current screen"
+    log "Allow Full Access was not pressed; the flow continues with the current screen"
   fi
 
   # The snapshot tiers are slow on a loaded runner, so the wait is short and takes few shots.
   local waited=0 ready=0
   while [ "$waited" -lt 18 ]; do
     refresh
-    if has "photos ready" || has "No photos in your library"; then
+    if has "All photos tagged" || has "0 of 0 photos tagged"; then
       ready=1
       break
     fi
     if [ "$waited" -eq 0 ]; then
-      shot "waiting-for-scan"
+      shot "waiting-for-tagging"
     fi
     sleep 5
     waited=$((waited + 1))
   done
   log "Library ready: $ready (waited about $((waited * 5)) s)"
-  shot "home-library"
+  shot "gallery"
+
+  attempt "quantity chip 30-50 photos" press 'label="30-50 photos"' || true
+  sleep 1
+  shot "quantity-30-50"
+  attempt "orientation chip Portrait" press 'label="Portrait"' || true
+  sleep 1
+  shot "orientation-portrait"
+  attempt "orientation chip Any" press 'label="Any"' || true
+  sleep 1
+  shot "orientation-any"
 
   local tab
-  for tab in Templates Reels Settings; do
+  for tab in Settings; do
     attempt "tab $tab" press "label=\"$tab\"" || true
     sleep 2
     shot "tab-$(echo "$tab" | tr '[:upper:]' '[:lower:]')"
   done
-  attempt "tab Library" press 'label="Library"' || true
+  attempt "press Photo tags" press 'label="Photo tags"' || true
   sleep 2
-  if attempt "press Make a reel" press 'label="Make a reel"'; then
-    sleep 3
-    shot "make-sheet"
-  fi
+  shot "photo-tags"
+  attempt "press Done" press 'label="Done"' || true
+  sleep 1
+  attempt "tab Albums" press 'label="Albums"' || true
+  sleep 2
+  shot "gallery-again"
+  attempt "press AI album" press 'label="AI album"' || true
+  sleep 3
+  shot "after-ai-album"
 }
 
 finish() {

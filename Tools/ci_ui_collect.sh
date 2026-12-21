@@ -6,7 +6,7 @@ UDID="$1"
 SHARD="$2"
 OUTCOME="${3:-unknown}"
 OUT="ui-evidence/$SHARD"
-python3 Tools/ui_evidence.py collect --udid "$UDID" --out "$OUT" --shard "$SHARD" || echo "Evidence collection did not find a ReelMixEvidence folder"
+python3 Tools/ui_evidence.py collect --udid "$UDID" --out "$OUT" --shard "$SHARD" || echo "Evidence collection did not find a MediaPicsEvidence folder"
 mkdir -p "$OUT"
 echo "$OUTCOME" > "$OUT/status.txt"
 python3 Tools/ui_evidence.py analyze --dir "$OUT" --out "$OUT/analysis.md" || true

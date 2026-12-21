@@ -10,9 +10,9 @@ xcuserdata/
 *.log
 .ci-samples/
 .ref/
-ReelMix/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
-ReelMix/Assets.xcassets/AppIcon.appiconset/AppIcon1024-dark.png
-ReelMix/Assets.xcassets/AppIcon.appiconset/AppIcon1024-tinted.png
+MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-dark.png
+MediaPics/Assets.xcassets/AppIcon.appiconset/AppIcon1024-tinted.png
 ui-evidence/
 contact-sheets/
 all/

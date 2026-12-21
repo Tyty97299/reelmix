@@ -1,6 +1,45 @@
 # Changelog
 
-All notable changes to ReelMix. Builds are unsigned IPAs on the GitHub releases page.
+All notable changes to Media Pics (and, before it, ReelMix). Builds are unsigned IPAs on the GitHub releases page.
+
+## 1.0.0 (build 1) - 2026-12-21 - Media Pics
+
+Media Pics replaces ReelMix. This is a photos-only album app. The bundle identifier stays `com.tyty97299.reelmix`, so the new build upgrades ReelMix on the iPhone. ReelMix v1.4.0 was not published.
+
+### New app
+
+- **Rename**: the app, project, scheme, targets, folders, icon and documentation are Media Pics. IPA file: `MediaPics_v1.0.0.ipa`, release tag `v1.0.0`, version 1.0.0 build 1. `CHANGELOG.md` stays at the repository root.
+- **Removed**: every reel and video editing part: reels, saved reels, video editing, the editor, templates, template previews, music and beats, transitions, Ken Burns motion, speed ramps, colour matching for video, titles, audio import, ending collage, export, and the templates UI test that failed in CI run 50779177508.
+- **Photo-only index**: the tagger scans photos only and skips videos and screen recordings. Every photo gets real Vision tags: subject, people count, place, date, time of day, season, weather look, colours, mood, sharpness, exposure, stored orientation and duplicate fingerprint.
+
+### Albums from a prompt
+
+- **Prompt parsing** (`AlbumPromptParser`): reads the count or count range (for example 30-50), dates (year, month, season, this or last month or week), places (offline gazetteer and "trip to ..." phrases), people (only people, selfies, group photos, no people, no faces), subjects (beach, food, pets, dogs, cats, night, city, travel, landscape, nature, mountains, sunset, architecture, minimal, action) and mood (calm, warm, energetic, moody, playful, romantic).
+- **Selection** (`AlbumSelector`, `AlbumBuilder`): picks real photos with on-device rules plus Apple Intelligence when available. Filters by each photo's stored orientation and by the count: a single count picks exactly that many, a range picks up to the upper bound, and fewer matches than the lower bound give the closest set with one plain line that says why. Videos, screen recordings, screenshots, documents and utility images never enter an album.
+- **Album name, cover and story order**: named from the prompt (year, month, season, place, mood, subject or a "called ..." name), cover is the best-scoring photo, story order is chronological for date recaps and otherwise a strong opener, varied neighbours and a warm or calm closing photo.
+- **Live albums** (`AlbumStore`): an album stores the prompt, count, orientation and photo IDs only. The gallery card, album grid and viewer resolve the IDs against the live index, so albums never copy photos. Rename, delete and remix with a new prompt keep the album's identity.
+
+### Indexing gate and time estimate
+
+- **Gate** (`IndexGate`): the AI album button stays disabled until every photo is tagged. The reason line gives the real counts ("1,204 of 3,500 photos tagged"). The same guard runs in `AlbumBuilder` and `AlbumBuilder.remix`, so no screen can bypass it.
+- **Progress and time left** (`TaggingProgress`, `TaggingSpeedEstimator`): the app measures the real tagging speed, keeps it for the next launch, and shows the time left from that speed only ("About 20 min left").
+- **Resume**: the tagger saves every photo, resumes by itself on launch and on return to the foreground, and survives a memory warning (stops cleanly, then resumes by itself). Background processing is kept.
+
+### Screens and style
+
+- **Albums gallery**: tagging progress card, prompt box with the QUANTITY and ORIENTATION controls next to it, the gated AI album button, and the album cards.
+- **Album grid**: header with prompt, understood line, count, orientation and remix count; optional one-line "closest set" note; story-order grid with numbered photos.
+- **Full-screen viewer**: swipe through the story, position line, reason line and date.
+- **Rename, delete, remix**: rename sheet, delete confirmation, remix sheet with a new prompt and controls.
+- **Settings**: Apple Intelligence and cloud model status, appearance, library and index card, privacy, photo tags browser and photo detail with re-index, about.
+- **Liquid Glass** everywhere through the shared `glassPanel` and `GlassChip` styles.
+
+### Tests and CI
+
+- **Unit tests**: `PromptParsingTests`, `CountRuleTests`, `IndexGateTests`, `TimeEstimateTests` and `TaggingTests`.
+- **UI matrix**: 12 XCUITest shards (tour, prompts, albums, viewer, gate, dark, small, large, bigtext, perm, empty, tags) covering every screen, button, chip, sheet and input state, 500 to 10,000 screenshots.
+- **CI**: build job produces `MediaPics_v1.0.0.ipa` (version 1.0.0, build 1, bundle identifier `com.tyty97299.reelmix`, display name "Media Pics"); the release job publishes tag `v1.0.0` with the IPA, UI test report, contact sheets, hero screenshots and evidence archive.
+- **Docs**: `docs/CI-FAILURES-2026-12-21e.md` merged into `docs/CI-FAILURES.md` and deleted; `README.md` and `docs/UI-TEST-REVIEW.md` updated.
 
 ## 1.4.0 (build 5) - 2026-12-21
 

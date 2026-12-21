@@ -91,9 +91,9 @@ def main():
         if chosen is None:
             runtime_id = newest_runtime()
             if runtime_id:
-                udid = create_device("ReelMix-Small", ["iPhone SE (3rd generation)", "iPhone 16e", "iPhone 17e", "iPhone 16"], runtime_id)
+                udid = create_device("MediaPics-Small", ["iPhone SE (3rd generation)", "iPhone 16e", "iPhone 17e", "iPhone 16"], runtime_id)
                 if udid:
-                    chosen = {"runtime": newest, "name": "ReelMix-Small", "udid": udid, "state": ""}
+                    chosen = {"runtime": newest, "name": "MediaPics-Small", "udid": udid, "state": ""}
                 else:
                     print("NOTE: could not create a small simulator; using the default iPhone")
     elif args.kind == "large":
@@ -104,9 +104,9 @@ def main():
         if chosen is None:
             runtime_id = newest_runtime()
             if runtime_id:
-                udid = create_device("ReelMix-Large", ["iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone Air"], runtime_id)
+                udid = create_device("MediaPics-Large", ["iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone Air"], runtime_id)
                 if udid:
-                    chosen = {"runtime": newest, "name": "ReelMix-Large", "udid": udid, "state": ""}
+                    chosen = {"runtime": newest, "name": "MediaPics-Large", "udid": udid, "state": ""}
                 else:
                     print("NOTE: could not create a large simulator; using the default iPhone")
 

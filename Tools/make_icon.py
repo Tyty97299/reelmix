@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the ReelMix app icon, with no dependencies. Writes AppIcon1024*.png."""
+"""Draws the Media Pics app icon, with no dependencies. Writes AppIcon1024*.png."""
 import math
 import os
 import struct
@@ -7,7 +7,7 @@ import zlib
 
 SIZE = 1024
 ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                         "..", "ReelMix", "Assets.xcassets", "AppIcon.appiconset")
+                         "..", "MediaPics", "Assets.xcassets", "AppIcon.appiconset")
 
 
 def smoothstep(edge0, edge1, x):
@@ -115,10 +115,15 @@ def shade(x, y, palette):
         inner, _, _ = rounded_box_mask(x, y, cx, cy, hw - 7.0, hh - 7.0, max(1.0, radius - 7.0), angle)
         colour = over(colour, rim_rgb, rim_alpha * min(1.0, max(0.0, edge - inner) * 1.15))
         if key == "front":
-            tri = triangle_mask(lx, ly, -48.0, -70.0, -48.0, 70.0, 84.0, 0.0)
-            if tri > 0.0:
-                t = max(0.0, min(1.0, (lx + 50.0) / 140.0))
-                colour = over(colour, mix(palette["play"][0], palette["play"][1], t), tri * 0.98)
+            # A photo card: a sun and two mountains instead of the old play symbol.
+            sun = math.hypot(lx - 52.0, ly + 86.0)
+            sun_mask = 1.0 - smoothstep(24.0, 28.0, sun)
+            colour = over(colour, palette["play"][0], sun_mask * 0.95)
+            for tri in (triangle_mask(lx, ly, -136.0, 132.0, -48.0, 18.0, 44.0, 132.0),
+                        triangle_mask(lx, ly, -18.0, 132.0, 58.0, 42.0, 136.0, 132.0)):
+                if tri > 0.0:
+                    t = max(0.0, min(1.0, (ly + 132.0) / 264.0))
+                    colour = over(colour, mix(palette["play"][0], palette["play"][1], t), tri * 0.95)
     return tuple(int(round(max(0.0, min(255.0, channel)))) for channel in colour)
 
 
