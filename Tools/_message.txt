@@ -1,1 +1,1 @@
-Media Pics 1.0.0: exact count rule, UI.slug helper, log run 50870770086
+Media Pics 1.0.0 UI matrix: wider screenshot coverage across all 12 shards
