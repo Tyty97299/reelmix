@@ -1,0 +1,1 @@
+Merge CI-FAILURES-2026-12-20.md rows into docs/CI-FAILURES.md and retire the section file
