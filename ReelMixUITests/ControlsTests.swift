@@ -75,6 +75,20 @@ final class ControlsTests: XCTestCase {
             ev.shot("home-after-appearance", app: app)
             _ = UI.tab(app, "Settings")
             UI.sleep(0.8)
+            // v1.4.0 Settings: the Editing card sits below the library card.
+            var editingShown = false
+            for _ in 0..<9 {
+                let title = app.staticTexts["Editing"].firstMatch
+                if title.exists && title.isHittable { editingShown = true; break }
+                UI.dragUp(app, fraction: 0.34)
+                UI.sleep(0.3)
+            }
+            if !editingShown {
+                let title = app.staticTexts["Editing"].firstMatch
+                editingShown = title.exists
+            }
+            ev.note("Settings Editing card on screen: \(editingShown)")
+            ev.shot("settings-editing-card", app: app)
             var scrolled = false
             if let hit = UI.scrollToButton(app, labels: ["Rebuild index"]) {
                 ev.shot("settings-bottom", app: app)

@@ -1,3 +1,18 @@
+## Round 35 (v1.4.0)
+
+Tested build: ReelMix 1.4.0 (build 5), 14 XCUITest shards on iPhone simulators (macOS 26 runners, Xcode 26.6, iOS 26.5): regular, large, small (SE class), dark, bigtext, denied, empty, tour, all templates, prompt and make, editor, export, controls, and the coverage sweep. Each shard runs with `-reelmix.plainGlass` (the `UI.launch` default for every shard except the tour) unless the tour needs the full glass, and every shard keeps the longer waits and the erase-then-retry loop, so a simulator stall retries the shard instead of failing the build.
+
+What the UI run covers for v1.4.0:
+
+- Editor shard: the new "Arrangement A/B" card (chips "A · current" and "B · alternate", order line, "Use arrangement B"), applying arrangement B and the "Preview needs update" state after it. At the end of the shard it reopens the saved reel, scrolls to the "Music and beat" card with the "Import audio from Files" buttons, opens the Files picker and cancels it. Reason lines in the shot strip show the beat position ("cut N, beat M").
+- Template shards (tour, all templates, dark): template cards show the live preview player once the short rendered clip is ready, with the static art and "Preview loading" badge while it renders.
+- Settings (tour, dark, controls): the new "Editing" card listing the beat grid, still-image motion, speed ramps, colour, titles, transitions, ending and A/B rules. The controls shard scrolls to the card and takes `settings-editing-card`; the tour and dark shards also pass over it while scrolling Settings.
+- Shot editor, export and saved reels: unchanged flows still pass (framing, zoom, captions, swap, add and remove a shot, rebuild with words, update preview, save to Photos, share sheet, reopen).
+
+Harness notes added in this round:
+
+- Round 35: `UI.scrollToButton` reaches the new Arrangement A/B and Music cards wherever the extra card puts them; the Files picker check is non-fatal (recorded as a note if the picker button is not reachable) so a picker label change cannot fail a shard.
+
 Tested build: ReelMix 1.2.0 (build 3), iPhone simulators on macOS 26 runners with Xcode 26.6 and iOS 26.5. Shards cover a regular iPhone (iPhone 17 Pro), a large iPhone, a small iPhone (SE class), large accessibility text, dark mode, denied and empty photo library, and every tab, template, prompt, editor control, shot editor control, saved reel and export. Every step saves a screenshot and an accessibility tree; the exact totals are in `UI-TEST-SUMMARY.json`.
 
 ## App bugs found by the test and fixed in 1.2.0

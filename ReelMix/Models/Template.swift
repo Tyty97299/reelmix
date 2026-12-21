@@ -2,7 +2,7 @@ import Foundation
 
 /// Motion applied to a photo inside its shot.
 enum MotionKind: String, Codable, CaseIterable, Sendable {
-    case zoomIn, zoomOut, panLeft, panRight, kenBurns
+    case zoomIn, zoomOut, panLeft, panRight, kenBurns, kenBurnsOut, still
 
     var label: String {
         switch self {
@@ -10,14 +10,16 @@ enum MotionKind: String, Codable, CaseIterable, Sendable {
         case .zoomOut: "Slow zoom out"
         case .panLeft: "Pan left"
         case .panRight: "Pan right"
-        case .kenBurns: "Ken Burns on focus"
+        case .kenBurns: "Gentle Ken Burns push"
+        case .kenBurnsOut: "Gentle Ken Burns pull"
+        case .still: "No added motion (motion clip)"
         }
     }
 }
 
 /// How one shot hands over to the next.
 enum TransitionKind: String, Codable, CaseIterable, Sendable {
-    case cut, flash, whipPan, slide, zoomPunch, matchCut
+    case cut, flash, whipPan, slide, zoomPunch, matchCut, lightLeak, zoomBlur
 
     var label: String {
         switch self {
@@ -27,6 +29,8 @@ enum TransitionKind: String, Codable, CaseIterable, Sendable {
         case .slide: "Slide"
         case .zoomPunch: "Zoom punch"
         case .matchCut: "Match cut"
+        case .lightLeak: "Light leak"
+        case .zoomBlur: "Zoom blur"
         }
     }
 }

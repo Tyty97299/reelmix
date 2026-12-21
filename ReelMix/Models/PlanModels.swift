@@ -179,6 +179,12 @@ struct ReelShot: Codable, Hashable, Identifiable, Sendable {
     var reason: String
     var selectedLabels: [String] = []
     var isUserPicked: Bool = false
+    /// Beat position where this shot starts, in beats from the first beat (v1.4.0). Optional so older plans decode.
+    var beatStart: Double? = nil
+    /// Length of this shot in beats (whole or half beats, v1.4.0).
+    var beatLength: Double? = nil
+    /// A short speed ramp on an action burst (v1.4.0). Optional so older plans decode.
+    var speedRamp: SpeedRamp? = nil
 }
 
 struct ReelPlan: Codable, Hashable, Sendable {

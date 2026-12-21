@@ -9,8 +9,31 @@ struct MusicSettings: Codable, Hashable, Sendable {
     var spotifyID: String? = nil
     var bpm: Double? = nil
     var source: String = "template grid"
+    // MARK: v1.4.0 audio import (all optional so older reels still decode)
+    /// File name of the user's own track imported from Files.
+    var audioFileName: String? = nil
+    /// File name of the user's own voice memo imported from Files.
+    var voiceFileName: String? = nil
+    var voiceDuration: Double? = nil
+    var audioDuration: Double? = nil
+    /// "voice memo" or "track".
+    var audioKind: String? = nil
+    /// Time of the first beat in the imported audio, in seconds.
+    var firstBeat: Double? = nil
+    /// Fade in and fade out lengths for the audio plan, in seconds.
+    var fadeIn: Double? = nil
+    var fadeOut: Double? = nil
+    /// True when the music is ducked while the voice memo plays.
+    var duckUnderVoice: Bool? = nil
+    var musicLevel: Double? = nil
+    var duckedLevel: Double? = nil
+    /// Detected tempo confidence of the imported audio, 0...1.
+    var audioConfidence: Double? = nil
 
-    var isEmpty: Bool { linkOrTrack.isEmpty && trackName.isEmpty && bpm == nil }
+    var isEmpty: Bool { linkOrTrack.isEmpty && trackName.isEmpty && bpm == nil && audioFileName == nil && voiceFileName == nil }
+
+    /// True when the user imported their own audio file from Files.
+    var hasImportedAudio: Bool { audioFileName != nil || voiceFileName != nil }
 
     /// The plain line shown in the Editor and the saved reel.
     var summaryLine: String {
@@ -18,6 +41,7 @@ struct MusicSettings: Codable, Hashable, Sendable {
         if let bpm, bpm > 0 { parts.append("\(Int(bpm.rounded())) BPM") }
         parts.append(source)
         if !trackName.isEmpty { parts.append(trackName) }
+        if let audioFileName { parts.append("imported audio \(audioFileName)") }
         return parts.joined(separator: " · ")
     }
 }

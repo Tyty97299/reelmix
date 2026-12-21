@@ -1,7 +1,7 @@
 import Foundation
 
 /// The result of ordering picked photos into a story: photos in final order and their slot lengths.
-struct Arrangement: Sendable {
+struct Arrangement: Hashable, Sendable {
     var photos: [SelectedPhoto]
     var durations: [Double]
     var openingID: String?
@@ -87,6 +87,26 @@ enum Arranger {
                            openingID: ordered.first?.id,
                            bestID: best.id,
                            closingID: closingID ?? ordered.last?.id)
+    }
+
+    /// Arrangement B for the A/B toggle: the same photos with their shot lengths in the
+    /// opposite order, so the warm closer opens the reel and the strong opener closes it.
+    /// Neighbours stay the same pairs (only flipped), so near-duplicates are still not adjacent.
+    static func alternate(photos: [SelectedPhoto],
+                          records: [String: AssetRecord],
+                          vectors: [String: [Float]],
+                          template: ReelTemplate,
+                          meanSeconds: Double? = nil,
+                          calendar: Calendar = .current) -> Arrangement {
+        let first = arrange(photos: photos, records: records, vectors: vectors, template: template, meanSeconds: meanSeconds, calendar: calendar)
+        guard first.photos.count > 1 else { return first }
+        let reversedPhotos = Array(first.photos.reversed())
+        let reversedDurations = Array(first.durations.reversed())
+        return Arrangement(photos: reversedPhotos,
+                           durations: reversedDurations,
+                           openingID: reversedPhotos.first?.id,
+                           bestID: first.bestID,
+                           closingID: reversedPhotos.last?.id)
     }
 
     // MARK: - Scores

@@ -56,6 +56,26 @@ enum ReelRenderer {
         return ReelSchedule(shotStarts: starts, shotFrames: frames, endStart: cursor, endFrames: endFrames, totalFrames: cursor + endFrames)
     }
 
+    /// Ending-local frame of the final beat before the hold starts, taken from the reel's beat grid.
+    /// The ending collage lands its last tile on this beat (v1.4.0).
+    static func lastBeatFrameInEnding(plan: ReelPlan, template: ReelTemplate, schedule: ReelSchedule, fps: Int) -> Int? {
+        let bpm = plan.music?.bpm ?? template.beatBPM
+        guard bpm > 0, fps > 0 else { return nil }
+        let firstBeat = plan.music?.firstBeat ?? 0
+        let beatSeconds = 60.0 / bpm
+        let endingStart = Double(schedule.endStart) / Double(fps)
+        let hold = max(6, Int((Double(schedule.endFrames) * 0.26).rounded()))
+        let holdStart = schedule.endFrames - hold
+        guard holdStart > 0 else { return nil }
+        let maxTime = endingStart + Double(holdStart) / Double(fps)
+        let steps = floor((maxTime - firstBeat) / beatSeconds + 0.0001)
+        guard steps >= 0 else { return nil }
+        let beatTime = firstBeat + steps * beatSeconds
+        let local = Int(((beatTime - endingStart) * Double(fps)).rounded())
+        guard local >= 6 else { return nil }
+        return min(local, holdStart)
+    }
+
     static func render(plan: ReelPlan,
                        records: [String: AssetRecord],
                        outputURL: URL,
@@ -76,9 +96,13 @@ enum ReelRenderer {
         }
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
-        let hookOverlay = plan.hookText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : TextOverlayRenderer.hookOverlay(text: plan.hookText, style: plan.captionStyle)
-        // Layered multi-photo ending: photo tiles pop in one after another, the caption fades in, the last frame holds.
-        let endingRecipe = EndingRecipe.make(design: template.endingDesign, shotCount: plan.shots.count, endFrames: schedule.endFrames)
+        let hookOverlay = plan.hookText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : TextOverlayRenderer.hookOverlay(text: plan.hookText, style: plan.captionStyle, look: template.look)
+        // Layered multi-photo ending: photo tiles pop in one after another, the last tile lands on
+        // the final beat, the caption fades in, the last frame holds.
+        let endingLastBeat = lastBeatFrameInEnding(plan: plan, template: template, schedule: schedule, fps: fps)
+        let endingRecipe = EndingRecipe.make(design: template.endingDesign, shotCount: plan.shots.count, endFrames: schedule.endFrames, lastBeatFrame: endingLastBeat)
+        // Colour match: one small exposure and white balance correction per shot so neighbours do not flicker.
+        let colourAdjustments = ColourMatcher.adjustments(records: plan.shots.map { records[$0.assetID] }, look: template.look)
         let endTextLayer: CIImage? = TextOverlayRenderer.endTextOverlay(plan: plan, template: template)?.ciImage.cropped(to: Transitions.canvas)
         var endingTiles: [EndingTileSource] = []
         var endingBackground: CIImage? = nil
@@ -107,7 +131,8 @@ enum ReelRenderer {
             } else {
                 missingImages += 1
             }
-            let prepared = ShotComposer.prepare(index: index, shot: shot, template: template, source: source, imageAspect: aspect, record: record, captionStyle: plan.captionStyle)
+            let colour = colourAdjustments.indices.contains(index) ? colourAdjustments[index] : ColourAdjustment.neutral
+            let prepared = ShotComposer.prepare(index: index, shot: shot, template: template, source: source, imageAspect: aspect, record: record, captionStyle: plan.captionStyle, colour: colour)
             preparedCache[index] = prepared
             return prepared
         }

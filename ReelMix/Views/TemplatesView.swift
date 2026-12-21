@@ -1,7 +1,45 @@
 import SwiftUI
+import Combine
+
+/// Renders and caches the short real preview clip of every template, one after another, on a
+/// background thread so the Templates list stays responsive.
+@MainActor
+final class TemplatePreviewStore: ObservableObject {
+    static let shared = TemplatePreviewStore()
+    @Published private(set) var urls: [String: URL] = [:]
+    @Published private(set) var rendering: Set<String> = []
+
+    func url(for template: ReelTemplate) -> URL? { urls[template.id] }
+    func isRendering(_ template: ReelTemplate) -> Bool { rendering.contains(template.id) }
+
+    /// Starts rendering every preview that is not ready yet. Safe to call on every appear.
+    func prepareAll() {
+        var pending: [ReelTemplate] = []
+        for template in TemplateLibrary.all {
+            if urls[template.id] != nil || rendering.contains(template.id) { continue }
+            if let cached = TemplatePreviewStudio.cachedURL(for: template) {
+                urls[template.id] = cached
+            } else {
+                rendering.insert(template.id)
+                pending.append(template)
+            }
+        }
+        guard !pending.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            for template in pending {
+                let url = TemplatePreviewStudio.render(template: template)
+                await MainActor.run {
+                    self.rendering.remove(template.id)
+                    if let url { self.urls[template.id] = url }
+                }
+            }
+        }
+    }
+}
 
 struct TemplatesView: View {
     @EnvironmentObject private var model: AppModel
+    @StateObject private var previews = TemplatePreviewStore.shared
 
     var body: some View {
         ScrollView {
@@ -10,14 +48,16 @@ struct TemplatesView: View {
                     Text("Templates")
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundStyle(Theme.textPrimary)
-                    Text("Twelve ready-made recipes, including Slow Living and City Beat. Every reel renders at 1080×1920, 30 fps, H.264 and silent.")
+                    Text("Twelve ready-made recipes, including Slow Living and City Beat. Every card plays a short real preview of its own grade, title, push-in and zoom blur. Every reel renders at 1080×1920, 30 fps, H.264 and silent.")
                         .font(Theme.TypeScale.secondary)
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 LazyVStack(spacing: Theme.Space.medium) {
                     ForEach(TemplateLibrary.all) { template in
-                        TemplateCard(template: template) {
+                        TemplateCard(template: template,
+                                     previewURL: previews.url(for: template),
+                                     isRendering: previews.isRendering(template)) {
                             model.openMake(prefill: template.name)
                         }
                     }
@@ -31,20 +71,44 @@ struct TemplatesView: View {
         }
         .scrollIndicators(.hidden)
         .background(Theme.softBackground.ignoresSafeArea())
+        .task { previews.prepareAll() }
     }
 }
 
 struct TemplateCard: View {
     let template: ReelTemplate
+    let previewURL: URL?
+    let isRendering: Bool
     let action: () -> Void
 
     var body: some View {
         HapticButton(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                TemplatePreviewArt(template: template)
+                ZStack(alignment: .topLeading) {
+                    Group {
+                        if let previewURL {
+                            LoopingPlayerView(url: previewURL)
+                                .allowsHitTesting(false)
+                        } else {
+                            TemplatePreviewArt(template: template)
+                        }
+                    }
                     .frame(height: 164)
                     .frame(maxWidth: .infinity)
                     .clipped()
+                    HStack(spacing: 4) {
+                        Image(systemName: previewURL == nil ? "sparkles.rectangle.stack" : "play.fill")
+                        Text(previewURL == nil ? (isRendering ? "Rendering preview" : "Preview") : "Live preview")
+                    }
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(0.8)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.black.opacity(0.42)))
+                    .padding(Theme.Space.small)
+                    .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: Theme.Space.tight) {
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Space.tight) {
                         Text(template.name)
@@ -77,7 +141,7 @@ struct TemplateCard: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         }
-        .accessibilityLabel("\(template.name). \(template.bestFor). \(template.shotCount) shots, \(FormatText.duration(template.defaultDuration)).")
+        .accessibilityLabel("\(template.name). \(template.bestFor). \(template.shotCount) shots, \(FormatText.duration(template.defaultDuration)). Shows a short real preview.")
     }
 
     private var energyWord: String {
@@ -87,7 +151,7 @@ struct TemplateCard: View {
     }
 }
 
-/// Decorative preview built from the template's own palette. It is an illustration, not fake footage.
+/// Decorative preview built from the template's own palette, shown until the real preview clip is ready.
 struct TemplatePreviewArt: View {
     let template: ReelTemplate
 

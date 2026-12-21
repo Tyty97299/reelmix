@@ -15,6 +15,8 @@ enum Transitions {
         case .whipPan: return 7
         case .zoomPunch: return 6
         case .matchCut: return 6
+        case .lightLeak: return 8
+        case .zoomBlur: return 7
         }
     }
 
@@ -60,7 +62,44 @@ enum Transitions {
             let outImage = scaleAboutCenter(a, outScale)
             let inImage = scaleAboutCenter(b, inScale)
             return dissolve(outImage, inImage, t: p)
+        case .zoomBlur:
+            // Fast push into the next shot: both frames zoom and blur, strongest in the middle.
+            let outScale: CGFloat = 1 + 0.34 * CGFloat(p)
+            let inScale: CGFloat = 0.84 + 0.16 * CGFloat(p)
+            let blur = max(0.1, 46 * sin(Double.pi * p))
+            let center = CIVector(x: canvas.midX, y: canvas.midY)
+            let outImage = scaleAboutCenter(a, outScale).clampedToExtent()
+                .applyingFilter("CIZoomBlur", parameters: [kCIInputCenterKey: center, kCIInputAmountKey: blur])
+                .cropped(to: canvas)
+            let inImage = scaleAboutCenter(b, inScale).clampedToExtent()
+                .applyingFilter("CIZoomBlur", parameters: [kCIInputCenterKey: center, kCIInputAmountKey: blur])
+                .cropped(to: canvas)
+            let eased = p * p * (3 - 2 * p)
+            return dissolve(outImage, inImage, t: eased)
+        case .lightLeak:
+            // A warm sweep of light crosses the frame while one shot dissolves into the next.
+            let eased = p * p * (3 - 2 * p)
+            let base = dissolve(a, b, t: eased)
+            return over(lightLeakLayer(progress: p), base).cropped(to: canvas)
         }
+    }
+
+    /// Warm orange light sweep used by the light leak transition, strongest in the middle.
+    static func lightLeakLayer(progress: Double) -> CIImage {
+        let p = max(0, min(1, progress))
+        let strength = sin(Double.pi * p)
+        let centerX = canvas.width * CGFloat(0.06 + 0.88 * p)
+        let parameters: [String: Any] = [
+            "inputCenter": CIVector(x: centerX, y: canvas.midY),
+            "inputRadius0": 30,
+            "inputRadius1": 780,
+            "inputColor0": CIColor(red: 1.0, green: 0.80, blue: 0.44, alpha: CGFloat(0.72 * strength)),
+            "inputColor1": CIColor(red: 1.0, green: 0.46, blue: 0.28, alpha: 0)
+        ]
+        if let leak = CIFilter(name: "CIRadialGradient", parameters: parameters)?.outputImage {
+            return leak.cropped(to: canvas)
+        }
+        return CIImage(color: CIColor(red: 1.0, green: 0.80, blue: 0.44, alpha: CGFloat(0.32 * strength))).cropped(to: canvas)
     }
 
     static func scaleAboutCenter(_ image: CIImage, _ scale: CGFloat) -> CIImage {

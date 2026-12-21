@@ -134,6 +134,12 @@ struct AddShotView: View {
                             selectedLabels: Array(alt.record.labels.prefix(4)),
                             isUserPicked: true)
         plan.shots.append(shot)
+        if let timing = BeatGrid.quantize(durations: plan.shots.map { $0.duration }, bpm: plan.music?.bpm ?? template.beatBPM, firstBeat: plan.music?.firstBeat ?? 0),
+           timing.durationsSeconds.count == plan.shots.count {
+            let newDurations = timing.durationsSeconds
+            for i in plan.shots.indices { plan.shots[i].duration = newDurations[i] }
+        }
+        PlanBuilder.applyBeatTiming(to: &plan, records: model.records)
         PlanBuilder.refreshYearRecap(&plan, recordsByID: model.records)
         onChanged()
         dismiss()
