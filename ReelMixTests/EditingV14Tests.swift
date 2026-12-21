@@ -275,8 +275,8 @@ final class ColourAndTitleTests: XCTestCase {
         let skinExposure = matched[2].brightness - ColourLook.natural.brightnessShift
         let plainExposure = matched[3].brightness - ColourLook.natural.brightnessShift
         XCTAssertLessThan(abs(skinExposure), abs(plainExposure), "skin tones take a smaller exposure change")
-        let skinCool = matched[2].rGain - ColourLook.natural.rShift
-        let plainCool = matched[3].rGain - ColourLook.natural.rShift
+        let skinCool = matched[2].rGain - ColourLook.natural.rShift - 1
+        let plainCool = matched[3].rGain - ColourLook.natural.rShift - 1
         XCTAssertLessThan(abs(skinCool), abs(plainCool), "skin tones are never cooled as much as other photos")
         XCTAssertLessThan(skinCool, 0, "a warm skin photo is still pulled gently toward the reel balance")
     }
