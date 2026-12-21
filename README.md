@@ -25,7 +25,7 @@ GitHub Actions builds an unsigned archive on every push and attaches `MediaPics_
 
 ## Deep UI test
 
-Every push runs 12 XCUITest shards on iPhone simulators (small, regular and large screens, dark mode, accessibility text size, photo permission states, empty photo library, the indexing gate paused part way, and every screen, control, sheet and album action). Each step saves a screenshot and an accessibility tree (500+ screenshots per run). The release carries `UI-TEST-REPORT.md`, the contact sheets, the hero screenshots and `UI-Test-Evidence.zip`. The review notes are in `docs/UI-TEST-REVIEW.md`, and CI failures and the agent-device fallback are logged in `docs/CI-FAILURES.md`.
+Every push runs 12 XCUITest shards on iPhone simulators (small, regular and large screens, dark mode, accessibility text size, photo permission states, empty photo library, the indexing gate paused part way, and every screen, control, sheet and album action). Each step saves a screenshot and an accessibility tree (500+ screenshots per run). The release carries `UI-TEST-REPORT.md`, the contact sheets, the hero screenshots and `UI-Test-Evidence.zip`. The review notes are in `docs/UI-TEST-REVIEW.md`, and CI failures and the agent-device fallback are logged in `docs/CI-FAILURES.md` (including the compile fixes from the first two CI runs).
 
 ## Honest limits
 
