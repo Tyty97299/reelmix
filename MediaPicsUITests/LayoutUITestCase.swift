@@ -8,9 +8,11 @@ class LayoutUITestCase: MediaPicsUITestCase {
         UI.toTop(app, passes: 5)
         UI.sleep(0.4)
         ev.shot("\(label)-gallery-top", app: app)
-        UI.dragUp(app, fraction: 0.40)
-        UI.sleep(0.35)
-        ev.shot("\(label)-gallery-scrolled", app: app)
+        for step in 1...4 {
+            UI.dragUp(app, fraction: 0.40)
+            UI.sleep(0.35)
+            ev.shot("\(label)-gallery-scroll-\(step)", app: app)
+        }
         UI.toTop(app, passes: 5)
         UI.sleep(0.4)
 
@@ -52,7 +54,7 @@ class LayoutUITestCase: MediaPicsUITestCase {
         if UI.tapAny(app, "View tagging", timeout: 3) || UI.tap(app, "View tagging", timeout: 2) {
             UI.sleep(1.4)
             ev.shot("\(label)-tagging-sheet-top", app: app)
-            for step in 1...2 {
+            for step in 1...4 {
                 UI.dragUp(app, fraction: 0.42)
                 UI.sleep(0.35)
                 ev.shot("\(label)-tagging-sheet-scroll-\(step)", app: app)
@@ -81,7 +83,7 @@ class LayoutUITestCase: MediaPicsUITestCase {
         UI.toTop(app, passes: 5)
         if makeAlbum(app, prompt: "make an album of 30-50 pictures of my 2026 year", label: label) {
             ev.shot("\(label)-album-header", app: app)
-            for step in 1...3 {
+            for step in 1...6 {
                 UI.dragUp(app, fraction: 0.42)
                 UI.sleep(0.35)
                 ev.shot("\(label)-album-grid-scroll-\(step)", app: app)
@@ -95,6 +97,11 @@ class LayoutUITestCase: MediaPicsUITestCase {
                 app.swipeLeft()
                 UI.sleep(0.8)
                 ev.shot("\(label)-viewer-photo-3", app: app)
+                for step in 4...5 {
+                    app.swipeLeft()
+                    UI.sleep(0.7)
+                    ev.shot("\(label)-viewer-photo-\(step)", app: app)
+                }
                 closeViewer(app, label: label)
             }
             UI.toTop(app, passes: 5)
@@ -118,7 +125,7 @@ class LayoutUITestCase: MediaPicsUITestCase {
         UI.sleep(0.9)
         UI.toTop(app, passes: 5)
         ev.shot("\(label)-settings-top", app: app)
-        for step in 1...3 {
+        for step in 1...6 {
             UI.dragUp(app, fraction: 0.40)
             UI.sleep(0.35)
             ev.shot("\(label)-settings-scroll-\(step)", app: app)
@@ -128,9 +135,11 @@ class LayoutUITestCase: MediaPicsUITestCase {
             hit.tap()
             UI.sleep(1.2)
             ev.shot("\(label)-photo-tags-top", app: app)
-            UI.dragUp(app, fraction: 0.45)
-            UI.sleep(0.4)
-            ev.shot("\(label)-photo-tags-scrolled", app: app)
+            for step in 1...3 {
+                UI.dragUp(app, fraction: 0.45)
+                UI.sleep(0.4)
+                ev.shot("\(label)-photo-tags-scroll-\(step)", app: app)
+            }
             let row = app.buttons.matching(identifier: "tagRow").firstMatch
             if row.waitForExistence(timeout: 6) {
                 if !row.isHittable { _ = UI.scrollIntoView(app, row) }
@@ -138,7 +147,7 @@ class LayoutUITestCase: MediaPicsUITestCase {
                     row.tap()
                     UI.sleep(1.2)
                     ev.shot("\(label)-tag-detail-top", app: app)
-                    for step in 1...2 {
+                    for step in 1...4 {
                         UI.dragUp(app, fraction: 0.42)
                         UI.sleep(0.35)
                         ev.shot("\(label)-tag-detail-scroll-\(step)", app: app)

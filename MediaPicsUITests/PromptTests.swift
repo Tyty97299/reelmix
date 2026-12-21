@@ -52,13 +52,11 @@ final class PromptTests: MediaPicsUITestCase {
             let understood = app.staticTexts["Understood"].firstMatch
             if understood.waitForExistence(timeout: 4) {
                 ev.shot("\(label)-understood", app: app)
-                if index % 4 == 0 {
-                    UI.dragUp(app, fraction: 0.35)
-                    UI.sleep(0.35)
-                    ev.shot("\(label)-controls", app: app)
-                    UI.dragDown(app, fraction: 0.45)
-                    UI.sleep(0.3)
-                }
+                UI.dragUp(app, fraction: 0.35)
+                UI.sleep(0.35)
+                ev.shot("\(label)-controls", app: app)
+                UI.dragDown(app, fraction: 0.45)
+                UI.sleep(0.3)
             } else {
                 ev.shot("\(label)-not-understood", app: app)
                 ev.issue("Prompt \(index + 1) '\(text)' did not show the Understood line")

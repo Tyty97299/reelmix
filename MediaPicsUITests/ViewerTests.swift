@@ -16,7 +16,7 @@ final class ViewerTests: MediaPicsUITestCase {
 
         if openPhoto(app, number: 1, label: "viewer") {
             ev.shot("viewer-photo-1", app: app)
-            for step in 1...8 {
+            for step in 1...12 {
                 app.swipeLeft()
                 UI.sleep(0.8)
                 ev.shot("viewer-swipe-left-\(step)", app: app)

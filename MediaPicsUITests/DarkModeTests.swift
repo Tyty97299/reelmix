@@ -42,15 +42,22 @@ final class DarkModeTests: MediaPicsUITestCase {
         if app.buttons["Close album"].firstMatch.waitForExistence(timeout: 25) {
             UI.sleep(1.5)
             ev.shot("dark-album-open", app: app)
-            UI.dragUp(app, fraction: 0.45)
-            UI.sleep(0.4)
-            ev.shot("dark-album-grid-scrolled", app: app)
+            for step in 1...4 {
+                UI.dragUp(app, fraction: 0.45)
+                UI.sleep(0.4)
+                ev.shot("dark-album-grid-scroll-\(step)", app: app)
+            }
             UI.toTop(app, passes: 4)
             if openPhoto(app, number: 1, label: "dark") {
                 ev.shot("dark-viewer-first", app: app)
                 app.swipeLeft()
                 UI.sleep(0.8)
                 ev.shot("dark-viewer-second", app: app)
+                for step in 3...5 {
+                    app.swipeLeft()
+                    UI.sleep(0.7)
+                    ev.shot("dark-viewer-\(step)", app: app)
+                }
                 closeViewer(app, label: "dark")
             }
             UI.toTop(app, passes: 4)
@@ -90,9 +97,11 @@ final class DarkModeTests: MediaPicsUITestCase {
         if UI.tapAny(app, "View tagging", timeout: 3) || UI.tap(app, "View tagging", timeout: 2) {
             UI.sleep(1.4)
             ev.shot("dark-tagging-sheet-top", app: app)
-            UI.dragUp(app, fraction: 0.45)
-            UI.sleep(0.4)
-            ev.shot("dark-tagging-sheet-scrolled", app: app)
+            for step in 1...3 {
+                UI.dragUp(app, fraction: 0.45)
+                UI.sleep(0.4)
+                ev.shot("dark-tagging-sheet-scroll-\(step)", app: app)
+            }
             UI.closeSheet(app)
             UI.sleep(0.8)
         } else if UI.tab(app, "Settings") {
@@ -115,7 +124,7 @@ final class DarkModeTests: MediaPicsUITestCase {
             UI.toTop(app, passes: 5)
             UI.sleep(0.4)
             ev.shot("dark-settings-top", app: app)
-            for step in 1...3 {
+            for step in 1...6 {
                 UI.dragUp(app, fraction: 0.40)
                 UI.sleep(0.35)
                 ev.shot("dark-settings-scroll-\(step)", app: app)
@@ -146,9 +155,11 @@ final class DarkModeTests: MediaPicsUITestCase {
                 hit.tap()
                 UI.sleep(1.2)
                 ev.shot("dark-photo-tags-top", app: app)
-                UI.dragUp(app, fraction: 0.45)
-                UI.sleep(0.4)
-                ev.shot("dark-photo-tags-scrolled", app: app)
+                for step in 1...3 {
+                    UI.dragUp(app, fraction: 0.45)
+                    UI.sleep(0.4)
+                    ev.shot("dark-photo-tags-scroll-\(step)", app: app)
+                }
                 let row = app.buttons.matching(identifier: "tagRow").firstMatch
                 if row.waitForExistence(timeout: 6) {
                     if !row.isHittable { _ = UI.scrollIntoView(app, row) }
@@ -156,9 +167,11 @@ final class DarkModeTests: MediaPicsUITestCase {
                         row.tap()
                         UI.sleep(1.2)
                         ev.shot("dark-tag-detail", app: app)
-                        UI.dragUp(app, fraction: 0.45)
-                        UI.sleep(0.4)
-                        ev.shot("dark-tag-detail-scrolled", app: app)
+                        for step in 1...3 {
+                            UI.dragUp(app, fraction: 0.45)
+                            UI.sleep(0.4)
+                            ev.shot("dark-tag-detail-scroll-\(step)", app: app)
+                        }
                         UI.closeSheet(app)
                         UI.sleep(0.8)
                     }

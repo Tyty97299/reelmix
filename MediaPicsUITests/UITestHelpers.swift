@@ -236,7 +236,7 @@ class MediaPicsUITestCase: XCTestCase {
         }
         UI.sleep(1.0)
         ev.shot("\(label)-settings-top", app: app)
-        for step in 1...3 {
+        for step in 1...6 {
             UI.dragUp(app, fraction: 0.40)
             UI.sleep(0.35)
             ev.shot("\(label)-settings-scroll-\(step)", app: app)
