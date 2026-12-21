@@ -6,9 +6,9 @@ import sys
 import time
 import urllib.request
 
-URL = 'https://dpaste.com/3VGREML7L'
-SIZE = 13739
-SHA = '2f3f67cbfaf62ccb4e974f9e5ce38fcd884f7ce50060c9fb237faf4590248ff5'
+URL = 'https://dpaste.com/5FC9D5K7F'
+SIZE = 3609
+SHA = '5098f472d16eb01d82ff32ea6433272291071fe6704a8bf67e55c1541691b588'
 
 chunk = None
 for attempt in range(8):
@@ -27,8 +27,8 @@ data = gzip.decompress(base64.b64decode(chunk))
 digest = hashlib.sha256(data).hexdigest()
 if len(data) != SIZE or digest != SHA:
     sys.exit('patch size or sha256 mismatch: %d %s' % (len(data), digest))
-with open('/tmp/mediapics-delta.patch', 'wb') as handle:
+with open('/tmp/mediapics-delta2.patch', 'wb') as handle:
     handle.write(data)
-subprocess.run(['git', 'apply', '--check', '/tmp/mediapics-delta.patch'], check=True)
-subprocess.run(['git', 'apply', '/tmp/mediapics-delta.patch'], check=True)
-print('Media Pics delta applied')
+subprocess.run(['git', 'apply', '--check', '/tmp/mediapics-delta2.patch'], check=True)
+subprocess.run(['git', 'apply', '/tmp/mediapics-delta2.patch'], check=True)
+print('Media Pics delta 2 applied')
