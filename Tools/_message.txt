@@ -1,1 +1,1 @@
-Media Pics 1.0.0 tests: turn off parallel testing so shards use the booted simulator, not clones
+Media Pics 1.0.0 tests: fix gate scroll, trim albums shard, widen layout states
