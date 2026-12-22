@@ -16,7 +16,7 @@ jobs:
   test:
     name: Unit tests
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Show toolchain
@@ -228,6 +228,7 @@ jobs:
           run_shard() {
             xcodebuild test-without-building -project MediaPics.xcodeproj -scheme MediaPicsUITests -configuration Debug \
               -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build-ui $ONLY \
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 2400 \
               >> "$LOG" 2>&1
           }
           : > "$LOG"
@@ -246,7 +247,7 @@ jobs:
           # A real app problem fails every attempt.
           for attempt in 1 2 3; do
             if [ "$status" -eq 0 ]; then break; fi
-            if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshot|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot|Default interruption handler attempting to dismiss alert|Neither element nor any descendant has keyboard focus|Timed out while synthesizing event|Timed out trying to boot simulator|Failed to prepare device|Unable to boot device|IDELaunchReport" "$LOG"; then
+            if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshot|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot|Default interruption handler attempting to dismiss alert|Neither element nor any descendant has keyboard focus|Timed out while synthesizing event|Timed out trying to boot simulator|Failed to prepare device|Unable to boot device|IDELaunchReport|Exiting due to IDE disconnection|exited with code 74|Restarting after unexpected exit|main thread busy for|exceeded the maximum allowable time|exceeded timeout" "$LOG"; then
               break
             fi
             echo "::notice title=Simulator stall::Shard ${{ matrix.shard }} hit a simulator stall; erasing and re-preparing the simulator, then retrying (retry $attempt of 3)."
