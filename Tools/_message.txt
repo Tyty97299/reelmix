@@ -1,1 +1,1 @@
-Media Pics 1.0.0 CI: stage new workflow file and round 10 docs
+Media Pics 1.0.0 tests: gate waits for Tag again without dragging the sheet down
