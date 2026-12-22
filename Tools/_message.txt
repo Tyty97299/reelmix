@@ -1,1 +1,1 @@
-Media Pics 1.0.0 tests: tap a grid photo that is fully on screen in the viewer shard
+Media Pics 1.0.0 CI: retry on runner disconnect, add test timeout, longer unit job limit
