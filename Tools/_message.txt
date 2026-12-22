@@ -1,1 +1,1 @@
-Media Pics 1.0.0 tests: fix gate scroll, trim albums shard, widen layout states
+Media Pics 1.0.0 tests: match album cards by name and photo count
