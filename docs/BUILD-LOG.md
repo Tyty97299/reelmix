@@ -63,3 +63,12 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
 
 - Delta 8 is on main (commit 203aa0c0). This commit triggers round 7: unit tests, IPA build,
   12 UI shards, report and the `v1.0.0` release.
+
+## Round 7 — run 50967971463 (delta 8 on main)
+
+- IPA build and unit tests passed again. `Deep UI test (albums)` no longer stalls: it made all 6
+  albums, opened the viewer and closed each album, 80 screenshots, 0 stalls in 1348 s.
+- One test issue remained: the gallery card check looked for a label with "in Photos", but the
+  card label is "Martinique Days, 10 photos". Fix: match `.*, [0-9]+ photos` for both card picks.
+- Standalone `Deep UI test (album)` job was quick; the run was cancelled after the albums failure
+  to start round 8 with the card label fix (delta 9).
