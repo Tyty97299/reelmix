@@ -135,7 +135,7 @@ jobs:
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
           DISPLAY=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
-          test "$VERSION" = "1.0.1" && test "$BUILD" = "2" && test "$BUNDLE" = "com.tyty97299.reelmix" && test "$DISPLAY" = "MediaPics"
+          test "$VERSION" = "1.0.1" && test "$BUILD" = "2" && test "$BUNDLE" = "com.tyty97299.reelmix" && test "$DISPLAY" = "Media Pics"
           rm -rf Payload MediaPics_v1.0.1.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
