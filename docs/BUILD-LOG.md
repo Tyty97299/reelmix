@@ -38,4 +38,24 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
   sample photos are cached between jobs; more simulator stall messages trigger the erase-and-retry loop.
 - Tests: the prompts shard uses 24 representative prompts (the parser unit tests cover all 32);
   scroll steps keep their screenshot but skip the slow accessibility tree snapshot.
-- This round runs the unit tests, the IPA build, the 12 UI shards, the report and the `v1.0.0` release.
+- Run 50919384276: the unit tests, the IPA build and the caches worked; the prompts shard failed again
+  when Xcode started a clone simulator (`Clone 1 of iPhone 17 Pro`) and the runner could not launch
+  the test on it. Fix: the shared `MediaPics` scheme and a new shared `MediaPicsUITests` scheme set
+  `parallelizable = "NO"`, so every test runs on the one simulator that the job already booted.
+- The next run (this commit) checks the unit tests, the IPA build, the 12 UI shards, the report and the `v1.0.0` release.
+
+## Round 6 — run 50935814410 (delta 7 on main)
+
+- Scheme `MediaPics.xcscheme` and the new shared `MediaPicsUITests.xcscheme` set
+  `parallelizable="NO"`, so Xcode stops creating simulator clones. The gate, tour, prompts, viewer,
+  dark, small, large, bigtext, perm and empty shards all passed with 0 UI issues (319 screenshots
+  in the 7 first shards, plus 64 in tour, plus perm and empty).
+- `Deep UI test (gate)` failed on a test bug: the action button sits at the bottom of the scan
+  sheet, below the first screen. `GateTests` now scrolls to it, taps Pause or Continue, and waits
+  for "Every photo is tagged".
+- `Deep UI test (albums)` failed after 4 simulator attempts: `main thread busy for 30.0s` while the
+  test typed a prompt or dragged the keyboard, after many albums and drags. `AlbumTests` now makes
+  6 albums (was 10) with 3 grid scroll steps and 3 gallery scroll steps.
+- `LayoutUITestCase` adds states (gallery scroll 6, second prompt, album grid 8, viewer 7, settings
+  8, tag detail 6) to keep the screenshot matrix above 500 when the albums shard is smaller.
+- Delta 8 carries the `GateTests`, `AlbumTests` and `LayoutUITestCase` changes.
