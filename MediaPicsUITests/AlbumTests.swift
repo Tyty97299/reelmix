@@ -61,7 +61,7 @@ final class AlbumTests: MediaPicsUITestCase {
         ev.shot("albums-gallery-all-cards", app: app)
 
         // Open the newest album, rename it, remix it, then delete it.
-        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'photos' AND label CONTAINS[c] 'in Photos'")).firstMatch
+        let card = app.buttons.matching(NSPredicate(format: "label MATCHES[c] '.*, [0-9]+ photos'")).firstMatch
         if card.exists {
             if !card.isHittable { _ = UI.scrollIntoView(app, card) }
             if card.isHittable { card.tap() }
@@ -90,7 +90,7 @@ final class AlbumTests: MediaPicsUITestCase {
         // Rename cancel path and empty-name guard on another album.
         UI.toTop(app, passes: 3)
         UI.sleep(0.5)
-        let second = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'photos'")).firstMatch
+        let second = app.buttons.matching(NSPredicate(format: "label MATCHES[c] '.*, [0-9]+ photos'")).firstMatch
         if second.exists {
             if !second.isHittable { _ = UI.scrollIntoView(app, second) }
             if second.isHittable { second.tap() }

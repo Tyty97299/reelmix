@@ -32,7 +32,7 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
   failed on simulator stalls because 5 simulator jobs ran at once on slow Intel runners; the prompts
   shard also ran too long (1439 s). Details are in CI-FAILURES.md.
 
-## Round 5 — current
+## Round 5 — run 50919384276
 
 - Workflow: the UI matrix runs 3 jobs at a time (`max-parallel: 3`); the generated app icons and
   sample photos are cached between jobs; more simulator stall messages trigger the erase-and-retry loop.
@@ -42,7 +42,6 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
   when Xcode started a clone simulator (`Clone 1 of iPhone 17 Pro`) and the runner could not launch
   the test on it. Fix: the shared `MediaPics` scheme and a new shared `MediaPicsUITests` scheme set
   `parallelizable = "NO"`, so every test runs on the one simulator that the job already booted.
-- The next run (this commit) checks the unit tests, the IPA build, the 12 UI shards, the report and the `v1.0.0` release.
 
 ## Round 6 — run 50935814410 (delta 7 on main)
 
@@ -59,3 +58,17 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
 - `LayoutUITestCase` adds states (gallery scroll 6, second prompt, album grid 8, viewer 7, settings
   8, tag detail 6) to keep the screenshot matrix above 500 when the albums shard is smaller.
 - Delta 8 carries the `GateTests`, `AlbumTests` and `LayoutUITestCase` changes.
+
+## Round 7 — current
+
+- Delta 8 is on main (commit 203aa0c0). This commit triggers round 7: unit tests, IPA build,
+  12 UI shards, report and the `v1.0.0` release.
+
+## Round 7 — run 50967971463 (delta 8 on main)
+
+- IPA build and unit tests passed again. `Deep UI test (albums)` no longer stalls: it made all 6
+  albums, opened the viewer and closed each album, 80 screenshots, 0 stalls in 1348 s.
+- One test issue remained: the gallery card check looked for a label with "in Photos", but the
+  card label is "Martinique Days, 10 photos". Fix: match `.*, [0-9]+ photos` for both card picks.
+- Standalone `Deep UI test (album)` job was quick; the run was cancelled after the albums failure
+  to start round 8 with the card label fix (delta 9).
