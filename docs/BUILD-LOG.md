@@ -67,6 +67,8 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
   card label is "Martinique Days, 10 photos". Fix: match `.*, [0-9]+ photos` for both card picks.
 - The run was cancelled after the albums failure to start round 8 with the card label fix (delta 9).
 
-## Round 8 — current
+## Round 8 — run 50974621809
 
 - Delta 9 is on main: `AlbumTests` picks album cards by label `.*, [0-9]+ photos`. This commit triggers round 8: unit tests, IPA build, 12 UI shards, report and the `v1.0.0` release.
+
+- Run 50974621809: `Deep UI test (albums)` passed (80 screenshots, no issue), as did build, unit? no: the unit job was cancelled at its 45 min limit while "Boot the simulator" hung (runner fault). `Deep UI test (viewer)` failed on one issue: the viewer did not open from a scrolled grid photo. Delta 10 picks a photo fully inside the grid and taps its center.
