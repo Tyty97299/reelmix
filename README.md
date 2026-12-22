@@ -7,9 +7,10 @@ Media Pics replaces ReelMix in this repository. The bundle identifier stays `com
 ## What it does
 
 - **Photo-only index**: scans every photo on device with Vision and stores a real tag set in the local index: what it is (landscape, person, group photo, selfie, food, animal, city, beach, indoor, night, document, screenshot), people count, place (Photos location plus the offline gazetteer), date and time of day, season, weather look, dominant colours, mood, sharpness, exposure, stored orientation and duplicate fingerprint. Unsure tags stay unknown. Videos and screen recordings are skipped. Every tag is visible in Settings, Photo tags, and one photo or the whole library can be re-tagged.
-- **Indexing gate**: the AI album button stays disabled until every photo is tagged. The app shows the real count, for example "1,204 of 3,500 photos tagged", plus the time left from the measured tagging speed. The gate is checked in the album builder as well as in the UI. Tagging saves every photo and resumes by itself after a restart or a memory warning.
-- **Prompt parsing**: reads the count or count range, the dates, places, people, subjects and mood from the words, with on-device rules plus Apple Intelligence when it is available. Picks exactly that many real photos. When there are not enough matches, the album gets the closest set and says why in one line.
-- **Album controls next to the prompt box**: QUANTITY (30, 40, 50 photos, or a range like 30-50) and ORIENTATION (any, portrait, landscape, square). They are tappable and also understood when typed. Each pick follows the photo's stored orientation and the count.
+- **Indexing gate**: the AI album button stays disabled until every photo is tagged. The app shows the real count, for example "1,204 of 3,500 photos tagged", plus the time left from the measured tagging speed. The gate is checked in the album builder as well as in the UI, and it follows the current photo list and each photo's modification date: a changed or new photo keeps the gate closed until it is tagged again. Tagging saves in small batches (up to 20 photos or 2 seconds) and on pause or cancel, and resumes by itself after a restart or a memory warning. Photos decode at 2048 px for Vision, so large libraries tag faster.
+- **Prompt parsing**: reads the count or count range, the dates, places, people, subjects and mood from the words, with on-device rules plus Apple Intelligence when it is available. Month, season and relative date words never become place names. Any selfie word means selfies. Several subject words (for example "beach and food") match any of those scenes. Picks exactly that many real photos when enough match. When there are not enough matches, the album gets only the matching photos (never padded with unrelated ones) and says why in one line.
+- **Album controls next to the prompt box**: QUANTITY (30, 40, 50 photos, or a range like 30-50) and ORIENTATION (any, portrait, landscape, square). They are tappable and also understood when typed. The chips wrap to a new line so none is cut off. Each pick follows the photo's stored orientation and the count.
+- **Deterministic selection**: the same prompt and the same library always give the same album, with the same photos, order, name and cover, whatever order the index is read in.
 - **Albums are live views**: an album stores only the prompt and photo IDs from the index. Media Pics names the album, chooses a cover and orders the photos as a story (chronological for date recaps, otherwise a strong opener, variety between neighbours and a calm or warm closing photo). Rename, delete and remix an album with a new prompt; your photos are never copied.
 - **Screens**: albums gallery, album grid, full-screen viewer, rename, delete and remix, all in Apple's Liquid Glass style.
 - **Works on iOS 18 and later.** Apple Intelligence (iOS 26, iPhone 15 Pro and later) reads prompts more richly. The on-device rules always work.
@@ -21,7 +22,7 @@ python3 Tools/make_icon.py
 xcodebuild test -project MediaPics.xcodeproj -scheme MediaPics -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-GitHub Actions builds an unsigned archive on every push and attaches `MediaPics_v1.0.0.ipa` to the `v1.0.0` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
+GitHub Actions builds an unsigned archive on every push and attaches `MediaPics_v1.0.1.ipa` to the `v1.0.1` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
 
 ## Deep UI test
 
@@ -33,6 +34,16 @@ Every push runs 12 XCUITest shards on iPhone simulators (small, regular and larg
 - Apple's key-free cloud model (Foundation Models with Private Cloud Compute) needs iOS 27 and the newer Xcode SDK. This build targets iOS 18 and ships with Xcode 26.6, so prompt reading uses the on-device model when it is available and on-device rules otherwise. Media Pics makes no network calls of its own.
 - Vision tagging and an end-to-end run on a real photo library need a real iPhone. CI compiles every target, runs the pure unit tests and drives the app in the iPhone simulator.
 - Media Pics is portrait-only on iPhone.
+
+## Version 1.0.1 (build 2)
+
+Improvement pass on album selection, indexing speed and the Liquid Glass UI.
+
+- **Album selection**: deterministic selection (same prompt and library give the same album), exact requested count with no padding from non-matching photos, one-line reason when there are not enough matches, month and season words no longer become place names, any selfie word means selfies, several subject words match any of those scenes, and the place filter matches place or country.
+- **Indexing speed and gate**: the index saves in batches (up to 20 photos or 2 seconds) instead of after every photo, photos decode at 2048 px for Vision, a busy scan reports the real tagged count, and the gate follows the current photo list and modification dates so a changed or new photo keeps the gate closed until it is tagged again.
+- **UI polish**: QUANTITY and ORIENTATION chips wrap instead of clipping, the viewer has a black backdrop, the gallery and Settings leave room for the floating tab bar, and the prompt placeholder is shorter.
+- **Tests**: new unit tests cover determinism, exact counts, multi-subject matching, place parsing and matching, orientation shortfall, selfie parsing, changed-photo gate counts, scan batch policy and busy-scan outcomes. The 12-shard UI matrix stays in place.
+- **Release**: `MediaPics_v1.0.1.ipa`, tag `v1.0.1`, with the UI test report, contact sheets, hero screenshots and evidence archive.
 
 ## Version 1.0.0 (build 1)
 

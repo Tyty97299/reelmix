@@ -138,6 +138,105 @@ final class CountRuleTests: XCTestCase {
         XCTAssertEqual(result.photos.last?.record.id, "warm", "a warm photo closes the story")
     }
 
+    func testSamePromptAndLibraryGiveTheSameAlbumEveryTime() {
+        let pool = records(60)
+        let reversed = Array(pool.reversed())
+        let rules = AlbumRules(parse: AlbumPromptParser.parse("20 portrait photos of my 2026 year", now: now, calendar: calendar),
+                               quantity: AlbumQuantity(lower: 20, upper: 20),
+                               orientation: .portrait)
+        let first = AlbumSelector.select(records: pool, rules: rules)
+        let second = AlbumSelector.select(records: reversed, rules: rules)
+        XCTAssertEqual(first.photos.map(\.id), second.photos.map(\.id))
+        XCTAssertEqual(first.fallbackLine, second.fallbackLine)
+        XCTAssertEqual(first.targetCount, second.targetCount)
+
+        let a = AlbumBuilder.build(prompt: "20 portrait photos of my 2026 year",
+                                   quantity: AlbumQuantity(lower: 20, upper: 20),
+                                   orientation: .portrait,
+                                   records: TestFixtures.snapshot(pool),
+                                   progress: TestFixtures.progress(total: 60, tagged: 60),
+                                   now: now,
+                                   calendar: calendar)
+        let b = AlbumBuilder.build(prompt: "20 portrait photos of my 2026 year",
+                                   quantity: AlbumQuantity(lower: 20, upper: 20),
+                                   orientation: .portrait,
+                                   records: TestFixtures.snapshot(reversed),
+                                   progress: TestFixtures.progress(total: 60, tagged: 60),
+                                   now: now,
+                                   calendar: calendar)
+        guard case .built(let albumA, _) = a, case .built(let albumB, _) = b else { return XCTFail("album was blocked") }
+        XCTAssertEqual(albumA.assetIDs, albumB.assetIDs)
+        XCTAssertEqual(albumA.name, albumB.name)
+        XCTAssertEqual(albumA.coverID, albumB.coverID)
+        XCTAssertEqual(albumA.understoodLine, albumB.understoodLine)
+        XCTAssertEqual(albumA.fallbackLine, albumB.fallbackLine)
+    }
+
+    func testRequestedCountIsExactAndNotPaddedWithNonMatchingPhotos() {
+        var pool = records(25, year: 2026, subject: .beach)
+        pool.append(contentsOf: records(40, year: 2025, subject: .beach).enumerated().map { index, record in
+            TestFixtures.record(id: "other\(index)", aesthetics: record.aestheticsScore, date: record.creationDate, tags: record.tags)
+        })
+        let result = AlbumBuilder.build(prompt: "30 photos of my 2026 year",
+                                        quantity: AlbumQuantity(lower: 30, upper: 30),
+                                        orientation: .any,
+                                        records: TestFixtures.snapshot(pool),
+                                        progress: TestFixtures.progress(total: 65, tagged: 65),
+                                        now: now,
+                                        calendar: calendar)
+        guard case .built(let album, let photos) = result else { return XCTFail("album was blocked") }
+        XCTAssertEqual(photos.count, 25, "never pad the album with photos that do not match")
+        XCTAssertEqual(album.assetIDs.count, 25)
+        XCTAssertTrue(photos.allSatisfy { ($0.record.creationDate ?? .distantPast) >= TestCalendar.date(2026, 1, 1, hour: 0) })
+        XCTAssertTrue(album.fallbackLine?.contains("Only 25 of 30") == true)
+
+        let enough = AlbumSelector.select(records: records(60, year: 2026), rules: AlbumRules(parse: AlbumPromptParser.parse("30 photos of my 2026 year", now: now, calendar: calendar), quantity: AlbumQuantity(lower: 30, upper: 30), orientation: .any))
+        XCTAssertEqual(enough.photos.count, 30, "the exact count is honoured when enough photos match")
+        XCTAssertNil(enough.fallbackLine)
+    }
+
+    func testMultipleSubjectWordsMatchAnyRequestedScene() {
+        var pool: [AssetRecord] = []
+        for index in 0..<12 {
+            pool.append(TestFixtures.record(id: "beach\(index)", aesthetics: Float(index % 5) / 10.0, date: TestCalendar.date(2026, 3, 1 + index), tags: TestFixtures.tags(subject: .beach)))
+            pool.append(TestFixtures.record(id: "food\(index)", aesthetics: Float(index % 5) / 10.0, date: TestCalendar.date(2026, 4, 1 + index), tags: TestFixtures.tags(subject: .food)))
+            pool.append(TestFixtures.record(id: "city\(index)", aesthetics: 0.9, date: TestCalendar.date(2026, 5, 1 + index), tags: TestFixtures.tags(subject: .city)))
+        }
+        let parse = AlbumPromptParser.parse("20 beach and food photos", now: now, calendar: calendar)
+        XCTAssertTrue(parse.subjectGroups.contains("beach"))
+        XCTAssertTrue(parse.subjectGroups.contains("food"))
+        let result = AlbumSelector.select(records: pool, rules: AlbumRules(parse: parse, quantity: AlbumQuantity(lower: 20, upper: 20), orientation: .any))
+        XCTAssertEqual(result.photos.count, 20)
+        XCTAssertTrue(result.photos.allSatisfy { $0.record.tags?.subject == .beach || $0.record.tags?.subject == .food })
+        XCTAssertNil(result.fallbackLine)
+    }
+
+    func testPlaceFilterMatchesPlaceOrCountry() {
+        var pool: [AssetRecord] = []
+        for index in 0..<10 {
+            pool.append(TestFixtures.record(id: "m\(index)", date: TestCalendar.date(2026, 2, 1 + index), placeName: "Le Diamant", country: "Martinique", tags: TestFixtures.tags(subject: .beach, place: "Le Diamant")))
+            pool.append(TestFixtures.record(id: "p\(index)", date: TestCalendar.date(2026, 2, 1 + index), placeName: "Paris", country: "France", tags: TestFixtures.tags(subject: .beach, place: "Paris")))
+        }
+        let result = AlbumSelector.select(records: pool, rules: AlbumRules(parse: AlbumPromptParser.parse("10 photos of my trip to Martinique", now: now, calendar: calendar), quantity: AlbumQuantity(lower: 10, upper: 10), orientation: .any))
+        XCTAssertEqual(result.photos.count, 10)
+        XCTAssertTrue(result.photos.allSatisfy { $0.record.country == "Martinique" })
+        XCTAssertNil(result.fallbackLine)
+    }
+
+    func testOrientationShortfallReturnsOnlyMatchingPhotosWithOneLine() {
+        var pool: [AssetRecord] = []
+        for index in 0..<8 {
+            pool.append(TestFixtures.record(id: "portrait\(index)", date: TestCalendar.date(2026, 6, 1 + index), width: 3024, height: 4032, tags: TestFixtures.tags(subject: .landscape)))
+        }
+        for index in 0..<20 {
+            pool.append(TestFixtures.record(id: "land\(index)", date: TestCalendar.date(2026, 6, 1 + index), width: 4032, height: 3024, tags: TestFixtures.tags(subject: .landscape)))
+        }
+        let result = AlbumSelector.select(records: pool, rules: AlbumRules(parse: AlbumPromptParser.parse("30 portrait photos", now: now, calendar: calendar), quantity: AlbumQuantity(lower: 30, upper: 30), orientation: .portrait))
+        XCTAssertEqual(result.photos.count, 8)
+        XCTAssertTrue(result.photos.allSatisfy { $0.record.isPortraitPhoto })
+        XCTAssertTrue(result.fallbackLine?.contains("Only 8 of 30") == true)
+    }
+
     func testEmptyLibraryAndNoMatchGiveAPlainLine() {
         let empty = AlbumSelector.select(records: [], rules: AlbumRules(parse: AlbumPromptParser.parse("30 photos", now: now, calendar: calendar), quantity: AlbumQuantity(lower: 30, upper: 30), orientation: .any))
         XCTAssertTrue(empty.photos.isEmpty)

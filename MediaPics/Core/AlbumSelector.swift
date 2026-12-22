@@ -46,9 +46,17 @@ enum AlbumSelector {
     static func passesPlace(_ record: AssetRecord, place: String?) -> Bool {
         guard let place = place?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return true }
         let needle = place.lowercased()
-        let candidates = [record.placeName, record.country, record.tags?.placeName, record.tags?.country].compactMap { $0?.lowercased() }
-        for candidate in candidates where candidate.contains(needle) || needle.contains(candidate) {
-            if !candidate.isEmpty { return true }
+        var candidates = [record.placeName, record.country, record.tags?.placeName, record.tags?.country].compactMap { $0?.lowercased() }
+        // Older records may only have the coordinate. Resolve it with the offline gazetteer.
+        if candidates.isEmpty, let coordinate = record.coordinate,
+           let nearest = Gazetteer.nearest(latitude: coordinate.latitude, longitude: coordinate.longitude, maxDistanceKm: 500) {
+            candidates.append(nearest.name.lowercased())
+            candidates.append(nearest.country.lowercased())
+        }
+        for candidate in candidates where !candidate.isEmpty {
+            if candidate == needle || candidate.contains(needle) { return true }
+            // Short country codes or very short words must not match inside a longer word.
+            if candidate.count >= 4 && needle.contains(candidate) { return true }
         }
         return false
     }
@@ -72,8 +80,10 @@ enum AlbumSelector {
         return true
     }
 
+    /// Several subject words in one prompt mean any of those scenes ("beach and food"),
+    /// while any excluded word always removes a photo.
     static func passesGroups(_ record: AssetRecord, groups: [String], excluded: [String]) -> Bool {
-        for group in groups where !matchesGroup(record, group: group) { return false }
+        if !groups.isEmpty && !groups.contains(where: { matchesGroup(record, group: $0) }) { return false }
         for group in excluded where matchesGroup(record, group: group) { return false }
         return true
     }
@@ -236,63 +246,40 @@ enum AlbumSelector {
         return picked
     }
 
-    /// Runs the rules. Hard filters are tried first; if there are too few photos, soft
-    /// wishes are dropped one at a time and the closest set is returned with one plain line.
+    /// Runs the rules. Every filter is a hard rule: the album holds only matching photos.
+    /// When fewer photos match than the requested lower bound, the matches are returned as
+    /// the closest set with one plain line that says why.
     static func select(records: [AssetRecord], rules: AlbumRules, featureVectors: [String: [Float]] = [:]) -> AlbumSelectionResult {
         let parse = rules.parse
-        let photoRecords = records.filter { isPhotoOnly($0) }
         let groups = parse.subjectGroups
         let excluded = parse.excludedGroups
 
-        struct Stage {
-            var name: String
-            var useGroups: Bool
-            var usePlace: Bool
-            var useDate: Bool
-            var usePeople: Bool
-            var useOrientation: Bool
-        }
-        let stages: [Stage] = [
-            Stage(name: "all rules", useGroups: true, usePlace: true, useDate: true, usePeople: true, useOrientation: true),
-            Stage(name: "scene", useGroups: false, usePlace: true, useDate: true, usePeople: true, useOrientation: true),
-            Stage(name: "place", useGroups: false, usePlace: false, useDate: true, usePeople: true, useOrientation: true),
-            Stage(name: "date", useGroups: false, usePlace: false, useDate: false, usePeople: true, useOrientation: true),
-            Stage(name: "people", useGroups: false, usePlace: false, useDate: false, usePeople: false, useOrientation: true),
-            Stage(name: "orientation", useGroups: false, usePlace: false, useDate: false, usePeople: false, useOrientation: false)
-        ]
-
-        var chosenStage: Stage = stages[0]
-        var pool: [AssetRecord] = []
-        var strictCount = 0
-        for (index, stage) in stages.enumerated() {
-            pool = photoRecords.filter { record in
-                if stage.useOrientation && !rules.orientation.matches(record) { return false }
-                if stage.useDate && !passesDate(record, start: parse.dateStart, end: parse.dateEnd) { return false }
-                if stage.usePlace && !passesPlace(record, place: parse.place) { return false }
-                if stage.usePeople && !passesPeople(record, parse: parse) { return false }
-                if stage.useGroups && !passesGroups(record, groups: groups, excluded: excluded) { return false }
-                return true
-            }
-            if index == 0 { strictCount = pool.count }
-            chosenStage = stage
-            if pool.count >= rules.targetLower { break }
+        // Sort by id first so the result never depends on dictionary order.
+        let photoRecords = records.filter { isPhotoOnly($0) }.sorted { $0.id < $1.id }
+        let matching = photoRecords.filter { record in
+            if !rules.orientation.matches(record) { return false }
+            if !passesDate(record, start: parse.dateStart, end: parse.dateEnd) { return false }
+            if !passesPlace(record, place: parse.place) { return false }
+            if !passesPeople(record, parse: parse) { return false }
+            if !passesGroups(record, groups: groups, excluded: excluded) { return false }
+            return true
         }
 
-        let sorted = ranked(pool, parse: parse, groups: chosenStage.useGroups ? groups : [])
+        let sorted = ranked(matching, parse: parse, groups: groups)
         let target = min(rules.targetUpper, sorted.count)
         let picked = pick(sorted, limit: target, parse: parse, vectors: featureVectors)
 
         var fallbackLine: String? = nil
-        if strictCount < rules.targetLower {
-            if strictCount == 0 {
+        if sorted.count < rules.targetLower {
+            if sorted.count == 0 {
                 fallbackLine = "No photos match \(requestWords(rules)) yet, so this is the closest set from your library."
             } else {
-                fallbackLine = "Only \(strictCount) of \(rules.targetLower) photos match \(requestWords(rules)), so this is the closest set from your library."
+                fallbackLine = "Only \(sorted.count) of \(rules.targetLower) photos match \(requestWords(rules)), so this is the closest set from your library."
             }
         }
         let ordered = order(picked, parse: parse)
         let photos = ordered.map { AlbumPhoto(record: $0, reason: reason(for: $0, parse: parse), score: score($0, parse: parse, groups: groups)) }
-        return AlbumSelectionResult(photos: photos, matchedCount: sorted.count, targetCount: target, fallbackLine: fallbackLine)
+        return AlbumSelectionResult(photos: photos, matchedCount: sorted.count, targetCount: picked.count, fallbackLine: fallbackLine)
     }
 
     private static func requestWords(_ rules: AlbumRules) -> String {

@@ -2,6 +2,19 @@ import Foundation
 import Photos
 import UIKit
 import CoreLocation
+import ImageIO
+
+/// Saves the index in small batches instead of after every photo, so a large library
+/// does not rewrite the whole manifest thousands of times. A pause, cancel or the end
+/// of the scan always saves first.
+enum ScanBatchPolicy {
+    static let maxUnsaved = 20
+    static let maxSeconds: TimeInterval = 2.0
+
+    static func shouldSave(unsaved: Int, secondsSinceSave: TimeInterval) -> Bool {
+        unsaved >= maxUnsaved || secondsSinceSave >= maxSeconds
+    }
+}
 
 /// Real tagging progress for the index gate.
 struct ScanUpdate: Sendable {
@@ -35,11 +48,31 @@ actor ScanEngine {
     /// UI test hook: when true, the first scan pauses after this many photos.
     private var pauseAfterPhotos: Int? = ProcessInfo.processInfo.arguments.contains("-mediapics.pausedTagging") ? 5 : nil
 
+    /// Outcome when a scan is asked to start while another scan is still running.
+    /// The tagged count is the real count from the index, never the whole library.
+    static func busyOutcome(total: Int, tagged: Int) -> ScanOutcome {
+        ScanOutcome(total: total,
+                    tagged: min(max(0, tagged), max(0, total)),
+                    scanned: 0,
+                    cancelled: true,
+                    alreadyRunning: true)
+    }
+
+    private func currentTaggedCount(assets: [PHAsset], store: AssetIndexStore) async -> Int {
+        let existing = await store.allRecords()
+        var map: [String: AssetRecord] = [:]
+        for record in existing { map[record.id] = record }
+        var modifications: [String: Date?] = [:]
+        for asset in assets { modifications[asset.localIdentifier] = asset.modificationDate }
+        return IndexGate.taggedCount(records: map, photoIDs: assets.map(\.localIdentifier), modificationDates: modifications)
+    }
+
     func scan(store: AssetIndexStore, progress: @escaping @Sendable (ScanUpdate) -> Void) async -> ScanOutcome {
         while isScanning {
             if Task.isCancelled {
-                let total = PhotoLibraryService.fetchPhotoAssets().count
-                return ScanOutcome(total: total, tagged: total, scanned: 0, cancelled: true, alreadyRunning: true)
+                let assets = PhotoLibraryService.fetchPhotoAssets()
+                let tagged = await currentTaggedCount(assets: assets, store: store)
+                return ScanEngine.busyOutcome(total: assets.count, tagged: tagged)
             }
             try? await Task.sleep(nanoseconds: 150_000_000)
         }
@@ -75,6 +108,8 @@ actor ScanEngine {
         var scanned = 0
         var cancelled = false
         var paused = false
+        var unsaved = 0
+        var lastSave = Date()
         for asset in pending {
             if Task.isCancelled {
                 cancelled = true
@@ -87,8 +122,14 @@ actor ScanEngine {
             }
             let record = await analyze(asset: asset, store: store)
             await store.upsert(record)
-            // Save every photo so a restart or memory warning loses no tags.
-            await store.save()
+            unsaved += 1
+            let now = Date()
+            // Save in small batches for speed; a pause, cancel or crash still resumes cleanly.
+            if ScanBatchPolicy.shouldSave(unsaved: unsaved, secondsSinceSave: now.timeIntervalSince(lastSave)) {
+                await store.save()
+                unsaved = 0
+                lastSave = now
+            }
             scanned += 1
             tagged += 1
             progress(ScanUpdate(total: total, tagged: tagged, scannedThisRun: scanned, pendingAtStart: pendingAtStart, isDone: tagged >= total, wasCancelled: false, lastTagLine: record.tags?.oneLine))
@@ -146,7 +187,16 @@ actor ScanEngine {
         if let payload = await PhotoLibraryService.imageData(for: asset) {
             var measured: (sharpness: Double, exposure: Double, fingerprint: String)? = nil
             let decoded: VisionAnalysisResult? = autoreleasepool {
-                guard let image = UIImage(data: payload.data), let cgImage = image.cgImage else { return nil }
+                // Decode at most 2048 px on the long side: Vision and quality checks do not
+                // need a full 48 MP bitmap, and the smaller decode is much faster.
+                guard let source = CGImageSourceCreateWithData(payload.data as CFData, nil) else { return nil }
+                let options: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: false,
+                    kCGImageSourceThumbnailMaxPixelSize: 2048,
+                    kCGImageSourceShouldCacheImmediately: true
+                ]
+                guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
                 let analysis = VisionAnalyzer.analyze(cgImage: cgImage, orientation: payload.orientation)
                 let quality = ImageQuality.measure(cgImage: cgImage)
                 if !quality.fingerprint.isEmpty { measured = quality }

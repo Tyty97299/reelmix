@@ -53,6 +53,35 @@ final class IndexGateTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 
+    func testChangedPhotoIsNotCountedAsTaggedUntilItIsTaggedAgain() {
+        let oldDate = TestCalendar.date(2026, 1, 1)
+        let newDate = TestCalendar.date(2026, 2, 1)
+        let fresh = TestFixtures.record(id: "fresh", tags: PhotoTagger.tags(from: TagEvidence()), modificationDate: oldDate)
+        let snapshot = TestFixtures.snapshot([fresh])
+        XCTAssertEqual(IndexGate.taggedCount(records: snapshot, photoIDs: ["fresh"], modificationDates: ["fresh": oldDate]), 1)
+        XCTAssertEqual(IndexGate.taggedCount(records: snapshot, photoIDs: ["fresh"], modificationDates: ["fresh": newDate]), 0)
+        XCTAssertTrue(IndexGate.isCurrentTagged(fresh, modified: oldDate))
+        XCTAssertFalse(IndexGate.isCurrentTagged(fresh, modified: newDate))
+        XCTAssertFalse(IndexGate.isCurrentTagged(nil, modified: oldDate))
+    }
+
+    func testScanBatchPolicySavesInSmallBatches() {
+        XCTAssertFalse(ScanBatchPolicy.shouldSave(unsaved: 1, secondsSinceSave: 0.5))
+        XCTAssertFalse(ScanBatchPolicy.shouldSave(unsaved: ScanBatchPolicy.maxUnsaved - 1, secondsSinceSave: 0.1))
+        XCTAssertTrue(ScanBatchPolicy.shouldSave(unsaved: ScanBatchPolicy.maxUnsaved, secondsSinceSave: 0.1))
+        XCTAssertTrue(ScanBatchPolicy.shouldSave(unsaved: 1, secondsSinceSave: ScanBatchPolicy.maxSeconds))
+    }
+
+    func testBusyScanReportsTheRealTaggedCount() {
+        let outcome = ScanEngine.busyOutcome(total: 3500, tagged: 1204)
+        XCTAssertTrue(outcome.alreadyRunning)
+        XCTAssertTrue(outcome.cancelled)
+        XCTAssertEqual(outcome.total, 3500)
+        XCTAssertEqual(outcome.tagged, 1204)
+        let clamped = ScanEngine.busyOutcome(total: 10, tagged: 99)
+        XCTAssertEqual(clamped.tagged, 10)
+    }
+
     func testAlbumBuilderBlocksAtTheModelLevelUntilTaggingIsDone() {
         let pool = (0..<10).map { index in
             TestFixtures.record(id: "p\(index)", aesthetics: 0.5, date: TestCalendar.date(2026, 3, 1 + index), tags: TestFixtures.tags(subject: .landscape))

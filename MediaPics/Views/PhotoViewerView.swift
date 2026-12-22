@@ -40,7 +40,8 @@ struct PhotoViewerView: View {
                         ZStack {
                             PhotoThumbView(assetID: photo.record.id,
                                            pixelSize: CGSize(width: 1800, height: 1800),
-                                           contentMode: .fit)
+                                           contentMode: .fit,
+                                           backgroundColor: .black)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                         .tag(position)

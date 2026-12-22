@@ -27,7 +27,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, Theme.Space.screen)
             .padding(.top, Theme.Space.medium)
-            .padding(.bottom, 40)
+            .padding(.bottom, 120)
             .frame(maxWidth: Theme.Layout.maxContentWidth)
             .frame(maxWidth: .infinity)
         }
@@ -258,8 +258,8 @@ struct SettingsView: View {
     // MARK: - About
 
     private var aboutCard: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "2"
         return VStack(alignment: .leading, spacing: Theme.Space.tight) {
             Text("Media Pics")
                 .font(Theme.TypeScale.headline)

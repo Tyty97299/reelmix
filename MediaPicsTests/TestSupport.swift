@@ -34,9 +34,11 @@ enum TestFixtures {
                        height: Int = 4032,
                        placeName: String? = nil,
                        country: String? = nil,
-                       tags: PhotoTags? = nil) -> AssetRecord {
+                       tags: PhotoTags? = nil,
+                       modificationDate: Date? = nil) -> AssetRecord {
         AssetRecord(id: id,
                     creationDate: date,
+                    modificationDate: modificationDate,
                     isVideo: isVideo,
                     pixelWidth: width,
                     pixelHeight: height,

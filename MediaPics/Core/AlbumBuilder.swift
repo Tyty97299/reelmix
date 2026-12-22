@@ -43,7 +43,8 @@ enum AlbumBuilder {
             return .blocked(reason)
         }
         let rules = AlbumRules(parse: parse, quantity: quantity, orientation: orientation)
-        let candidates = Array(records.values).filter { AlbumSelector.isPhotoOnly($0) }
+        // select() sorts the records itself, so dictionary order never changes the picks.
+        let candidates = Array(records.values)
         let result = AlbumSelector.select(records: candidates, rules: rules, featureVectors: featureVectors)
         let name = AlbumSelector.albumName(for: parse, orientation: orientation, now: now, calendar: calendar)
         let liveIDs = result.photos.map(\.id).filter { records[$0] != nil }
