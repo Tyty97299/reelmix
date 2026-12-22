@@ -1,1 +1,1 @@
-Media Pics 1.0.0: log run 50889728548, widen build log, merge CI failure notes
+Media Pics 1.0.0 tests: turn off parallel testing so shards use the booted simulator, not clones
