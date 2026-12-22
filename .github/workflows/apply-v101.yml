@@ -1,0 +1,27 @@
+name: Apply v1.0.1 patch
+on:
+  push:
+    branches: [v1.0.1-release]
+    paths: [Tools/v101_patch_*.b64]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.0.1-release
+          fetch-depth: 0
+      - name: Apply the patch and push
+        run: |
+          set -euo pipefail
+          cat Tools/v101_patch_1.b64 Tools/v101_patch_2.b64 Tools/v101_patch_3.b64 Tools/v101_patch_4.b64 | tr -d '\n' > /tmp/patch.b64
+          python3 -c "import base64,lzma; open('/tmp/v101.patch','wb').write(lzma.decompress(base64.b64decode(open('/tmp/patch.b64','rb').read())))"
+          git apply --whitespace=nowarn /tmp/v101.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Media Pics 1.0.1 improvements: selection, indexing, gate, UI polish"
+          git push origin HEAD:v1.0.1-release
