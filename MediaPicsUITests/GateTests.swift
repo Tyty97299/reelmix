@@ -76,54 +76,58 @@ final class GateTests: MediaPicsUITestCase {
         if UI.tapAny(app, "View tagging", timeout: 4) || UI.tap(app, "View tagging", timeout: 3) {
             UI.sleep(1.4)
             ev.shot("gate-sheet-top", app: app)
-            let pause = app.buttons["Pause tagging"].firstMatch
-            let cont = app.buttons["Continue tagging"].firstMatch
-            let again = app.buttons["Tag again"].firstMatch
-            if !cont.exists && !again.exists && pause.exists {
+            // The action button sits at the bottom of the sheet, under the three cards.
+            // Scroll down until it is on screen; offscreen buttons are not in the tree yet.
+            func findAction() -> XCUIElement? {
+                for _ in 0..<8 {
+                    for label in ["Continue tagging", "Tag again", "Pause tagging"] {
+                        let button = app.buttons.matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
+                        if button.exists && button.isHittable { return button }
+                    }
+                    UI.dragUp(app, fraction: 0.40)
+                    UI.sleep(0.4)
+                }
+                return nil
+            }
+            let action = findAction()
+            if let action, action.label == "Pause tagging" {
                 // The scan is still running; pause it, then continue.
-                UI.dragUp(app, fraction: 0.4)
-                UI.sleep(0.4)
                 ev.shot("gate-sheet-scrolled-running", app: app)
-                if pause.isHittable { pause.tap() }
-                UI.sleep(1.5)
+                action.tap()
+                UI.sleep(1.8)
                 ev.shot("gate-sheet-paused", app: app)
             } else {
-                UI.dragUp(app, fraction: 0.4)
-                UI.sleep(0.4)
                 ev.shot("gate-sheet-scrolled", app: app)
             }
-            UI.toTop(app, passes: 4)
-            if UI.waitLabel(app, "Every photo is tagged", timeout: 2) {
-                ev.shot("gate-sheet-already-complete", app: app)
-            } else {
-                let resume = app.buttons["Continue tagging"].firstMatch
-                let resumeAgain = app.buttons["Tag again"].firstMatch
-                if resume.exists || resumeAgain.exists {
-                    if resume.exists && !resume.isHittable { _ = UI.scrollIntoView(app, resume) }
-                    if resume.exists && resume.isHittable {
-                        resume.tap()
-                    } else if resumeAgain.exists && resumeAgain.isHittable {
-                        resumeAgain.tap()
-                    }
-                    // Wait until the sheet reports that every photo is tagged.
-                    let doneDeadline = Date().addingTimeInterval(240)
-                    var done = false
-                    while Date() < doneDeadline {
-                        if app.staticTexts["Every photo is tagged"].exists { done = true; break }
-                        if app.buttons["Pause tagging"].exists { UI.sleep(0.8); continue }
-                        UI.sleep(0.8)
-                    }
-                    if done {
-                        UI.sleep(0.6)
-                        ev.shot("gate-sheet-complete", app: app)
-                    } else {
-                        ev.shot("gate-sheet-not-complete", app: app)
-                        ev.issue("gate: tagging did not finish after Continue tagging")
-                    }
-                } else {
-                    ev.shot("gate-sheet-no-resume", app: app)
-                    ev.issue("gate: Continue tagging button not found")
+            let resume = app.buttons["Continue tagging"].firstMatch
+            let resumeAgain = app.buttons["Tag again"].firstMatch
+            if resume.exists || resumeAgain.exists {
+                if resume.exists {
+                    if !resume.isHittable { _ = UI.scrollIntoView(app, resume) }
+                    if resume.isHittable { resume.tap() }
+                } else if resumeAgain.isHittable {
+                    resumeAgain.tap()
                 }
+                // While tagging runs the bottom button says Pause tagging; it shows
+                // Tag again once every photo is tagged.
+                let doneDeadline = Date().addingTimeInterval(240)
+                while Date() < doneDeadline {
+                    let pause = app.buttons["Pause tagging"].firstMatch
+                    if pause.exists && pause.isHittable { UI.sleep(1.0); continue }
+                    if app.buttons["Tag again"].firstMatch.exists || app.buttons["Continue tagging"].firstMatch.exists { break }
+                    UI.sleep(1.0)
+                }
+                UI.toTop(app, passes: 5)
+                UI.sleep(0.5)
+                if UI.waitLabel(app, "Every photo is tagged", timeout: 8) {
+                    ev.shot("gate-sheet-complete", app: app)
+                } else {
+                    ev.shot("gate-sheet-not-complete", app: app)
+                    ev.issue("gate: tagging did not finish after Continue tagging")
+                }
+            } else {
+                ev.shot("gate-sheet-no-resume", app: app)
+                ev.issue("gate: Continue tagging button not found")
             }
             UI.closeSheet(app)
             UI.sleep(1.2)

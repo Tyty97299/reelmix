@@ -8,7 +8,7 @@ class LayoutUITestCase: MediaPicsUITestCase {
         UI.toTop(app, passes: 5)
         UI.sleep(0.4)
         ev.shot("\(label)-gallery-top", app: app)
-        for step in 1...4 {
+        for step in 1...6 {
             UI.dragUp(app, fraction: 0.40)
             UI.sleep(0.35)
             ev.shot("\(label)-gallery-scroll-\(step)", app: app)
@@ -49,6 +49,12 @@ class LayoutUITestCase: MediaPicsUITestCase {
         ev.shot("\(label)-prompt-controls-bottom", app: app)
         UI.toTop(app, passes: 5)
         UI.sleep(0.4)
+        // A second prompt with a different count and a place shows the parsed line changing.
+        UI.setPrompt(app, "40 beach photos from summer 2026")
+        UI.sleep(0.6)
+        ev.shot("\(label)-prompt-second", app: app)
+        UI.setPrompt(app, "make an album of 30-50 pictures of my 2026 year")
+        UI.sleep(0.6)
 
         // The tagging sheet and its scrolled content.
         if UI.tapAny(app, "View tagging", timeout: 3) || UI.tap(app, "View tagging", timeout: 2) {
@@ -83,7 +89,7 @@ class LayoutUITestCase: MediaPicsUITestCase {
         UI.toTop(app, passes: 5)
         if makeAlbum(app, prompt: "make an album of 30-50 pictures of my 2026 year", label: label) {
             ev.shot("\(label)-album-header", app: app)
-            for step in 1...6 {
+            for step in 1...8 {
                 UI.dragUp(app, fraction: 0.42)
                 UI.sleep(0.35)
                 ev.shot("\(label)-album-grid-scroll-\(step)", app: app)
@@ -97,7 +103,7 @@ class LayoutUITestCase: MediaPicsUITestCase {
                 app.swipeLeft()
                 UI.sleep(0.8)
                 ev.shot("\(label)-viewer-photo-3", app: app)
-                for step in 4...5 {
+                for step in 4...7 {
                     app.swipeLeft()
                     UI.sleep(0.7)
                     ev.shot("\(label)-viewer-photo-\(step)", app: app)
@@ -125,7 +131,7 @@ class LayoutUITestCase: MediaPicsUITestCase {
         UI.sleep(0.9)
         UI.toTop(app, passes: 5)
         ev.shot("\(label)-settings-top", app: app)
-        for step in 1...6 {
+        for step in 1...8 {
             UI.dragUp(app, fraction: 0.40)
             UI.sleep(0.35)
             ev.shot("\(label)-settings-scroll-\(step)", app: app)
@@ -147,7 +153,7 @@ class LayoutUITestCase: MediaPicsUITestCase {
                     row.tap()
                     UI.sleep(1.2)
                     ev.shot("\(label)-tag-detail-top", app: app)
-                    for step in 1...4 {
+                    for step in 1...6 {
                         UI.dragUp(app, fraction: 0.42)
                         UI.sleep(0.35)
                         ev.shot("\(label)-tag-detail-scroll-\(step)", app: app)
