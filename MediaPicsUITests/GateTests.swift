@@ -117,9 +117,9 @@ final class GateTests: MediaPicsUITestCase {
                     if app.buttons["Tag again"].firstMatch.exists || app.buttons["Continue tagging"].firstMatch.exists { break }
                     UI.sleep(1.0)
                 }
-                UI.toTop(app, passes: 5)
-                UI.sleep(0.5)
-                if UI.waitLabel(app, "Every photo is tagged", timeout: 8) {
+                // Do not drag the sheet down to scroll back: a downward drag on a sheet closes it.
+                // "Tag again" at the bottom of the sheet means every photo is tagged.
+                if app.buttons["Tag again"].firstMatch.waitForExistence(timeout: 20) {
                     ev.shot("gate-sheet-complete", app: app)
                 } else {
                     ev.shot("gate-sheet-not-complete", app: app)
@@ -130,7 +130,7 @@ final class GateTests: MediaPicsUITestCase {
                 ev.issue("gate: Continue tagging button not found")
             }
             UI.closeSheet(app)
-            UI.sleep(1.2)
+            UI.sleep(1.3)
         } else {
             ev.issue("gate: View tagging button not found")
         }
