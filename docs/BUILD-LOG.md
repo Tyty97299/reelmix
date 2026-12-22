@@ -69,6 +69,14 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
 
 ## Round 8 — run 50974621809
 
-- Delta 9 is on main: `AlbumTests` picks album cards by label `.*, [0-9]+ photos`. This commit triggers round 8: unit tests, IPA build, 12 UI shards, report and the `v1.0.0` release.
+- Delta 9 is on main: `AlbumTests` picks album cards by label `.*, [0-9]+ photos`.
+- Run 50974621809: `Deep UI test (albums)` passed (80 screenshots, no issue), and build, agent
+  drive, prompts and tour passed. The unit test job was cancelled at its 45 min limit while
+  "Boot the simulator" hung (runner fault, no test ran). `Deep UI test (viewer)` failed on one
+  issue: the viewer did not open from a scrolled grid photo. Delta 10 picks a photo fully inside
+  the grid and taps its center.
 
-- Run 50974621809: `Deep UI test (albums)` passed (80 screenshots, no issue), as did build, unit? no: the unit job was cancelled at its 45 min limit while "Boot the simulator" hung (runner fault). `Deep UI test (viewer)` failed on one issue: the viewer did not open from a scrolled grid photo. Delta 10 picks a photo fully inside the grid and taps its center.
+## Round 9 — current
+
+- Delta 10 is on main (commit b690866e): `ViewerTests` taps a grid photo that is fully on screen.
+  This commit triggers round 9: unit tests, IPA build, 12 UI shards, report and the `v1.0.0` release.
