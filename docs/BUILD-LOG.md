@@ -79,3 +79,11 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
   know. `Deep UI test (albums)` and `Deep UI test (gate)` hung in xcodebuild with no test timeout.
 - Round 10 workflow change: retry patterns for runner disconnects, a 40 min per-test limit so hung
   shards fail into the erase-and-retry loop, and a 75 min limit for the unit test job.
+
+## Round 10 — run 51004731248
+
+- New workflow on main: test timeout 40 min, retry patterns for runner disconnect / main thread busy,
+  75 min unit job limit. Build, unit tests, agent drive, tour and prompts passed; shards fail into
+  the retry loop instead of hanging.
+- `Deep UI test (gate)` finished tagging and opened the album; its one issue came from the test
+  dragging the sheet down (which dismisses it). Delta 13 waits for "Tag again" and closes the sheet.
