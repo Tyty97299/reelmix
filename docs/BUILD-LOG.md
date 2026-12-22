@@ -38,4 +38,8 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
   sample photos are cached between jobs; more simulator stall messages trigger the erase-and-retry loop.
 - Tests: the prompts shard uses 24 representative prompts (the parser unit tests cover all 32);
   scroll steps keep their screenshot but skip the slow accessibility tree snapshot.
-- This round runs the unit tests, the IPA build, the 12 UI shards, the report and the `v1.0.0` release.
+- Run 50919384276: the unit tests, the IPA build and the caches worked; the prompts shard failed again
+  when Xcode started a clone simulator (`Clone 1 of iPhone 17 Pro`) and the runner could not launch
+  the test on it. Fix: the shared `MediaPics` scheme and a new shared `MediaPicsUITests` scheme set
+  `parallelizable = "NO"`, so every test runs on the one simulator that the job already booted.
+- The next run (this commit) checks the unit tests, the IPA build, the 12 UI shards, the report and the `v1.0.0` release.
