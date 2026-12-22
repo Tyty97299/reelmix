@@ -65,18 +65,17 @@ The full failure table is in [CI-FAILURES.md](CI-FAILURES.md).
   albums, opened the viewer and closed each album, 80 screenshots, 0 stalls in 1348 s.
 - One test issue remained: the gallery card check looked for a label with "in Photos", but the
   card label is "Martinique Days, 10 photos". Fix: match `.*, [0-9]+ photos` for both card picks.
-- The run was cancelled after the albums failure to start round 8 with the card label fix (delta 9).
+- Standalone `Deep UI test (album)` job was quick; the run was cancelled after the albums failure
+  to start round 8 with the card label fix (delta 9).
 
-## Round 8 — run 50974621809
+## Round 8 — current
 
-- Delta 9 is on main: `AlbumTests` picks album cards by label `.*, [0-9]+ photos`.
-- Run 50974621809: `Deep UI test (albums)` passed (80 screenshots, no issue), and build, agent
-  drive, prompts and tour passed. The unit test job was cancelled at its 45 min limit while
-  "Boot the simulator" hung (runner fault, no test ran). `Deep UI test (viewer)` failed on one
-  issue: the viewer did not open from a scrolled grid photo. Delta 10 picks a photo fully inside
-  the grid and taps its center.
+- Delta 9 is on main: `AlbumTests` picks album cards by label `.*, [0-9]+ photos`. This commit triggers round 8: unit tests, IPA build, 12 UI shards, report and the `v1.0.0` release.
 
-## Round 9 — current
+## Round 9 — run 50984666606
 
-- Delta 10 is on main (commit b690866e): `ViewerTests` taps a grid photo that is fully on screen.
-  This commit triggers round 9: unit tests, IPA build, 12 UI shards, report and the `v1.0.0` release.
+- Build, unit tests, agent drive, prompts, tour and viewer passed. The delta 10 viewer fix worked.
+- `Deep UI test (dark)` failed on a test runner disconnect (exit code 74) that the retry loop did not
+  know. `Deep UI test (albums)` and `Deep UI test (gate)` hung in xcodebuild with no test timeout.
+- Round 10 workflow change: retry patterns for runner disconnects, a 40 min per-test limit so hung
+  shards fail into the erase-and-retry loop, and a 75 min limit for the unit test job.
