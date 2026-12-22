@@ -132,14 +132,23 @@ final class PhotoTagsTests: MediaPicsUITestCase {
                     ev.issue("tags: Re-index this photo button not found")
                 }
                 UI.closeSheet(app)
-                UI.sleep(0.9)
+                UI.sleep(1.0)
+                // Close the Photo tags browser sheet too, back to Settings.
+                let done = app.buttons.matching(NSPredicate(format: "label ==[c] 'Done'")).firstMatch
+                if done.waitForExistence(timeout: 5) && done.isHittable {
+                    done.tap()
+                    UI.sleep(1.2)
+                }
             }
         } else {
             ev.issue("tags: no tag row found in the browser")
         }
 
         // Back in Settings: the rebuild confirmation and its cancel path.
-        UI.sleep(0.6)
+        if UI.hittableButton(app, labels: ["Rebuild index"]) == nil {
+            _ = UI.tab(app, "Settings")
+            UI.sleep(0.8)
+        }
         ev.shot("tags-after-detail", app: app)
         UI.toTop(app, passes: 5)
         UI.sleep(0.4)
