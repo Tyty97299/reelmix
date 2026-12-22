@@ -82,12 +82,14 @@ enum AlbumPromptParser {
         result.noFaces = contains("\\bno\\b[^.;,]{0,36}\\b(faces?|selfies?)\\b", in: lowered)
             || contains("\\bwithout\\b[^.;,]{0,24}\\b(faces?|selfies?)\\b", in: lowered)
             || contains("\\b(faceless|no selfies?)\\b", in: lowered)
+        // Any clear mention of selfies means selfies, with or without the word "only".
         result.onlySelfie = !result.noPeople && !result.noFaces
-            && (contains("\\b(only|just)\\b[^.;,]{0,20}\\bselfies?\\b", in: lowered) || contains("\\bselfies?\\s+only\\b", in: lowered))
+            && (contains("\\b(only|just)\\b[^.;,]{0,20}\\bselfies?\\b", in: lowered)
+                || contains("\\bselfies?\\s+only\\b", in: lowered)
+                || contains("\\bselfies?\\b", in: lowered))
         result.onlyPeople = !result.noPeople && !result.noFaces && !result.onlySelfie
             && (contains("\\b(only|just)\\b[^.;,]{0,20}\\b(people|persons?|humans?|friends|portraits?|me)\\b", in: lowered)
-                || contains("\\b(people|portraits?)\\s+only\\b", in: lowered)
-                || contains("\\bselfies?\\b", in: lowered))
+                || contains("\\b(people|portraits?)\\s+only\\b", in: lowered))
         result.onlyGroup = !result.noPeople && !result.onlySelfie
             && (contains("\\bgroup photos?\\b", in: lowered) || contains("\\bphotos? with (friends|family|everyone)\\b", in: lowered)
                 || contains("\\b(family|friends)\\b", in: lowered))
@@ -294,12 +296,14 @@ enum AlbumPromptParser {
             "\\bvacation (?:in|to) ([a-z' -]{2,32}?)(?:$|[,.]| in | from | with )\\b",
             "\\bphotos? (?:from|in) ([a-z' -]{2,32}?)(?:$|[,.]| in | from | with |\\d| photos?\\b)"
         ]
-        let generic: Set<String> = ["best", "of", "my", "the", "a", "an", "this", "that", "whole", "summer", "winter", "spring", "autumn", "fall", "weekend", "day", "photo", "photos", "picture", "pictures", "album", "recap", "year", "last", "next", "favorite", "favourite", "me", "us", "you"]
+        let generic: Set<String> = ["best", "of", "my", "the", "a", "an", "this", "that", "whole", "summer", "winter", "spring", "autumn", "fall", "weekend", "day", "photo", "photos", "picture", "pictures", "album", "recap", "year", "last", "next", "favorite", "favourite", "me", "us", "you", "week", "month", "today", "yesterday", "morning", "evening", "night", "recent", "recently", "top", "all", "some", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"]
         for pattern in patterns {
             if let raw = capture(pattern, in: text) {
                 let words = raw.split(separator: " ").map(String.init).filter { !generic.contains($0) }
                 if words.isEmpty { continue }
                 let query = words.joined(separator: " ")
+                // A month, season, year or relative date word is never a place name.
+                if query.rangeOfCharacter(from: .decimalDigits) != nil { continue }
                 if query.count >= 2 { return query.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ") }
             }
         }

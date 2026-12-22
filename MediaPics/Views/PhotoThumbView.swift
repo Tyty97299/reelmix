@@ -8,12 +8,13 @@ struct PhotoThumbView: View {
     let assetID: String
     var pixelSize: CGSize = CGSize(width: 600, height: 600)
     var contentMode: ContentMode = .fill
+    var backgroundColor: Color = Theme.surface
 
     @State private var image: UIImage?
 
     var body: some View {
         ZStack {
-            Theme.surface
+            backgroundColor
             if let image {
                 Image(uiImage: image)
                     .resizable()

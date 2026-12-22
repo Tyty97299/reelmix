@@ -268,7 +268,7 @@ struct AlbumGridView: View {
                             .font(Theme.TypeScale.secondary)
                             .foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        TextField("Make an album of 30-50 pictures of my 2026 year", text: $remixPrompt, axis: .vertical)
+                        TextField("30-50 photos of my 2026 year", text: $remixPrompt, axis: .vertical)
                             .font(Theme.TypeScale.bodyMedium)
                             .foregroundStyle(Theme.textPrimary)
                             .lineLimit(1...4)
@@ -284,27 +284,23 @@ struct AlbumGridView: View {
                         Text("QUANTITY")
                             .font(Theme.TypeScale.label)
                             .foregroundStyle(Theme.textSecondary)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: Theme.Space.tight) {
-                                ForEach(AlbumQuantity.presets, id: \.self) { preset in
-                                    GlassChip(title: preset.label, isSelected: remixQuantity == preset) {
-                                        remixQuantity = preset
-                                    }
-                                    .accessibilityLabel(preset.label)
+                        FlowLayout(spacing: Theme.Space.tight, lineSpacing: Theme.Space.tight) {
+                            ForEach(AlbumQuantity.presets, id: \.self) { preset in
+                                GlassChip(title: preset.label, isSelected: remixQuantity == preset) {
+                                    remixQuantity = preset
                                 }
+                                .accessibilityLabel(preset.label)
                             }
                         }
                         Text("ORIENTATION")
                             .font(Theme.TypeScale.label)
                             .foregroundStyle(Theme.textSecondary)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: Theme.Space.tight) {
-                                ForEach(AlbumOrientation.allCases) { option in
-                                    GlassChip(title: option.label, systemImage: option.symbolName, isSelected: remixOrientation == option) {
-                                        remixOrientation = option
-                                    }
-                                    .accessibilityLabel(option.label)
+                        FlowLayout(spacing: Theme.Space.tight, lineSpacing: Theme.Space.tight) {
+                            ForEach(AlbumOrientation.allCases) { option in
+                                GlassChip(title: option.label, systemImage: option.symbolName, isSelected: remixOrientation == option) {
+                                    remixOrientation = option
                                 }
+                                .accessibilityLabel(option.label)
                             }
                         }
                         PrimaryButton(title: model.isBuildingAlbum ? "Making your album..." : "Remix album",

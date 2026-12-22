@@ -131,6 +131,30 @@ final class PromptParsingTests: XCTestCase {
         XCTAssertTrue(line.contains("Portrait orientation"))
     }
 
+    func testMonthsSeasonsAndRelativeDatesNeverBecomePlaces() {
+        XCTAssertNil(parse("30 photos from July 2026").place)
+        XCTAssertNil(parse("40 beach photos from summer 2025").place)
+        XCTAssertNil(parse("40 photos from last month").place)
+        XCTAssertNil(parse("30 photos from 2026").place)
+        XCTAssertNil(parse("30 photos from this week").place)
+        XCTAssertEqual(parse("50 photos of my trip to Paris").place, "Paris")
+        XCTAssertEqual(parse("30 photos from Paris").place, "Paris")
+    }
+
+    func testSelfieWordsMeanSelfiesUnlessNoPeopleIsSaid() {
+        let plain = parse("30 selfies")
+        XCTAssertTrue(plain.onlySelfie)
+        XCTAssertFalse(plain.onlyPeople)
+        let only = parse("30 selfies only")
+        XCTAssertTrue(only.onlySelfie)
+        let notSelfie = parse("30 selfies, no people")
+        XCTAssertFalse(notSelfie.onlySelfie)
+        XCTAssertTrue(notSelfie.noPeople)
+        let people = parse("30 photos of only people")
+        XCTAssertTrue(people.onlyPeople)
+        XCTAssertFalse(people.onlySelfie)
+    }
+
     func testEmptyAndNoiseTextStaySafe() {
         let empty = parse("")
         XCTAssertNil(empty.quantity)

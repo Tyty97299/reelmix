@@ -81,6 +81,23 @@ enum IndexGate {
         for id in photoIDs where isTagged(records[id]) { count += 1 }
         return count
     }
+
+    /// True when a record has a current tag set that also matches the photo's modification date.
+    static func isCurrentTagged(_ record: AssetRecord?, modified: Date?) -> Bool {
+        guard let record, isTagged(record) else { return false }
+        return record.isCurrent(forModificationDate: modified)
+    }
+
+    /// Counts tagged photos whose tag set is current for the photo's modification date.
+    /// A photo that changed in Photos is not counted until it is tagged again.
+    static func taggedCount(records: [String: AssetRecord], photoIDs: [String], modificationDates: [String: Date?]) -> Int {
+        var count = 0
+        for id in photoIDs {
+            let modified: Date? = modificationDates[id] ?? nil
+            if isCurrentTagged(records[id], modified: modified) { count += 1 }
+        }
+        return count
+    }
 }
 
 /// Measures the real tagging speed from progress samples and derives the time left.

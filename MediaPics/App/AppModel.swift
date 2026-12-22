@@ -65,14 +65,15 @@ final class AppModel: ObservableObject {
 
     /// Total photos in the library (videos are not counted).
     var photoCount: Int {
-        if let update = scanUpdate, update.total > 0 || photos.isEmpty { return update.total }
-        return photos.count
+        let updateTotal = scanUpdate?.total ?? 0
+        if photos.isEmpty { return updateTotal }
+        return max(photos.count, updateTotal)
     }
 
     /// Tagged photos. Real count from the index and the running scan.
     var taggedCount: Int {
-        if let update = scanUpdate { return min(update.total, max(update.tagged, 0)) }
-        return min(photos.count, taggedRecordCount)
+        if isScanning, let update = scanUpdate { return min(update.total, max(update.tagged, 0)) }
+        return min(photoCount, max(taggedRecordCount, 0))
     }
 
     var taggingProgress: TaggingProgress {
@@ -164,11 +165,15 @@ final class AppModel: ObservableObject {
         var map: [String: AssetRecord] = [:]
         for record in all { map[record.id] = record }
         records = map
-        taggedRecordCount = IndexGate.taggedCount(records: map, photoIDs: fetched.map(\.localIdentifier))
+        taggedRecordCount = IndexGate.taggedCount(records: map,
+                                                  photoIDs: fetched.map(\.localIdentifier),
+                                                  modificationDates: modificationDates(for: fetched))
         lastScanDate = await store.lastScanDate()
         indexSizeBytes = await store.indexSizeBytes()
         installLibraryObserverIfNeeded()
-        if scanUpdate == nil {
+        // Always refresh the gate snapshot so a changed photo or a new photo cannot
+        // leave an old total or an old tagged count behind.
+        if !isScanning {
             let pending = max(0, fetched.count - taggedRecordCount)
             scanUpdate = ScanUpdate(total: fetched.count,
                                     tagged: taggedRecordCount,
@@ -210,12 +215,24 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private func modificationDates(for assets: [PHAsset]) -> [String: Date?] {
+        var values: [String: Date?] = [:]
+        for asset in assets { values[asset.localIdentifier] = asset.modificationDate }
+        return values
+    }
+
+    private func recomputeTaggedCount() {
+        taggedRecordCount = IndexGate.taggedCount(records: records,
+                                                  photoIDs: photos.map(\.localIdentifier),
+                                                  modificationDates: modificationDates(for: photos))
+    }
+
     func refreshRecords() async {
         let all = await store.allRecords()
         var map: [String: AssetRecord] = [:]
         for record in all { map[record.id] = record }
         records = map
-        taggedRecordCount = IndexGate.taggedCount(records: map, photoIDs: photos.map(\.localIdentifier))
+        recomputeTaggedCount()
         indexSizeBytes = await store.indexSizeBytes()
         lastScanDate = await store.lastScanDate()
     }
@@ -265,6 +282,9 @@ final class AppModel: ObservableObject {
         }
         if outcome.paused {
             scanUpdate = ScanUpdate(total: outcome.total, tagged: outcome.tagged, scannedThisRun: 0, pendingAtStart: max(0, outcome.total - outcome.tagged), isDone: false, wasCancelled: false, paused: true)
+        } else if !outcome.cancelled && authorizedForLibrary && !IndexGate.allowsAlbumCreation(total: photoCount, tagged: taggedCount) {
+            // New or changed photos arrived during the scan: tag them without a restart.
+            startScan()
         }
     }
 
@@ -276,7 +296,7 @@ final class AppModel: ObservableObject {
             reindexingIDs.remove(id)
             if let record {
                 records[record.id] = record
-                taggedRecordCount = IndexGate.taggedCount(records: records, photoIDs: photos.map(\.localIdentifier))
+                recomputeTaggedCount()
             }
         }
     }
@@ -308,7 +328,7 @@ final class AppModel: ObservableObject {
         var result: [AlbumPhoto] = []
         for id in album.assetIDs {
             guard let record = records[id] else { continue }
-            let parse = AlbumPromptParser.parse(album.prompt)
+            let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
             result.append(AlbumPhoto(record: record, reason: AlbumSelector.reason(for: record, parse: parse), score: 0))
         }
         return result
@@ -341,7 +361,11 @@ final class AppModel: ObservableObject {
             alertMessage = "Type what kind of album you want first."
             return nil
         }
-        let (parse, note) = await LocalIntelligence.interpret(trimmed)
+        // One timestamp for parsing, naming and the saved album, so the same prompt and
+        // library always give the same album.
+        let now = Date()
+        let calendar = Calendar.current
+        let (parse, note) = await LocalIntelligence.interpret(trimmed, now: now, calendar: calendar)
         let vectors = await featureVectors(for: Array(records.values))
         let outcome = AlbumBuilder.build(prompt: trimmed,
                                          parse: parse,
@@ -350,8 +374,8 @@ final class AppModel: ObservableObject {
                                          records: records,
                                          featureVectors: vectors,
                                          progress: progress,
-                                         now: Date(),
-                                         calendar: .current)
+                                         now: now,
+                                         calendar: calendar)
         switch outcome {
         case .blocked(let reason):
             alertMessage = reason
@@ -382,7 +406,9 @@ final class AppModel: ObservableObject {
             alertMessage = "Type what kind of album you want first."
             return nil
         }
-        let (_, note) = await LocalIntelligence.interpret(trimmed)
+        let now = Date()
+        let calendar = Calendar.current
+        let (_, note) = await LocalIntelligence.interpret(trimmed, now: now, calendar: calendar)
         let vectors = await featureVectors(for: Array(records.values))
         let outcome = AlbumBuilder.remix(album: albums[index],
                                          prompt: trimmed,
@@ -391,8 +417,8 @@ final class AppModel: ObservableObject {
                                          records: records,
                                          featureVectors: vectors,
                                          progress: progress,
-                                         now: Date(),
-                                         calendar: .current)
+                                         now: now,
+                                         calendar: calendar)
         switch outcome {
         case .blocked(let reason):
             alertMessage = reason

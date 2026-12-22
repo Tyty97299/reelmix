@@ -2,6 +2,37 @@
 
 All notable changes to Media Pics (and, before it, ReelMix). Builds are unsigned IPAs on the GitHub releases page.
 
+## 1.0.1 (build 2) - 2026-12-22 - Media Pics
+
+Improvement pass: album selection, indexing speed, gate reliability and Liquid Glass UI polish.
+
+### Album selection
+
+- **Deterministic**: the picker sorts records by ID, then by score, date and ID, so the same prompt and the same library always give the same photos, order, name and cover. The app uses one timestamp for prompt parsing, naming and the saved album.
+- **Exact count, no padding**: every filter is a hard rule. When enough matching photos exist, the album has exactly the requested count. When fewer match, the album holds only the matching photos (never padded with unrelated ones) and gives one plain line that says why.
+- **Prompt parsing fixes**: month, season and relative date words no longer become place names (`30 photos from July 2026` has no place), and any selfie word means selfies (`30 selfies` now filters to selfies, not all people).
+- **Multi-subject matching**: several subject words in one prompt (`beach and food`) now match any of those scenes instead of requiring both in one photo.
+- **Place filter**: matches a place name or country, resists short false matches, and falls back to the offline gazetteer when only coordinates are stored.
+
+### Indexing speed and gate reliability
+
+- **Batched index saves** (`ScanBatchPolicy`): the manifest saves when 20 photos are unsaved or 2 seconds have passed, and always on pause, cancel or the end of the scan, instead of rewriting the whole manifest after every photo.
+- **Smaller decodes**: photos decode at most 2048 px on the long side for Vision and quality checks instead of the full-resolution bitmap.
+- **Real busy-scan count**: a scan start that finds another scan running reports the real tagged count from the index, not the whole library total.
+- **Gate accuracy**: `IndexGate.taggedCount` now also requires the tag set to match the photo's modification date. The app refreshes the gate snapshot from the current photo list on every library refresh, and restarts tagging by itself when new or changed photos arrive.
+
+### UI polish
+
+- QUANTITY and ORIENTATION chips use a wrapping `FlowLayout` instead of a horizontal scroll view, so no chip is cut off on small screens or with large text.
+- The full-screen viewer uses a black backdrop (fixed the white area around landscape photos).
+- The albums gallery and Settings add bottom padding so content is not hidden behind the floating tab bar.
+- Shorter prompt placeholder so it is not truncated.
+
+### Tests and release
+
+- New unit tests: deterministic selection across input order, exact count with no padding, multi-subject matching, place parsing and matching, orientation shortfall, selfie parsing, changed-photo gate counts, scan batch policy and busy-scan outcomes. The existing suite and the 12-shard UI matrix (500+ screenshots) stay in place.
+- Build version 1.0.1 (build 2), tag `v1.0.1`, release `MediaPics_v1.0.1.ipa` with UI test report, contact sheets, hero screenshots and evidence archive. Older tags `v1.0.0`, `v1.1.0` and `v1.3.0` and their releases are unchanged.
+
 ## 1.0.0 (build 1) - 2026-12-21 - Media Pics
 
 Media Pics replaces ReelMix. This is a photos-only album app. The bundle identifier stays `com.tyty97299.reelmix`, so the new build upgrades ReelMix on the iPhone. ReelMix v1.4.0 was not published.

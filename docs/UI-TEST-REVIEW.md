@@ -1,3 +1,18 @@
+## Round 2 (Media Pics 1.0.1)
+
+Tested build: Media Pics 1.0.1 (build 2), photo-album app, bundle identifier `com.tyty97299.reelmix`.
+
+Same 12 XCUITest shards and coverage as Round 1 (500+ screenshots, every screen, button, chip, sheet and input state).
+
+UI fixes checked against the v1.0.0 screenshots:
+
+- QUANTITY and ORIENTATION chips wrap with `FlowLayout`; `50 photos`, `30-50 photos`, `Square` and the other chips are fully visible and hittable on the regular and small iPhones and with accessibility extra large text.
+- The albums gallery and Settings leave 120 pt of bottom padding for the floating tab bar, so the empty-state card and the Library and index rows are not hidden behind it.
+- The full-screen viewer draws a black backdrop behind the photo instead of the white `Theme.surface` fill around landscape photos.
+- The prompt and remix fields use a shorter placeholder so it is not cut off.
+- Album selection fixes: deterministic picks, exact count without padding, one-line reason when matches are short, no month or season place names, selfie words, multi-subject matching, place/country matching.
+- Indexing fixes: batched index saves, 2048 px decode for Vision, real busy-scan count, and gate counts that follow the current photo list and modification dates.
+
 ## Round 1 (Media Pics 1.0.0)
 
 Tested build: Media Pics 1.0.0 (build 1), photo-album app, bundle identifier `com.tyty97299.reelmix`.

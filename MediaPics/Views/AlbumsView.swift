@@ -41,7 +41,7 @@ struct AlbumsView: View {
                     }
                     .padding(.horizontal, Theme.Space.screen)
                     .padding(.top, Theme.Space.medium)
-                    .padding(.bottom, 44)
+                    .padding(.bottom, 120)
                     .frame(maxWidth: Theme.Layout.maxContentWidth)
                     .frame(maxWidth: .infinity)
                 }
@@ -191,7 +191,7 @@ struct AlbumsView: View {
 
     private var promptField: some View {
         HStack(alignment: .top, spacing: Theme.Space.tight) {
-            TextField("Make an album of 30-50 pictures of my 2026 year", text: $prompt, axis: .vertical)
+            TextField("30-50 photos of my 2026 year", text: $prompt, axis: .vertical)
                 .font(Theme.TypeScale.bodyMedium)
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1...4)
@@ -227,16 +227,14 @@ struct AlbumsView: View {
                 .font(Theme.TypeScale.label)
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityLabel("QUANTITY")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Theme.Space.tight) {
-                    ForEach(AlbumQuantity.presets, id: \.self) { preset in
-                        GlassChip(title: preset.label,
-                                  systemImage: "photo.on.rectangle",
-                                  isSelected: quantity == preset) {
-                            quantity = preset
-                        }
-                        .accessibilityLabel(preset.label)
+            FlowLayout(spacing: Theme.Space.tight, lineSpacing: Theme.Space.tight) {
+                ForEach(AlbumQuantity.presets, id: \.self) { preset in
+                    GlassChip(title: preset.label,
+                              systemImage: "photo.on.rectangle",
+                              isSelected: quantity == preset) {
+                        quantity = preset
                     }
+                    .accessibilityLabel(preset.label)
                 }
             }
         }
@@ -248,16 +246,14 @@ struct AlbumsView: View {
                 .font(Theme.TypeScale.label)
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityLabel("ORIENTATION")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Theme.Space.tight) {
-                    ForEach(AlbumOrientation.allCases) { option in
-                        GlassChip(title: option.label,
-                                  systemImage: option.symbolName,
-                                  isSelected: orientation == option) {
-                            orientation = option
-                        }
-                        .accessibilityLabel(option.label)
+            FlowLayout(spacing: Theme.Space.tight, lineSpacing: Theme.Space.tight) {
+                ForEach(AlbumOrientation.allCases) { option in
+                    GlassChip(title: option.label,
+                              systemImage: option.symbolName,
+                              isSelected: orientation == option) {
+                        orientation = option
                     }
+                    .accessibilityLabel(option.label)
                 }
             }
         }
