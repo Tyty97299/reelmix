@@ -6,9 +6,9 @@ import sys
 import time
 import urllib.request
 
-URL = 'https://dpaste.com/56T655XC9'
+URL = 'https://dpaste.com/DRUT7LTJD'
 SIZE = 17520
-SHA = 'da2cbf5aef83c9c1052ded92f39437b542d050357ac3427058882cf7ea0439a9'
+SHA = 'c29022fd01dbe6406054df34008f0a9e9acf3e1a7acc6e216a5f1e697b031eab'
 
 chunk = None
 for attempt in range(8):
