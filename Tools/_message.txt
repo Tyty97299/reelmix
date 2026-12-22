@@ -1,1 +1,1 @@
-Media Pics 1.0.0 tests: gate waits for Tag again without dragging the sheet down
+Media Pics 1.0.0 tests: tags shard closes the Photo tags sheet after the detail and waits longer for the keyboard
