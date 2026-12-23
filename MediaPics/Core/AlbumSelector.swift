@@ -268,10 +268,12 @@ enum AlbumSelector {
         var sorted = ranked(matching, parse: parse, groups: groups)
         var fallbackLine: String? = nil
         let matched = sorted.count
-        if sorted.isEmpty && !photoRecords.isEmpty {
+        if sorted.isEmpty {
             // No photo matches a hard rule: show the closest photos from the library
-            // and say so in one line, instead of an empty album.
-            sorted = ranked(photoRecords, parse: parse, groups: groups)
+            // (when the library has any) and say so in one line, instead of an empty album.
+            if !photoRecords.isEmpty {
+                sorted = ranked(photoRecords, parse: parse, groups: groups)
+            }
             fallbackLine = "No photos match \(requestWords(rules)) yet, so this is the closest set from your library."
         }
         let target = min(rules.targetUpper, sorted.count)
