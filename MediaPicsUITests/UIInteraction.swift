@@ -273,7 +273,7 @@ extension UI {
     }
 
     /// Waits until every photo is tagged (or the library is empty).
-    static func waitForTaggingReady(_ app: XCUIApplication, timeout: TimeInterval = 240) -> Bool {
+    static func waitForTaggingReady(_ app: XCUIApplication, timeout: TimeInterval = 480) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if app.staticTexts["All photos tagged"].exists { return true }

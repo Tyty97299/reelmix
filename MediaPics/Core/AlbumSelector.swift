@@ -265,21 +265,23 @@ enum AlbumSelector {
             return true
         }
 
-        let sorted = ranked(matching, parse: parse, groups: groups)
+        var sorted = ranked(matching, parse: parse, groups: groups)
+        var fallbackLine: String? = nil
+        let matched = sorted.count
+        if sorted.isEmpty && !photoRecords.isEmpty {
+            // No photo matches a hard rule: show the closest photos from the library
+            // and say so in one line, instead of an empty album.
+            sorted = ranked(photoRecords, parse: parse, groups: groups)
+            fallbackLine = "No photos match \(requestWords(rules)) yet, so this is the closest set from your library."
+        }
         let target = min(rules.targetUpper, sorted.count)
         let picked = pick(sorted, limit: target, parse: parse, vectors: featureVectors)
-
-        var fallbackLine: String? = nil
-        if sorted.count < rules.targetLower {
-            if sorted.count == 0 {
-                fallbackLine = "No photos match \(requestWords(rules)) yet, so this is the closest set from your library."
-            } else {
-                fallbackLine = "Only \(sorted.count) of \(rules.targetLower) photos match \(requestWords(rules)), so this is the closest set from your library."
-            }
+        if fallbackLine == nil && matched < rules.targetLower {
+            fallbackLine = "Only \(matched) of \(rules.targetLower) photos match \(requestWords(rules)), so this is the closest set from your library."
         }
         let ordered = order(picked, parse: parse)
         let photos = ordered.map { AlbumPhoto(record: $0, reason: reason(for: $0, parse: parse), score: score($0, parse: parse, groups: groups)) }
-        return AlbumSelectionResult(photos: photos, matchedCount: sorted.count, targetCount: picked.count, fallbackLine: fallbackLine)
+        return AlbumSelectionResult(photos: photos, matchedCount: matched, targetCount: picked.count, fallbackLine: fallbackLine)
     }
 
     private static func requestWords(_ rules: AlbumRules) -> String {

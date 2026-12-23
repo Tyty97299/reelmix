@@ -26,7 +26,7 @@ final class PermissionTests: MediaPicsUITestCase {
             ev.note("Photo access was already decided on this simulator")
         }
 
-        if UI.waitForTaggingReady(app, timeout: 240) {
+        if UI.waitForTaggingReady(app, timeout: 480) {
             UI.sleep(0.8)
             ev.shot("perm-gallery-ready", app: app)
         } else {

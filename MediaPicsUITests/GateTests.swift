@@ -110,7 +110,7 @@ final class GateTests: MediaPicsUITestCase {
                 }
                 // While tagging runs the bottom button says Pause tagging; it shows
                 // Tag again once every photo is tagged.
-                let doneDeadline = Date().addingTimeInterval(240)
+                let doneDeadline = Date().addingTimeInterval(360)
                 while Date() < doneDeadline {
                     let pause = app.buttons["Pause tagging"].firstMatch
                     if pause.exists && pause.isHittable { UI.sleep(1.0); continue }

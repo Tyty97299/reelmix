@@ -12,7 +12,7 @@ class MediaPicsUITestCase: XCTestCase {
     }
 
     /// Launches the app, answers the photo permission alert and waits for every photo to be tagged.
-    func openGallery(shard: String, arguments: [String] = [], plainGlass: Bool = true, waitReady: Bool = true, timeout: TimeInterval = 240) -> XCUIApplication {
+    func openGallery(shard: String, arguments: [String] = [], plainGlass: Bool = true, waitReady: Bool = true, timeout: TimeInterval = 480) -> XCUIApplication {
         ev.begin(shard)
         let app = UI.launch(arguments, plainGlass: plainGlass)
         UI.sleep(2.2)

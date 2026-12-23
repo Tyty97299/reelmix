@@ -243,4 +243,20 @@ final class CountRuleTests: XCTestCase {
         XCTAssertNotNil(empty.fallbackLine)
         XCTAssertTrue(empty.fallbackLine?.contains("No photos match") == true)
     }
+
+    func testNoMatchReturnsClosestPhotosFromLibrary() {
+        var pool: [AssetRecord] = []
+        for index in 0..<12 {
+            pool.append(TestFixtures.record(id: "city\(index)", aesthetics: Float(index % 4) / 10.0, date: TestCalendar.date(2026, 5, 1 + index), width: 4032, height: 3024, tags: TestFixtures.tags(subject: .city)))
+        }
+        let parse = AlbumPromptParser.parse("6 beach photos", now: now, calendar: calendar)
+        let rules = AlbumRules(parse: parse, quantity: AlbumQuantity(lower: 6, upper: 6), orientation: .any)
+        let first = AlbumSelector.select(records: pool, rules: rules)
+        let second = AlbumSelector.select(records: Array(pool.reversed()), rules: rules)
+        XCTAssertEqual(first.photos.count, 6)
+        XCTAssertEqual(first.matchedCount, 0)
+        XCTAssertTrue(first.photos.allSatisfy { $0.record.tags?.subject == .city })
+        XCTAssertTrue(first.fallbackLine?.contains("No photos match") == true)
+        XCTAssertEqual(first.photos.map(\.record.id), second.photos.map(\.record.id))
+    }
 }
