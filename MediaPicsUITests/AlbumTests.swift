@@ -2,6 +2,12 @@ import XCTest
 
 /// Albums gallery, album grid, rename, delete and remix shard.
 final class AlbumTests: MediaPicsUITestCase {
+    override func setUp() {
+        super.setUp()
+        // Six album builds on a loaded CI simulator can pass 40 minutes.
+        executionTimeAllowance = 3600
+    }
+
     private let prompts: [(String, String)] = [
         ("make an album of 30-50 pictures of my 2026 year", "year"),
         ("30 photos of my 2026 year", "year30"),

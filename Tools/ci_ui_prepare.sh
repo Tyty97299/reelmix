@@ -10,8 +10,18 @@ xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 if [ "$MEDIA" = "yes" ]; then
-  xcrun simctl addmedia "$UDID" .ci-samples/*.png
-  sleep 3
+  imported=0
+  for attempt in 1 2 3 4 5; do
+    if xcrun simctl addmedia "$UDID" .ci-samples/*.png; then imported=1; break; fi
+    echo "addmedia failed (attempt $attempt), waiting for the simulator"
+    sleep 10
+    xcrun simctl bootstatus "$UDID" -b || true
+  done
+  if [ "$imported" -ne 1 ]; then
+    echo "Could not add the sample photos to the simulator"
+    exit 1
+  fi
+  sleep 8
 fi
 if [ -n "$CONTENT_SIZE" ]; then
   echo "Setting text size to $CONTENT_SIZE"
