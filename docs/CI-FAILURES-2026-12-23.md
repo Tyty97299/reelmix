@@ -1,22 +1,16 @@
-# CI failure - 2026-12-23 (run 51180377038)
+# CI failures - 2026-12-23
 
-## 2026-12-23 - branch v1.0.1-release, workflow "Build, test and release"
+Addendum to docs/CI-FAILURES.md. Merge this section into docs/CI-FAILURES.md at the next pass.
 
-- Run: 51180377038 (commit 157f675), finished 2026-12-23 02:42:24 UTC, duration 4 h 44 min.
-- Build job `Build MediaPics_v1.0.1.ipa` failed at step "Package Payload into an unsigned IPA" with exit code 1. The .app compiled fine (`build/Build/Products/Release-iphoneos/MediaPics.app`).
-- Cause: the packaging step checks `CFBundleShortVersionString`, `CFBundleVersion`, `CFBundleIdentifier` and `CFBundleDisplayName` with PlistBuddy, then requires `DISPLAY = MediaPics`. `CFBundleDisplayName` is not in `Info.plist` (the display name comes from the project build setting), so the test fails before `cp -R` and no IPA is made.
-- Fix: add `CFBundleDisplayName` = `MediaPics` to `MediaPics/Info.plist`, or relax the step to accept an empty display name and fall back to `CFBundleName`. Also print each checked value so the log names the failing field.
+## Run 51326504389 - Build, test and release - main - commit a6cb796
 
-### Deep UI tests: 7 of 12 shards failed
+Finished 2026-12-23 16:07 UTC (4 h 09 min). Unit tests, agent drive and 12 of 13 deep UI shards passed, and `MediaPics_v1.0.1.ipa` was built. `Deep UI test (tags)` failed, so the run is red and publish did not go out.
 
-- `tags`: `PhotoTagsTests.swift:181` - "Rebuild index button not found".
-- `tour`: `TourTests.swift:203` - "tour-remix: photo 1 button not found".
-- `viewer`: `ViewerTests.swift:70` - "tagging did not finish within 240 s".
-- `bigtext`: tagging timeout 240 s, "AI album did not open the album", "Settings tab not found".
-- `dark`: `UIInteraction.swift:194` - typing into `mediapics.prompt` failed, "Neither element nor any descendant has keyboard focus"; test re-ran after 3 simulator stalls and still failed.
-- `small`: hosted runner lost communication with the server (infrastructure, no app fault).
-- Single tests took 15-26 minutes each (tour 1588 s, tags 1425 s), so the whole run took 4 h 44 min.
-- Cause: the app is very slow to answer in the simulator (indexing and tagging), and several identifiers/buttons the tests wait for are missing after the 1.0.1 UI changes. The long waits then trip the 240 s tag timeout and the keyboard-focus check.
-- Fix: update the UI tests to the new 1.0.1 labels and accessibility identifiers (`Rebuild index`, photo cells, Settings tab, `mediapics.prompt`), tap the prompt field before typing, raise the tagging timeout or seed a small library for tests, and split the slow tours into smaller shards so one timeout does not fail a whole shard.
+- **Failed job:** Deep UI test (tags)
+- **Failed step:** Run the UI test shard (step 10), exit code 65
+- **Failing test:** `PhotoTagsTests.testPhotoTagsBrowserAndDetail`, `MediaPicsUITests/PhotoTagsTests.swift:181` (the `ev.finish()` issue check), 1075 s
+- **Message:** `XCTAssertTrue failed - UI issues in shard tags: tags: search field could not be focused`
 
-_Logged automatically from the GitHub email notice; the email was then deleted._
+**What failed:** the test opened the Photo tags sheet, found the "Search tags" field, then ran `UI.toTop(app, passes: 4)` while that sheet was still open, then tapped the field. A downward drag inside a sheet dismisses the sheet (the same trap as the gate shard in run 51004731248). The field was still found but no longer hittable, so `UI.focusForTyping` never focused it. The focus wait then used up most of the shard time before the issue was recorded.
+
+**How to fix:** never call `UI.toTop` inside the Photo tags sheet. Scroll it upward only, close it with Done, reopen "Photo tags" from Settings, and search from the top of a fresh sheet. Also cap the focus wait to about 8 s so a closed sheet is reported at once as `tags: search field could not be focused` instead of stalling the shard.
