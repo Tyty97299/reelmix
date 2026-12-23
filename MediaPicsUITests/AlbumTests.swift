@@ -61,7 +61,16 @@ final class AlbumTests: MediaPicsUITestCase {
         ev.shot("albums-gallery-all-cards", app: app)
 
         // Open the newest album, rename it, remix it, then delete it.
-        let card = app.buttons.matching(NSPredicate(format: "label MATCHES[c] '.*, [0-9]+ photos'")).firstMatch
+        let cardQuery = app.buttons.matching(NSPredicate(format: "label MATCHES[c] '.*, [0-9]+ photos'"))
+        let card = cardQuery.firstMatch
+        if !card.exists {
+            // The gallery is a lazy stack, so the cards exist only once they scroll into view.
+            for _ in 0..<5 {
+                if card.exists { break }
+                UI.dragUp(app, fraction: 0.42)
+                UI.sleep(0.45)
+            }
+        }
         if card.exists {
             if !card.isHittable { _ = UI.scrollIntoView(app, card) }
             if card.isHittable { card.tap() }
@@ -90,7 +99,14 @@ final class AlbumTests: MediaPicsUITestCase {
         // Rename cancel path and empty-name guard on another album.
         UI.toTop(app, passes: 3)
         UI.sleep(0.5)
-        let second = app.buttons.matching(NSPredicate(format: "label MATCHES[c] '.*, [0-9]+ photos'")).firstMatch
+        let second = cardQuery.firstMatch
+        if !second.exists {
+            for _ in 0..<5 {
+                if second.exists { break }
+                UI.dragUp(app, fraction: 0.42)
+                UI.sleep(0.45)
+            }
+        }
         if second.exists {
             if !second.isHittable { _ = UI.scrollIntoView(app, second) }
             if second.isHittable { second.tap() }
