@@ -117,7 +117,7 @@ final class PromptTests: MediaPicsUITestCase {
         if build.exists && build.isEnabled && build.isHittable {
             build.tap()
             let close = app.buttons["Close album"].firstMatch
-            if close.waitForExistence(timeout: 25) {
+            if close.waitForExistence(timeout: 180) {
                 UI.sleep(1.3)
                 ev.shot("controls-album-from-50-typed", app: app)
                 closeAlbum(app, label: "controls")

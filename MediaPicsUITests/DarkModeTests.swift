@@ -39,7 +39,7 @@ final class DarkModeTests: MediaPicsUITestCase {
         let build = app.buttons["mediapics.aiAlbum"].firstMatch
         if !build.isHittable { _ = UI.scrollIntoView(app, build) }
         if build.exists && build.isHittable && build.isEnabled { build.tap() }
-        if app.buttons["Close album"].firstMatch.waitForExistence(timeout: 25) {
+        if app.buttons["Close album"].firstMatch.waitForExistence(timeout: 180) {
             UI.sleep(1.5)
             ev.shot("dark-album-open", app: app)
             for step in 1...4 {

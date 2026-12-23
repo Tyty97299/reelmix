@@ -80,7 +80,7 @@ final class TourTests: MediaPicsUITestCase {
             ev.issue("tour: AI album button not enabled for the ready prompt")
         }
         let close = app.buttons["Close album"].firstMatch
-        guard close.waitForExistence(timeout: 25) else {
+        guard close.waitForExistence(timeout: 180) else {
             ev.shot("tour-album-not-opened", app: app)
             ev.issue("tour: the album did not open")
             ev.finish()

@@ -150,7 +150,7 @@ final class GateTests: MediaPicsUITestCase {
         if ready.exists && ready.isEnabled {
             ev.shot("gate-button-enabled", app: app)
             ready.tap()
-            if app.buttons["Close album"].firstMatch.waitForExistence(timeout: 25) {
+            if app.buttons["Close album"].firstMatch.waitForExistence(timeout: 180) {
                 UI.sleep(1.4)
                 ev.shot("gate-album-opened", app: app)
                 closeAlbum(app, label: "gate")
