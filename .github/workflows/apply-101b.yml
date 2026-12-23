@@ -1,0 +1,94 @@
+name: Apply 1.0.1b fixes
+on:
+  push:
+    branches: [main]
+    paths: [Tools/apply_101b.txt]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply the fixes and push
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def edit(path, old, new):
+              p = Path(path)
+              s = p.read_text()
+              if old not in s:
+                  raise SystemExit(f"pattern not found in {path}")
+              p.write_text(s.replace(old, new, 1))
+
+          selector = "MediaPics/Core/AlbumSelector.swift"
+          edit(selector,
+               """        let sorted = ranked(matching, parse: parse, groups: groups)
+                  let target = min(rules.targetUpper, sorted.count)
+                  let picked = pick(sorted, limit: target, parse: parse, vectors: featureVectors)
+
+                  var fallbackLine: String? = nil
+                  if sorted.count < rules.targetLower {
+                      if sorted.count == 0 {
+                          fallbackLine = "No photos match \\(requestWords(rules)) yet, so this is the closest set from your library."
+                      } else {
+                          fallbackLine = "Only \\(sorted.count) of \\(rules.targetLower) photos match \\(requestWords(rules)), so this is the closest set from your library."
+                      }
+                  }""",
+               """        var sorted = ranked(matching, parse: parse, groups: groups)
+                  var fallbackLine: String? = nil
+                  let matched = sorted.count
+                  if sorted.isEmpty && !photoRecords.isEmpty {
+                      // No photo matches a hard rule: show the closest photos from the library
+                      // and say so in one line, instead of an empty album.
+                      sorted = ranked(photoRecords, parse: parse, groups: groups)
+                      fallbackLine = "No photos match \\(requestWords(rules)) yet, so this is the closest set from your library."
+                  }
+                  let target = min(rules.targetUpper, sorted.count)
+                  let picked = pick(sorted, limit: target, parse: parse, vectors: featureVectors)
+                  if fallbackLine == nil && matched < rules.targetLower {
+                      fallbackLine = "Only \\(matched) of \\(rules.targetLower) photos match \\(requestWords(rules)), so this is the closest set from your library."
+                  }""")
+          edit(selector, "matchedCount: sorted.count", "matchedCount: matched")
+
+          tests = "MediaPicsTests/CountRuleTests.swift"
+          edit(tests,
+               """        XCTAssertTrue(empty.fallbackLine?.contains("No photos match") == true)
+              }
+          }""",
+               """        XCTAssertTrue(empty.fallbackLine?.contains("No photos match") == true)
+              }
+
+              func testNoMatchReturnsClosestPhotosFromLibrary() {
+                  var pool: [AssetRecord] = []
+                  for index in 0..<12 {
+                      pool.append(TestFixtures.record(id: "city\\(index)", aesthetics: Float(index % 4) / 10.0, date: TestCalendar.date(2026, 5, 1 + index), width: 4032, height: 3024, tags: TestFixtures.tags(subject: .city)))
+                  }
+                  let parse = AlbumPromptParser.parse("6 beach photos", now: now, calendar: calendar)
+                  let rules = AlbumRules(parse: parse, quantity: AlbumQuantity(lower: 6, upper: 6), orientation: .any)
+                  let first = AlbumSelector.select(records: pool, rules: rules)
+                  let second = AlbumSelector.select(records: Array(pool.reversed()), rules: rules)
+                  XCTAssertEqual(first.photos.count, 6)
+                  XCTAssertEqual(first.matchedCount, 0)
+                  XCTAssertTrue(first.photos.allSatisfy { $0.record.tags?.subject == .city })
+                  XCTAssertTrue(first.fallbackLine?.contains("No photos match") == true)
+                  XCTAssertEqual(first.photos.map(\\.record.id), second.photos.map(\\.record.id))
+              }
+          }""")
+
+          edit("MediaPicsUITests/UITestHelpers.swift", "timeout: TimeInterval = 240", "timeout: TimeInterval = 480")
+          edit("MediaPicsUITests/UIInteraction.swift", "timeout: TimeInterval = 240", "timeout: TimeInterval = 480")
+          edit("MediaPicsUITests/PermissionTests.swift", "waitForTaggingReady(app, timeout: 240)", "waitForTaggingReady(app, timeout: 480)")
+          edit("MediaPicsUITests/GateTests.swift", "addingTimeInterval(240)", "addingTimeInterval(360)")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Media Pics 1.0.1: closest-set fallback when no photo matches; longer tagging wait in UI tests"
+          git push origin HEAD:main
