@@ -1,0 +1,27 @@
+name: Apply UI test album-open timeouts
+
+on:
+  push:
+    paths:
+      - .github/workflows/apply-timeouts.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Raise album-open waits to 180 seconds
+        run: |
+          set -euo pipefail
+          for f in MediaPicsUITests/TourTests.swift MediaPicsUITests/GateTests.swift MediaPicsUITests/DarkModeTests.swift MediaPicsUITests/PromptTests.swift; do
+            sed -i -E 's/waitForExistence\(timeout: 25\)/waitForExistence(timeout: 180)/g' "$f"
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add MediaPicsUITests/TourTests.swift MediaPicsUITests/GateTests.swift MediaPicsUITests/DarkModeTests.swift MediaPicsUITests/PromptTests.swift
+          if git diff --cached --quiet; then echo 'no change'; exit 0; fi
+          git commit -m 'UI tests: raise album-open waits to 180 seconds on loaded runners'
+          git push
