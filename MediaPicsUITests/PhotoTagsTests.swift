@@ -55,8 +55,18 @@ final class PhotoTagsTests: MediaPicsUITestCase {
             UI.sleep(0.35)
             ev.shot("tags-browser-scroll-\(step)", app: app)
         }
-        UI.toTop(app, passes: 4)
+        // Close the browser sheet and open a fresh one from Settings, so the search
+        // field sits at the top without a downward drag inside the sheet (that drag
+        // closes the sheet and makes the field un-hittable).
+        UI.closeSheet(app)
+        UI.sleep(1.0)
+        UI.toTop(app, passes: 5)
         UI.sleep(0.4)
+        if let reopen = UI.scrollToButton(app, labels: ["Photo tags"]) {
+            reopen.tap()
+            UI.sleep(1.3)
+        }
+        ev.shot("tags-browser-fresh-top", app: app)
 
         // Search with real words from the index, then a word that matches nothing.
         let search = app.textFields["Search tags"].firstMatch
