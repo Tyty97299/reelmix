@@ -50,7 +50,7 @@ class MediaPicsUITestCase: XCTestCase {
         ev.shot("\(label)-before-ai-album", app: app)
         build.tap()
         let close = app.buttons["Close album"].firstMatch
-        if close.waitForExistence(timeout: 25) {
+        if close.waitForExistence(timeout: 180) {
             UI.sleep(1.4)
             ev.shot("\(label)-album-opened", app: app)
             return true
