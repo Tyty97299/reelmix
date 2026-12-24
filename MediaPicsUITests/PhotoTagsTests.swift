@@ -109,6 +109,18 @@ final class PhotoTagsTests: MediaPicsUITestCase {
             ev.issue("tags: search field not found")
         }
 
+        // Search left the list scrolled down with the keyboard up, so the first row can
+        // sit under the header. Close the sheet, reopen it and take the top row.
+        UI.closeSheet(app)
+        UI.sleep(1.0)
+        UI.toTop(app, passes: 5)
+        UI.sleep(0.4)
+        if let reopenForDetail = UI.scrollToButton(app, labels: ["Photo tags"]) {
+            reopenForDetail.tap()
+            UI.sleep(1.3)
+        }
+        ev.shot("tags-browser-detail-list", app: app)
+
         // Open the first photo detail and re-index it.
         let row = app.buttons.matching(identifier: "tagRow").firstMatch
         if row.waitForExistence(timeout: 8) {
@@ -153,6 +165,8 @@ final class PhotoTagsTests: MediaPicsUITestCase {
                         break
                     }
                 }
+            } else {
+                ev.issue("tags: the first tag row was not hittable")
             }
         } else {
             ev.issue("tags: no tag row found in the browser")
