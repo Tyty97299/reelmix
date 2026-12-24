@@ -1,0 +1,30 @@
+name: Fix v1.0.2 test argument order 2
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: contains(github.event.head_commit.message, 'fix v1.0.2 test argument order 2')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch test file and push
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('MediaPicsTests/AlbumGraphicSelectionTests.swift')
+          s = p.read_text()
+          old = 'place: index % 2 == 0 ? "Nice" : nil, latitude: index % 2 == 1 ? 43.7 : nil, longitude: index % 2 == 1 ? 7.26 : nil)'
+          new = 'latitude: index % 2 == 1 ? 43.7 : nil, longitude: index % 2 == 1 ? 7.26 : nil, place: index % 2 == 0 ? "Nice" : nil)'
+          assert old in s
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+          PY
+          git config user.name "MediaPics Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add MediaPicsTests/AlbumGraphicSelectionTests.swift
+          git commit -m "Fix v1.0.2 album test argument order 2"
+          git push origin HEAD:main
