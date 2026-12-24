@@ -86,7 +86,7 @@ final class AlbumGraphicSelectionTests: XCTestCase {
             // Abstract art.
             graphicRecord(id: "abstract-art", labels: ["abstract art", "digital art", "pattern", "graphic"], flat: 0.69),
             // Meme with embedded text and a dog.
-            graphicRecord(id: "meme", labels: ["meme", "text", "dog", "funny"], ocr: "when the weekend starts", flat: 0.52),
+            graphicRecord(id: "meme", labels: ["meme", "text", "dog", "funny"], flat: 0.52, ocr: "when the weekend starts"),
             // Real camera travel photo.
             travelRecord(id: "real-travel", latitude: 14.46, longitude: -61.05, place: "Le Diamant")
         ]
