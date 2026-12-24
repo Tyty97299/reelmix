@@ -306,7 +306,7 @@ for (pattern, group, word) in subjectTable where contains("\\b(\(pattern))\\b", 
             "\\bvacation (?:in|to) ([a-z' -]{2,32}?)(?:$|[,.]| in | from | with )\\b",
             "\\bphotos? (?:from|in) ([a-z' -]{2,32}?)(?:$|[,.]| in | from | with |\\d| photos?\\b)"
         ]
-        let generic: Set<String> = ["best", "of", "my", "the", "a", "an", "this", "that", "whole", "summer", "winter", "spring", "autumn", "fall", "weekend", "day", "photo", "photos", "picture", "pictures", "album", "recap", "year", "last", "next", "favorite", "favourite", "me", "us", "you", "week", "month", "today", "yesterday", "morning", "evening", "night", "recent", "recently", "top", "all", "some", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"]
+        let generic: Set<String> = ["best", "of", "my", "the", "a", "an", "this", "that", "whole", "summer", "winter", "spring", "autumn", "fall", "weekend", "day", "photo", "photos", "landscape", "portrait", "square", "orientation", "any", "picture", "pictures", "album", "recap", "year", "last", "next", "favorite", "favourite", "me", "us", "you", "week", "month", "today", "yesterday", "morning", "evening", "night", "recent", "recently", "top", "all", "some", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"]
         for pattern in patterns {
             if let raw = capture(pattern, in: text) {
                 let words = raw.split(separator: " ").map(String.init).filter { !generic.contains($0) }
