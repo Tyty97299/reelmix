@@ -1,0 +1,22 @@
+name: Fix v1.0.2 CI docs append
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: contains(github.event.head_commit.message, 'fix v1.0.2 CI docs append')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Append CI failure rows and push
+        run: |
+          set -euo pipefail
+          cat Tools/ci_failures_add.txt >> docs/CI-FAILURES.md
+          git rm -q Tools/ci_failures_add.txt
+          git config user.name "MediaPics Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/CI-FAILURES.md
+          git commit -m "Log v1.0.2 CI failures in docs/CI-FAILURES.md"
+          git push origin HEAD:main
