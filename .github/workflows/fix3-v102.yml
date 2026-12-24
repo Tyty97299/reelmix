@@ -1,0 +1,35 @@
+name: Fix v1.0.2 test argument order
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: contains(github.event.head_commit.message, 'fix v1.0.2 test argument')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch test file and push
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('MediaPicsTests/AlbumGraphicSelectionTests.swift')
+          s = p.read_text()
+          old = 'graphicRecord(id: "meme", labels: ["meme", "text", "dog", "funny"], ocr: "when the weekend starts", flat: 0.52)'
+          assert old in s
+          s = s.replace(old, 'graphicRecord(id: "meme", labels: ["meme", "text", "dog", "funny"], flat: 0.52, ocr: "when the weekend starts")', 1)
+          old = 'place: "Nice", face: false, labels: ["beach", "ocean", "sunset", "skyline", "waterfront", "landmark"], aesthetics: 0.3)'
+          assert old in s
+          s = s.replace(old, 'place: "Nice", face: false, labels: ["beach", "ocean", "sunset", "skyline", "waterfront", "landmark"], aesthetics: 0.3)', 1)
+          old = 'travelRecord(id: "sunset-water", date: TestCalendar.date(2026, 7, 2, hour: 18), latitude: 43.7, longitude: 7.26, place: "Nice", face: false,'
+          new = 'travelRecord(id: "sunset-water", date: TestCalendar.date(2026, 7, 2, hour: 18), latitude: 43.7, longitude: 7.26, place: "Nice", face: false,'
+          assert old in s
+          p.write_text(s)
+          PY
+          git config user.name "MediaPics Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add MediaPicsTests/AlbumGraphicSelectionTests.swift
+          git commit -m "Fix v1.0.2 album test argument order"
+          git push origin HEAD:main
