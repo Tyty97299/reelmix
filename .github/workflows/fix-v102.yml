@@ -1,0 +1,75 @@
+name: Fix v1.0.2 compile errors
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: contains(github.event.head_commit.message, 'fix v1.0.2 compile')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch Swift sources and push
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('MediaPics/Core/AlbumSelector.swift')
+          s = p.read_text()
+          old = 'if tags.isPNG == true || tags.isDocument || tags.isUtility { return true }'
+          assert old in s
+          s = s.replace(old, 'if tags.isPNG == true { return true }', 1)
+          p.write_text(s)
+
+          p = Path('MediaPics/Core/PhotoTagger.swift')
+          s = p.read_text()
+          old = 'import Foundation\nimport CoreGraphics\n'
+          assert old in s
+          s = s.replace(old, 'import Foundation\nimport CoreGraphics\nimport ImageIO\n', 1)
+          old = '''        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return false }
+                  func filled(_ value: Any?) -> Bool {
+                      if let text = value as? String { return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                      return value != nil
+                  }
+                  if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+                      if filled(tiff[kCGImagePropertyTIFFMake]) || filled(tiff[kCGImagePropertyTIFFModel]) { return true }
+                  }
+                  if let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+                      if filled(exif[kCGImagePropertyExifLensModel])
+                          || filled(exif[kCGImagePropertyExifExposureTime])
+                          || filled(exif[kCGImagePropertyExifFNumber])
+                          || filled(exif[kCGImagePropertyExifFocalLength]) { return true }
+                  }
+                  return false'''
+          new = '''        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as NSDictionary? else { return false }
+                  func filled(_ value: Any?) -> Bool {
+                      if let text = value as? String { return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                      return value != nil
+                  }
+                  if let tiff = props[kCGImagePropertyTIFFDictionary] as? NSDictionary {
+                      if filled(tiff[kCGImagePropertyTIFFMake]) || filled(tiff[kCGImagePropertyTIFFModel]) { return true }
+                  }
+                  if let exif = props[kCGImagePropertyExifDictionary] as? NSDictionary {
+                      if filled(exif[kCGImagePropertyExifLensModel])
+                          || filled(exif[kCGImagePropertyExifExposureTime])
+                          || filled(exif[kCGImagePropertyExifFNumber])
+                          || filled(exif[kCGImagePropertyExifFocalLength]) { return true }
+                  }
+                  return false'''
+          assert old in s
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+
+          p = Path('MediaPics/Core/PhotoScanner.swift')
+          s = p.read_text()
+          old = 'let decoded: VisionAnalysisResult? = autoreleasepool {'
+          assert old in s
+          s = s.replace(old, 'let decoded: VisionAnalysisResult? = autoreleasepool { () -> VisionAnalysisResult? in', 1)
+          p.write_text(s)
+          PY
+          git config user.name "MediaPics Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add MediaPics/Core/AlbumSelector.swift MediaPics/Core/PhotoScanner.swift MediaPics/Core/PhotoTagger.swift
+          git commit -m "Fix v1.0.2 Swift compile errors (ImageIO, NSDictionary EXIF, optional decode)"
+          git push origin HEAD:main
