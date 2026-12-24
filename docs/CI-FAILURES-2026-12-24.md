@@ -1,14 +1,10 @@
-# CI failures - 2026-12-24
+# CI failures - 2026-12-24 (v1.0.2 pass, build 3)
 
-Addendum to docs/CI-FAILURES.md. Merge this section into docs/CI-FAILURES.md at the next pass.
+Rows written while the main log is being edited by the v1.0.2 pass. Merge these rows into `docs/CI-FAILURES.md` under 2026-12-24, then delete this file.
 
-## Run 51446753408 - Build, test and release - main - commit 78888567
-
-Started 2026-12-23 21:52 UTC. Unit tests, agent-device drive, the IPA build, UI test report and 10 of 12 UI shards passed. Two shards failed:
-
-| Shard | Test | Message | Cause and fix |
-| --- | --- | --- | --- |
-| Deep UI test (small) | n/a | Hosted runner lost communication with the server | Simulator infrastructure failure, not an app or test assertion. Re-run the shard. |
-| Deep UI test (tags) | `PhotoTagsTests.testPhotoTagsBrowserAndDetail` | `tags: Rebuild index button not found` | The Photo tags test reached the end (search, detail and re-index steps passed) but the Photo tags browser sheet was still open with the keyboard up when it looked for `Rebuild index` in Settings. The evidence screenshot `tags-after-detail` shows the sheet over Settings. Fixed by closing the browser sheet in a loop until the `Search tags` field is gone before the Settings checks. |
-
-Also fixed in this run: the tour, gate, dark and prompts tests now wait up to 180 s for an album to open on a slow runner. Tour and gate passed with that wait.
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51581877966 | 12:14 | Build, test and release (main, commit f5a4128) | Build MediaPics_v1.0.2.ipa | Swift compile errors in the new real-photo code: `PhotoTags` has no `isDocument` or `isUtility` (use `record.isDocument` and `record.isUtility`, the tag fields do not exist), the `autoreleasepool` closure inferred a non-optional `VisionAnalysisResult` (add an explicit `() -> VisionAnalysisResult? in`), and the `CGImageSource` constants needed `import ImageIO` in `PhotoTagger.swift` (read EXIF through `NSDictionary`). Fixed in commits d4027fa and bfe9de2. |
+| 51583025720 | 12:26 | Build, test and release (main, commit f76ff98) | Build MediaPics_v1.0.2.ipa | `PhotoScanner.swift` called `PhotoTagger.hasCameraMetadata` and `PhotoTagger.pngHasCameraMetadata`; both live in `ImageQuality`. Changed the calls to `ImageQuality.*` (commit bfe9de2, run 51585073677). |
+| 51585073677 | 12:49 | Build, test and release (main, commit 5e42eaa) | Unit tests | The build passed and the IPA was uploaded; the unit test target failed to compile the new `AlbumGraphicSelectionTests.swift` because two fixture calls had arguments out of order (`flat` after `ocr`, `latitude` after `place`). Reordered the arguments in the meme fixture and the exact-count check (commit fcc79cd). No app test failed. |
+| 51588849214 | 12:51 | .github/workflows/docs-v102.yml (main, commit 2561253) | Invalid workflow file: no job was ever created | The one-off helper workflow that was meant to append the three rows above to `docs/CI-FAILURES.md` is not valid YAML. Its `run: |` block holds a Python heredoc with `s += '''`, and the Markdown rows inside that string start at column 1 (for example `## 2026-12-24 - v1.0.2 first test runs`). A line at column 1 ends the YAML block scalar, so GitHub rejected the file at line 24 and failed the run in 0.0 seconds with no jobs. How to fix: do not keep Markdown inside a YAML block scalar. Write the entry from the agent straight into `docs/CI-FAILURES.md` with the GitHub tools, or base64-encode the Python script and echo it into a file, or indent every line of the heredoc by the block indentation. Also do not push helper workflows from a workflow run: the Actions token has `contents: write` but no `workflows` permission (see runs 50414678476 and 50414967291). Delete `.github/workflows/docs-v102.yml` from main once the rows are in. |
