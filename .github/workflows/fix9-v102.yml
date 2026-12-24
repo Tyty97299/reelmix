@@ -1,0 +1,57 @@
+name: Fix v1.0.2 landscape orientation prompt
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: contains(github.event.head_commit.message, 'fix v1.0.2 landscape prompt')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Patch parser, tests and docs and push
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('MediaPics/Core/AlbumPromptParser.swift')
+          s = p.read_text()
+          old = '''        for (pattern, group, word) in subjectTable where contains("\\\\b(\\(pattern))\\\\b", in: lowered) {'''
+          new = '''        // Orientation phrases such as "in landscape" or "landscape orientation" describe the
+          // shape of the photo, not a landscape scene subject. "30 landscape photos" keeps the subject.
+          var subjectText = lowered
+          if result.orientation == .landscape {
+              subjectText = subjectText
+                  .replacingOccurrences(of: "\\\\bin\\\\s+landscape\\\\b", with: " ", options: .regularExpression)
+                  .replacingOccurrences(of: "\\\\blandscape\\\\s+(orientation|format|mode)\\\\b", with: " ", options: .regularExpression)
+                  .replacingOccurrences(of: "\\\\blandscape\\\\s+only\\\\b", with: " ", options: .regularExpression)
+          }
+          for (pattern, group, word) in subjectTable where contains("\\\\b(\\(pattern))\\\\b", in: subjectText) {'''
+          assert old in s, 'parser loop not found'
+          p.write_text(s.replace(old, new, 1))
+          p = Path('MediaPicsTests/PromptParsingTests.swift')
+          s = p.read_text()
+          old = '''        XCTAssertTrue(landscapeSubject.subjectGroups.contains("landscape"))'''
+          new = '''        XCTAssertTrue(landscapeSubject.subjectGroups.contains("landscape"))
+                  // "in landscape" is an orientation, not a landscape scene subject.
+                  let landscapeOrientation = parse("40 photos in landscape")
+                  XCTAssertEqual(landscapeOrientation.orientation, .landscape)
+                  XCTAssertFalse(landscapeOrientation.subjectGroups.contains("landscape"))
+                  let beachLandscape = parse("40 beach photos in landscape")
+                  XCTAssertEqual(beachLandscape.orientation, .landscape)
+                  XCTAssertTrue(beachLandscape.subjectGroups.contains("beach"))
+                  XCTAssertFalse(beachLandscape.subjectGroups.contains("landscape"))'''
+          assert old in s, 'test line not found'
+          p.write_text(s.replace(old, new, 1))
+          PY
+          cat Tools/ci_failures_add4.txt >> docs/CI-FAILURES.md
+          git rm -q Tools/ci_failures_add4.txt
+          git config user.name "MediaPics Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add MediaPics/Core/AlbumPromptParser.swift MediaPicsTests/PromptParsingTests.swift docs/CI-FAILURES.md
+          git commit -m "Fix v1.0.2 landscape prompt parsing and log tour failure"
+          git pull --rebase origin main
+          git push origin HEAD:main
