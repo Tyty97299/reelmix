@@ -1,0 +1,39 @@
+name: Fix v1.0.2 no-match test and docs
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: contains(github.event.head_commit.message, 'fix v1.0.2 no-match test')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Patch test and docs and push
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('MediaPicsTests/CountRuleTests.swift')
+          s = p.read_text()
+          old = '''        XCTAssertEqual(first.photos.count, 6)
+                  XCTAssertEqual(first.matchedCount, 0)
+                  XCTAssertTrue(first.photos.allSatisfy { $0.record.tags?.subject == .city })
+                  XCTAssertTrue(first.fallbackLine?.contains("No photos match") == true)'''
+          new = '''        XCTAssertTrue(first.photos.isEmpty)
+                  XCTAssertEqual(first.matchedCount, 0)
+                  XCTAssertTrue(first.fallbackLine?.contains("No photos match") == true)'''
+          assert old in s
+          p.write_text(s.replace(old, new, 1))
+          PY
+          cat Tools/ci_failures_add2.txt >> docs/CI-FAILURES.md
+          git rm -q Tools/ci_failures_add2.txt
+          git config user.name "MediaPics Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add MediaPicsTests/CountRuleTests.swift docs/CI-FAILURES.md
+          git commit -m "Fix v1.0.2 no-match test to match real-photos-only rule and log unit failure"
+          git pull --rebase origin main
+          git push origin HEAD:main
