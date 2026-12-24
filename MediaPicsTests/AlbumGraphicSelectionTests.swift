@@ -147,7 +147,7 @@ final class AlbumGraphicSelectionTests: XCTestCase {
 
     func testExactCountIsHonouredAndHeaderFallbackAndPhotosAgree() {
         let pool = (0..<12).map { index in
-            travelRecord(id: String(format: "trip%02d", index), date: TestCalendar.date(2026, 3, 1 + index, hour: 18), place: index % 2 == 0 ? "Nice" : nil, latitude: index % 2 == 1 ? 43.7 : nil, longitude: index % 2 == 1 ? 7.26 : nil)
+            travelRecord(id: String(format: "trip%02d", index), date: TestCalendar.date(2026, 3, 1 + index, hour: 18), latitude: index % 2 == 1 ? 43.7 : nil, longitude: index % 2 == 1 ? 7.26 : nil, place: index % 2 == 0 ? "Nice" : nil)
         }
         let enough = AlbumBuilder.build(prompt: prompt,
                                         quantity: AlbumQuantity(lower: 5, upper: 8),
