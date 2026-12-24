@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import ImageIO
 
 /// Raw evidence for one asset: what Vision and Photos metadata actually say.
 /// The tagger below turns it into PhotoTags with plain rules and leaves anything unsure unknown.
@@ -304,15 +305,15 @@ enum ImageQuality {
     /// True when the image source carries real camera fields: EXIF make, model, lens,
     /// shutter time or focal length. Saved graphics and screenshots have none of these.
     static func hasCameraMetadata(in source: CGImageSource) -> Bool {
-        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return false }
+        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as NSDictionary? else { return false }
         func filled(_ value: Any?) -> Bool {
             if let text = value as? String { return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             return value != nil
         }
-        if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+        if let tiff = props[kCGImagePropertyTIFFDictionary] as? NSDictionary {
             if filled(tiff[kCGImagePropertyTIFFMake]) || filled(tiff[kCGImagePropertyTIFFModel]) { return true }
         }
-        if let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+        if let exif = props[kCGImagePropertyExifDictionary] as? NSDictionary {
             if filled(exif[kCGImagePropertyExifLensModel])
                 || filled(exif[kCGImagePropertyExifExposureTime])
                 || filled(exif[kCGImagePropertyExifFNumber])

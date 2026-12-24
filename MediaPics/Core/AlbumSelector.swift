@@ -32,7 +32,7 @@ enum AlbumSelector {
         guard let camera = tags.hasCameraMetadata else { return false }
         if camera { return false }
         let flat = tags.flatColorShare ?? 0
-        if tags.isPNG == true || tags.isDocument || tags.isUtility { return true }
+        if tags.isPNG == true { return true }
         if tags.subject == .screenshot { return true }
         if flat >= 0.55 { return true }
         let hasPerson = record.hasFace || record.hasPerson || (tags.faces ?? 0) > 0 || tags.subjects.contains(.person) || tags.subjects.contains(.group) || tags.subjects.contains(.selfie)

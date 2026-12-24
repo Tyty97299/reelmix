@@ -190,7 +190,7 @@ actor ScanEngine {
         if let payload = await PhotoLibraryService.imageData(for: asset) {
             var measured: (sharpness: Double, exposure: Double, fingerprint: String, flatShare: Double)? = nil
             isPNG = (payload.uti ?? "").lowercased() == "public.png"
-            let decoded: VisionAnalysisResult? = autoreleasepool {
+            let decoded: VisionAnalysisResult? = autoreleasepool { () -> VisionAnalysisResult? in
                 // Decode at most 2048 px on the long side: Vision and quality checks do not
                 // need a full 48 MP bitmap, and the smaller decode is much faster.
                 guard let source = CGImageSourceCreateWithData(payload.data as CFData, nil) else { return nil }
