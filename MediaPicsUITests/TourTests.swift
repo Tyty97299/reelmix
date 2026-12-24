@@ -116,7 +116,7 @@ final class TourTests: MediaPicsUITestCase {
         _ = renameAlbum(app, to: "My 2026 Story", label: "tour")
 
         // Remix with a new prompt.
-        _ = remixAlbum(app, prompt: "40 beach photos in landscape", label: "tour")
+        _ = remixAlbum(app, prompt: "40 photos in landscape", label: "tour")
         if openPhoto(app, number: 1, label: "tour-remix") {
             app.swipeLeft()
             UI.sleep(0.7)
