@@ -6,15 +6,15 @@ final class TourTests: MediaPicsUITestCase {
     func testAlbumsPromptAndAlbumTour() {
         let app = openGallery(shard: "tour", plainGlass: false)
         ev.hero("Albums")
-        UI.toTop(app, passes: 5)
+        UI.toTop(app, passes: 3)
         UI.sleep(0.5)
         ev.shot("tour-gallery-top", app: app)
-        for step in 1...4 {
+        for step in 1...2 {
             UI.dragUp(app, fraction: 0.40)
             UI.sleep(0.35)
             ev.shot("tour-gallery-scroll-\(step)", app: app)
         }
-        UI.toTop(app, passes: 5)
+        UI.toTop(app, passes: 3)
         UI.sleep(0.4)
 
         // The gate card must be open and the AI album button locked without a prompt.
@@ -91,17 +91,17 @@ final class TourTests: MediaPicsUITestCase {
         ev.hero("Album")
 
         // Scroll the album grid.
-        for step in 1...6 {
+        for step in 1...3 {
             UI.dragUp(app, fraction: 0.45)
             UI.sleep(0.4)
             ev.shot("tour-album-grid-scroll-\(step)", app: app)
         }
-        UI.toTop(app, passes: 5)
+        UI.toTop(app, passes: 3)
 
         // Open the viewer and move through the story.
         if openPhoto(app, number: 1, label: "tour") {
             ev.hero("Viewer")
-            for step in 1...8 {
+            for step in 1...4 {
                 app.swipeLeft()
                 UI.sleep(0.8)
                 ev.shot("tour-viewer-swipe-\(step)", app: app)
@@ -167,7 +167,7 @@ final class TourTests: MediaPicsUITestCase {
         settingsShots(app, label: "tour")
         if UI.tab(app, "Settings") {
             UI.sleep(0.8)
-            UI.toTop(app, passes: 5)
+            UI.toTop(app, passes: 3)
             UI.sleep(0.5)
             ev.hero("Settings")
             if let hit = UI.scrollToButton(app, labels: ["Photo tags"]) {

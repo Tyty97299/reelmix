@@ -109,7 +109,8 @@ enum AlbumPromptParser {
             ("\\blandscapes?|scenery|scenic|nature|outdoors?|mountains?\\b", "landscape", "landscape"),
             ("\\bminimal|minimalist|clean aesthetic\\b", "minimal", "minimal"),
             ("\\bsports?|gym|workout|running|football|basketball|soccer|action|dance|dancing\\b", "action", "action"),
-            ("\\bflowers?|trees?|gardens?|forest\\b", "nature", "nature")
+            ("\\bflowers?|trees?|gardens?|forest\\b", "nature", "nature"),
+            ("\\bplaces?|destinations?|where i'?ve been|where i have been\\b", "travel", "places")
         ]
         for (pattern, group, word) in subjectTable where contains("\\b(\(pattern))\\b", in: lowered) {
             if !result.subjectGroups.contains(group) { result.subjectGroups.append(group) }

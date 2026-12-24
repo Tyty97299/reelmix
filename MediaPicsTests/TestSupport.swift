@@ -59,20 +59,29 @@ enum TestFixtures {
     }
 
     static func tags(subject: SubjectKind = .landscape,
+                     subjects: [SubjectKind]? = nil,
                      mood: MoodTag = .unknown,
                      peopleCount: Int? = 0,
                      timeOfDay: TimeOfDay = .midday,
                      place: String? = nil,
-                     tagVersion: Int = PhotoTagger.version) -> PhotoTags {
+                     tagVersion: Int = PhotoTagger.version,
+                     cameraMetadata: Bool? = true,
+                     isPNG: Bool? = false,
+                     flatColorShare: Double? = 0.12,
+                     isGraphic: Bool? = false) -> PhotoTags {
         var tags = PhotoTags()
         tags.subject = subject
-        tags.subjects = subject == .unknown ? [] : [subject]
+        tags.subjects = subjects ?? (subject == .unknown ? [] : [subject])
         tags.mood = mood
         tags.peopleCount = peopleCount
         tags.timeOfDay = timeOfDay
         tags.placeName = place
         tags.tagVersion = tagVersion
         tags.sharpness = 0.8
+        tags.hasCameraMetadata = cameraMetadata
+        tags.isPNG = isPNG
+        tags.flatColorShare = flatColorShare
+        tags.isGraphic = isGraphic
         return tags
     }
 

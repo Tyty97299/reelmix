@@ -27,11 +27,15 @@ struct TagEvidence: Sendable {
     var exposure: Double? = nil
     var fingerprint: String? = nil
     var largestFaceArea: Double? = nil
+    /// True when the file carries EXIF camera fields (make, model, lens, shutter or focal length).
+    var hasCameraMetadata: Bool? = nil
+    var isPNG: Bool = false
+    var flatColorShare: Double = 0
 }
 
 /// On-device rules from Vision output. Every tag has a reason, and anything unsure stays unknown.
 enum PhotoTagger {
-    static let version = 2
+    static let version = 3
 
     private static let cityWords: [String] = [
         "city", "cityscape", "skyline", "street", "urban", "downtown", "building", "buildings",
@@ -48,6 +52,13 @@ enum PhotoTagger {
     private static let cloudyWords: [String] = ["cloud", "clouds", "cloudy", "overcast"]
     private static let nightWords: [String] = ["night", "nighttime", "night time", "moon", "stars", "milky way", "fireworks", "city lights", "after dark", "neon"]
     private static let sunsetWords: [String] = ["sunset", "sunrise", "dusk", "dawn", "golden hour"]
+    /// Labels that point to drawn or designed images rather than a camera capture.
+    private static let graphicWords: [String] = [
+        "illustration", "logo", "graphic", "graphic design", "cartoon", "comic", "clip art", "clipart",
+        "drawing", "sketch", "painting", "digital art", "abstract art", "wallpaper", "poster", "banner",
+        "icon", "app icon", "emblem", "symbol", "font", "typography", "video game", "game art",
+        "screenshot", "text", "meme", "collage", "pattern", "design"
+    ]
     private static let actionWords: [String] = [
         "sport", "sports", "ball", "basketball", "soccer", "football", "tennis", "running", "gym", "weightlifting",
         "skateboard", "skateboarding", "bicycle", "cycling", "bike", "swimming", "surfing", "skiing", "snowboarding",
@@ -79,6 +90,24 @@ enum PhotoTagger {
         let groupLook = evidence.faceCount >= 3
         let personLook = evidence.hasFace || evidence.hasPerson
 
+        // A saved graphic is never a place or a scene. Only an image with no camera metadata
+        // that also looks synthetic (PNG, flat colour areas, illustration/logo labels,
+        // screenshot-like, a meme with text, or no faces and a simple flat look) is a graphic.
+        let graphicLabel = has(labels, Set(graphicWords))
+        let noCamera = evidence.hasCameraMetadata == false
+        let noFaces = !evidence.hasFace && !evidence.hasPerson
+        let flat = evidence.flatColorShare
+        let syntheticLook = evidence.isPNG || evidence.isScreenshot || evidence.isUtility || evidence.isDocument
+            || graphicLabel
+            || flat >= 0.58
+            || (flat >= 0.34 && noFaces)
+            || (noFaces && evidence.ocrText.count >= 12)
+        let graphic = noCamera && syntheticLook
+        tags.hasCameraMetadata = evidence.hasCameraMetadata
+        tags.isPNG = evidence.isPNG
+        tags.flatColorShare = evidence.flatColorShare
+        tags.isGraphic = graphic
+
         // What it is: facts from Photos metadata first, then scene evidence, most specific first.
         var subjects: [SubjectKind] = []
         func add(_ kind: SubjectKind) { if !subjects.contains(kind) { subjects.append(kind) } }
@@ -89,13 +118,13 @@ enum PhotoTagger {
         if groupLook { add(.group) }
         if selfieLook { add(.selfie) }
         if personLook { add(.person) }
-        if food { add(.food) }
-        if animal { add(.animal) }
-        if beach { add(.beach) }
-        if city { add(.city) }
-        if landscape { add(.landscape) }
-        if nature { add(.nature) }
-        if nightLook { add(.night) }
+        if food && !graphic { add(.food) }
+        if animal && !graphic { add(.animal) }
+        if beach && !graphic { add(.beach) }
+        if city && !graphic { add(.city) }
+        if landscape && !graphic { add(.landscape) }
+        if nature && !graphic { add(.nature) }
+        if nightLook && !graphic { add(.night) }
         if indoor { add(.indoor) }
 
         let subject: SubjectKind
@@ -104,17 +133,17 @@ enum PhotoTagger {
         else if evidence.isDocument { subject = .document }
         else if groupLook { subject = .group }
         else if selfieLook { subject = .selfie }
-        else if food { subject = .food }
-        else if animal { subject = .animal }
-        else if beach { subject = .beach }
-        else if city { subject = .city }
-        else if landscape { subject = .landscape }
-        else if nature { subject = .nature }
-        else if nightLook { subject = .night }
+        else if food && !graphic { subject = .food }
+        else if animal && !graphic { subject = .animal }
+        else if beach && !graphic { subject = .beach }
+        else if city && !graphic { subject = .city }
+        else if landscape && !graphic { subject = .landscape }
+        else if nature && !graphic { subject = .nature }
+        else if nightLook && !graphic { subject = .night }
         else if indoor { subject = .indoor }
         else if personLook { subject = .person }
         else if evidence.isVideo { subject = .video }
-        else if !labels.isEmpty { subject = .other }
+        else if graphic || !labels.isEmpty { subject = .other }
         else { subject = .unknown }
         if subjects.isEmpty && subject != .unknown { subjects.append(subject) }
         tags.subject = subject
@@ -159,7 +188,8 @@ enum PhotoTagger {
         tags.colors = Array(colors.prefix(3))
 
         // Mood is derived from scene and colour, and stays unknown when nothing clear applies.
-        if nightLook || tags.timeOfDay == .night || tags.timeOfDay == .dusk { tags.mood = .moody }
+        if graphic { tags.mood = .unknown }
+        else if nightLook || tags.timeOfDay == .night || tags.timeOfDay == .dusk { tags.mood = .moody }
         else if action { tags.mood = .energetic }
         else if animal { tags.mood = .playful }
         else if tags.timeOfDay == .sunset || tags.timeOfDay == .goldenHour || tags.timeOfDay == .dawn {
@@ -271,9 +301,53 @@ enum PhotoTagger {
 enum ImageQuality {
     static let side = 64
 
+    /// True when the image source carries real camera fields: EXIF make, model, lens,
+    /// shutter time or focal length. Saved graphics and screenshots have none of these.
+    static func hasCameraMetadata(in source: CGImageSource) -> Bool {
+        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return false }
+        func filled(_ value: Any?) -> Bool {
+            if let text = value as? String { return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            return value != nil
+        }
+        if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+            if filled(tiff[kCGImagePropertyTIFFMake]) || filled(tiff[kCGImagePropertyTIFFModel]) { return true }
+        }
+        if let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            if filled(exif[kCGImagePropertyExifLensModel])
+                || filled(exif[kCGImagePropertyExifExposureTime])
+                || filled(exif[kCGImagePropertyExifFNumber])
+                || filled(exif[kCGImagePropertyExifFocalLength]) { return true }
+        }
+        return false
+    }
+
+    /// Fallback for PNG files that carry an eXIf chunk with camera fields: ImageIO does not
+    /// always surface PNG EXIF as TIFF properties, so read the chunk directly.
+    static func pngHasCameraMetadata(data: Data) -> Bool {
+        let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+        guard data.count > 16, Array(data.prefix(8)) == signature else { return false }
+        let bytes = [UInt8](data)
+        var offset = 8
+        while offset + 12 <= bytes.count {
+            let length = (Int(bytes[offset]) << 24) | (Int(bytes[offset + 1]) << 16) | (Int(bytes[offset + 2]) << 8) | Int(bytes[offset + 3])
+            let typeStart = offset + 4
+            let type = String(bytes: bytes[typeStart..<(typeStart + 4)], encoding: .ascii) ?? ""
+            let dataStart = offset + 8
+            guard length >= 0, dataStart + length + 4 <= bytes.count else { return false }
+            if type == "eXIf" {
+                let chunk = String(decoding: bytes[dataStart..<(dataStart + length)], as: UTF8.self)
+                if chunk.contains("Apple") || chunk.contains("iPhone") || chunk.contains("Camera") { return true }
+            }
+            if type == "IEND" { break }
+            offset = dataStart + length + 4
+        }
+        return false
+    }
+
     /// sharpness: 0...1 from the standard deviation of the Laplacian on a 64 px grey copy.
     /// exposure: mean luminance 0...1. fingerprint: 64-bit difference hash as 16 hex digits.
-    static func measure(cgImage: CGImage) -> (sharpness: Double, exposure: Double, fingerprint: String) {
+    /// flatShare: share of pixels in the single most common brightness band (0...1).
+    static func measure(cgImage: CGImage) -> (sharpness: Double, exposure: Double, fingerprint: String, flatShare: Double) {
         var pixels = [UInt8](repeating: 0, count: side * side)
         let drawn: Bool = pixels.withUnsafeMutableBytes { raw -> Bool in
             guard let base = raw.baseAddress,
@@ -288,9 +362,12 @@ enum ImageQuality {
             context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
         }
-        guard drawn else { return (0, 0, "") }
+        guard drawn else { return (0, 0, "", 0) }
         let values = pixels.map { Double($0) / 255.0 }
         let exposure = values.reduce(0, +) / Double(values.count)
+        var bands = [Int](repeating: 0, count: 16)
+        for value in values { bands[min(15, max(0, Int(value * 16)))] += 1 }
+        let flatShare = Double(bands.max() ?? 0) / Double(max(1, values.count))
 
         var sum = 0.0
         var sumSquares = 0.0
@@ -322,7 +399,7 @@ enum ImageQuality {
                 bitIndex += 1
             }
         }
-        return (sharpness, exposure, String(format: "%016llx", bits))
+        return (sharpness, exposure, String(format: "%016llx", bits), flatShare)
     }
 
     /// Hamming distance between two hex fingerprints, or nil when either cannot be read.

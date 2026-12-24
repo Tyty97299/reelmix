@@ -10,6 +10,7 @@ Media Pics replaces ReelMix in this repository. The bundle identifier stays `com
 - **Indexing gate**: the AI album button stays disabled until every photo is tagged. The app shows the real count, for example "1,204 of 3,500 photos tagged", plus the time left from the measured tagging speed. The gate is checked in the album builder as well as in the UI, and it follows the current photo list and each photo's modification date: a changed or new photo keeps the gate closed until it is tagged again. Tagging saves in small batches (up to 20 photos or 2 seconds) and on pause or cancel, and resumes by itself after a restart or a memory warning. Photos decode at 2048 px for Vision, so large libraries tag faster.
 - **Prompt parsing**: reads the count or count range, the dates, places, people, subjects and mood from the words, with on-device rules plus Apple Intelligence when it is available. Month, season and relative date words never become place names. Any selfie word means selfies. Several subject words (for example "beach and food") match any of those scenes. Picks exactly that many real photos when enough match. When there are not enough matches, the album gets only the matching photos (never padded with unrelated ones) and says why in one line.
 - **Album controls next to the prompt box**: QUANTITY (30, 40, 50 photos, or a range like 30-50) and ORIENTATION (any, portrait, landscape, square). They are tappable and also understood when typed. The chips wrap to a new line so none is cut off. Each pick follows the photo's stored orientation and the count.
+- **Real photos only**: a saved graphic never enters an album and is never tagged as a place. An image with no camera metadata (no EXIF make, model, lens, shutter or focal length) that also looks synthetic (PNG, big flat colour areas, illustration, logo, wallpaper, cartoon or game art, meme, screenshot-like) is dropped. A landscape, city, beach or travel tag needs real camera evidence, so Vision calling a logo "city" does not make it travel. With a 2026 filter, real 2026 camera photos match a places prompt with a known place, coordinates only, or no place at all. Outdoor sunset, water, beach, skyline, landmark and city photos rank high; portraits, people and baby photos rank lower. The album holds only photos that pass the filters, and the header count, the photo list and the fallback line always state the same number.
 - **Deterministic selection**: the same prompt and the same library always give the same album, with the same photos, order, name and cover, whatever order the index is read in.
 - **Albums are live views**: an album stores only the prompt and photo IDs from the index. Media Pics names the album, chooses a cover and orders the photos as a story (chronological for date recaps, otherwise a strong opener, variety between neighbours and a calm or warm closing photo). Rename, delete and remix an album with a new prompt; your photos are never copied.
 - **Screens**: albums gallery, album grid, full-screen viewer, rename, delete and remix, all in Apple's Liquid Glass style.
@@ -22,7 +23,7 @@ python3 Tools/make_icon.py
 xcodebuild test -project MediaPics.xcodeproj -scheme MediaPics -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-GitHub Actions builds an unsigned archive on every push and attaches `MediaPics_v1.0.1.ipa` to the `v1.0.1` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
+GitHub Actions builds an unsigned archive on every push and attaches `MediaPics_v1.0.2.ipa` to the `v1.0.2` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
 
 ## Deep UI test
 
@@ -34,6 +35,17 @@ Every push runs 12 XCUITest shards on iPhone simulators (small, regular and larg
 - Apple's key-free cloud model (Foundation Models with Private Cloud Compute) needs iOS 27 and the newer Xcode SDK. This build targets iOS 18 and ships with Xcode 26.6, so prompt reading uses the on-device model when it is available and on-device rules otherwise. Media Pics makes no network calls of its own.
 - Vision tagging and an end-to-end run on a real photo library need a real iPhone. CI compiles every target, runs the pure unit tests and drives the app in the iPhone simulator.
 - Media Pics is portrait-only on iPhone.
+
+## Version 1.0.2 (build 3)
+
+Real photos only, plus a more reliable CI test run.
+
+- **Saved graphics never enter an album**: the scanner now reads real camera metadata (EXIF make, model, lens, shutter time, focal length), notes PNG files and measures flat colour areas. An image with no camera metadata that looks synthetic (PNG, big flat colour areas, illustration, logo, wallpaper, cartoon or game art, meme, screenshot-like) is marked as a graphic and dropped from albums. Graphics are never tagged with city, beach, landscape, nature or travel.
+- **Real evidence for scene tags**: landscape, city, beach, nature and travel matching needs a real camera photo. The travel group no longer matches a photo only because Vision called it city or landscape.
+- **Counts always agree**: the album holds only photos that pass the filters. When fewer than the requested minimum match, the matches are shown and one plain line says why. The header count, the stored count, the fallback line and the photo list use the same number.
+- **2026 places prompts**: "Make an album of the best places i've been during my 2026 year" is read as a 2026 travel prompt. Real 2026 camera photos are eligible when the place is known, known only from coordinates, or not known at all. Outdoor sunset, water, beach, skyline, landmark and city photos rank high; portraits, people and baby photos rank lower.
+- **Tests**: new unit tests with fixtures for an app icon, a logo, a wallpaper, an illustration, abstract art, a meme and a real camera travel photo. They assert that only the real travel photo is picked for "best places" and that the header count, fallback line and photo list always agree. The 12-shard UI matrix stays above 500 screenshots; the layout tours use fewer repeated scroll shots and no longer open the tag detail sheet outside the tags shard, and the long shards have more time.
+- **Release**: `MediaPics_v1.0.2.ipa`, tag `v1.0.2`, with the UI test report, contact sheets, hero screenshots and evidence archive. Older tags and releases are unchanged.
 
 ## Version 1.0.1 (build 2)
 

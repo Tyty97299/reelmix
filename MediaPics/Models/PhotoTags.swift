@@ -151,6 +151,15 @@ struct PhotoTags: Codable, Hashable, Sendable {
     var isScreenRecording: Bool = false
     var dominantHex: String? = nil
     var faces: Int? = nil
+    /// True when the file carries real camera metadata (EXIF make, model, lens, shutter or focal length).
+    var hasCameraMetadata: Bool? = nil
+    /// True when the stored file is a PNG.
+    var isPNG: Bool? = nil
+    /// Share of pixels in the single most common brightness band (0...1). Flat graphics score high.
+    var flatColorShare: Double? = nil
+    /// True when the image has no camera metadata and looks synthetic: PNG, big flat areas,
+    /// illustration, logo, cartoon, game art, screenshot-like or a meme with embedded text.
+    var isGraphic: Bool? = nil
     var tagVersion: Int = PhotoTagger.version
 
     var isTagged: Bool { tagVersion >= PhotoTagger.version && subject != .unknown }

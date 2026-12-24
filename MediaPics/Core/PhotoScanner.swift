@@ -183,13 +183,18 @@ actor ScanEngine {
         var sharpness: Double? = nil
         var exposure: Double? = nil
         var fingerprint: String? = nil
+        var cameraMetadata: Bool? = nil
+        var isPNG = false
+        var flatShare = 0.0
 
         if let payload = await PhotoLibraryService.imageData(for: asset) {
-            var measured: (sharpness: Double, exposure: Double, fingerprint: String)? = nil
+            var measured: (sharpness: Double, exposure: Double, fingerprint: String, flatShare: Double)? = nil
+            isPNG = (payload.uti ?? "").lowercased() == "public.png"
             let decoded: VisionAnalysisResult? = autoreleasepool {
                 // Decode at most 2048 px on the long side: Vision and quality checks do not
                 // need a full 48 MP bitmap, and the smaller decode is much faster.
                 guard let source = CGImageSourceCreateWithData(payload.data as CFData, nil) else { return nil }
+                cameraMetadata = PhotoTagger.hasCameraMetadata(in: source) || PhotoTagger.pngHasCameraMetadata(data: payload.data)
                 let options: [CFString: Any] = [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: false,
@@ -206,6 +211,7 @@ actor ScanEngine {
                 sharpness = measured.sharpness
                 exposure = measured.exposure
                 fingerprint = measured.fingerprint
+                flatShare = measured.flatShare
             }
             result = decoded
             let utility = decoded?.isUtility ?? false
@@ -228,10 +234,10 @@ actor ScanEngine {
             // Unreadable or iCloud-only photo with network access off. Keep real metadata so progress finishes.
             resolved = VisionAnalysisResult(labels: [], hasFace: false, hasPerson: false, hasAnimal: false, faceCount: 0, isDocument: false, aestheticsScore: -0.5, isUtility: true, ocrText: "", focusX: 0.5, focusY: 0.5, averageColor: RGBAColor(r: 0.5, g: 0.5, b: 0.5), dominantColor: RGBAColor(r: 0.5, g: 0.5, b: 0.5), featureVector: [])
         }
-        return makeRecord(asset: asset, result: resolved, featureFile: featureFile, featureCount: featureCount, screenshot: screenshot, place: place, sharpness: sharpness, exposure: exposure, fingerprint: fingerprint)
+        return makeRecord(asset: asset, result: resolved, featureFile: featureFile, featureCount: featureCount, screenshot: screenshot, place: place, sharpness: sharpness, exposure: exposure, fingerprint: fingerprint, cameraMetadata: cameraMetadata, isPNG: isPNG, flatColorShare: flatShare)
     }
 
-    private func makeRecord(asset: PHAsset, result: VisionAnalysisResult, featureFile: String?, featureCount: Int, screenshot: Bool, place: Place?, sharpness: Double?, exposure: Double?, fingerprint: String?) -> AssetRecord {
+    private func makeRecord(asset: PHAsset, result: VisionAnalysisResult, featureFile: String?, featureCount: Int, screenshot: Bool, place: Place?, sharpness: Double?, exposure: Double?, fingerprint: String?, cameraMetadata: Bool?, isPNG: Bool, flatColorShare: Double) -> AssetRecord {
         let coordinate = asset.location?.coordinate
         var evidence = TagEvidence()
         evidence.labels = result.labels
@@ -257,6 +263,9 @@ actor ScanEngine {
         evidence.exposure = exposure
         evidence.fingerprint = fingerprint
         evidence.largestFaceArea = result.largestFaceArea
+        evidence.hasCameraMetadata = cameraMetadata
+        evidence.isPNG = isPNG
+        evidence.flatColorShare = flatColorShare
         let tags = PhotoTagger.tags(from: evidence, calendar: .current)
         return AssetRecord(id: asset.localIdentifier,
                            creationDate: asset.creationDate,

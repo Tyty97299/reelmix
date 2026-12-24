@@ -20,8 +20,36 @@ struct AlbumSelectionResult: Sendable {
 }
 
 enum AlbumSelector {
-    /// Photos only: videos, screen recordings, screenshots, documents and utility images
-    /// never go into an album.
+    /// True when an image is a saved graphic: no camera metadata and a synthetic look
+    /// (PNG, big flat colour areas, illustration or logo labels, screenshot-like, meme text,
+    /// or no faces with a simple flat look). Saved logos, app icons, wallpapers and memes
+    /// are never photos and never enter an album.
+    static func isSyntheticGraphic(_ record: AssetRecord) -> Bool {
+        if record.isScreenshot || record.isDocument { return true }
+        guard let tags = record.tags else { return false }
+        if tags.isGraphic == true { return true }
+        if tags.subject == .screenshot || tags.subject == .document || tags.isScreenRecording || tags.isVideo { return true }
+        guard let camera = tags.hasCameraMetadata else { return false }
+        if camera { return false }
+        let flat = tags.flatColorShare ?? 0
+        if tags.isPNG == true || tags.isDocument || tags.isUtility { return true }
+        if tags.subject == .screenshot { return true }
+        if flat >= 0.55 { return true }
+        let hasPerson = record.hasFace || record.hasPerson || (tags.faces ?? 0) > 0 || tags.subjects.contains(.person) || tags.subjects.contains(.group) || tags.subjects.contains(.selfie)
+        if flat >= 0.34 && !hasPerson { return true }
+        return false
+    }
+
+    /// True when a scene tag (beach, city, landscape, nature, travel) comes from a real
+    /// camera photo: the file has camera metadata and is not a graphic.
+    static func hasRealPhotoEvidence(_ record: AssetRecord) -> Bool {
+        guard !isSyntheticGraphic(record) else { return false }
+        guard let tags = record.tags else { return false }
+        return tags.hasCameraMetadata == true
+    }
+
+    /// Photos only: videos, screen recordings, screenshots, documents, utility images
+    /// and saved graphics never go into an album.
     static func isPhotoOnly(_ record: AssetRecord) -> Bool {
         if record.isVideo { return false }
         if let tags = record.tags {
@@ -30,6 +58,7 @@ enum AlbumSelector {
         }
         if record.isScreenshot || record.isDocument || record.isUtility { return false }
         if record.tags?.subject == .screenshot || record.tags?.subject == .document { return false }
+        if isSyntheticGraphic(record) { return false }
         return record.pixelWidth > 0 && record.pixelHeight > 0
     }
 
@@ -89,8 +118,14 @@ enum AlbumSelector {
     }
 
     /// Matches a scene word against real tags first, then Vision labels and flags.
+    /// A landscape, city, beach or travel tag needs real photo evidence: the file must
+    /// carry camera metadata and must not be a graphic. Vision labels alone never match
+    /// a saved logo, app icon, wallpaper, cartoon or meme.
     static func matchesGroup(_ record: AssetRecord, group: String) -> Bool {
+        if isSyntheticGraphic(record) { return false }
+        let realPhoto = hasRealPhotoEvidence(record)
         if let tags = record.tags, tags.tagVersion >= PhotoTagger.version {
+            guard realPhoto else { return false }
             switch group {
             case "beach": if tags.subjects.contains(.beach) { return true }
             case "food": if tags.subjects.contains(.food) { return true }
@@ -107,7 +142,17 @@ enum AlbumSelector {
             case "nature":
                 if tags.subjects.contains(.nature) || tags.subjects.contains(.landscape) || tags.subjects.contains(.beach) { return true }
             case "travel":
-                if tags.subjects.contains(.city) || tags.subjects.contains(.beach) || tags.subjects.contains(.landscape) { return true }
+                // Real travel evidence: a known place (stored name or GPS coordinates), or a
+                // real camera photo whose tags show a place to be: city, beach, landscape,
+                // nature, mountains or a known building. Vision's "city" or "landscape" label
+                // on its own is not enough without camera metadata.
+                let knownPlace = tags.placeName?.isEmpty == false || tags.country?.isEmpty == false || record.hasLocation
+                let placeScene = tags.subjects.contains(.city) || tags.subjects.contains(.beach) || tags.subjects.contains(.landscape)
+                    || tags.subjects.contains(.nature) || tags.subjects.contains(.night)
+                let landmark = LabelCatalog.matches(record, groupID: "architecture")
+                    || LabelCatalog.matches(record, groupID: "travel")
+                if knownPlace { return true }
+                if placeScene || landmark { return true }
             case "architecture":
                 if LabelCatalog.matches(record, groupID: "architecture") { return true }
             case "sunset":
@@ -121,8 +166,13 @@ enum AlbumSelector {
             default: break
             }
         }
+        // Tag sets from an older scan or no tags: scene groups still need real camera evidence.
+        if record.tags != nil && !realPhoto { return false }
         if LabelCatalog.group(id: group) != nil { return LabelCatalog.matches(record, groupID: group) }
         if group == "pets" { return LabelCatalog.matches(record, groupID: "animals") }
+        if group == "travel", let tags = record.tags, tags.hasCameraMetadata == true {
+            return LabelCatalog.matches(record, groupID: "travel")
+        }
         return false
     }
 
@@ -151,6 +201,26 @@ enum AlbumSelector {
             var hits = 0
             for group in groups where matchesGroup(record, group: group) { hits += 1 }
             if !groups.isEmpty { value += 0.22 * Double(hits) / Double(groups.count) }
+        }
+        // A places or travel prompt ranks outdoor scenes, sunlight, water and skylines high
+        // and portraits, people and baby photos lower.
+        if groups.contains("travel") || groups.contains("places") {
+            let labels = record.labels.map { LabelCatalog.canonical($0) }
+            let sceneWords = ["skyline", "landmark", "waterfront", "sunset", "sunrise", "water", "ocean", "sea", "beach", "mountain", "cityscape", "sky", "coast", "harbor", "bridge"]
+            var bonus = 0.0
+            if let tags {
+                if tags.subjects.contains(.beach) || tags.subjects.contains(.city) || tags.subjects.contains(.landscape) { bonus += 0.10 }
+                if tags.subjects.contains(.nature) { bonus += 0.06 }
+                if tags.timeOfDay == .sunset || tags.timeOfDay == .goldenHour || tags.timeOfDay == .dawn { bonus += 0.08 }
+                if tags.weather == .indoor || tags.subject == .indoor { bonus -= 0.08 }
+                if tags.subject == .selfie || tags.subject == .group || tags.subjects.contains(.person) { bonus -= 0.14 }
+                if tags.subjects.contains(.food) { bonus -= 0.05 }
+            }
+            if labels.contains(where: { label in sceneWords.contains(where: { label.contains($0) }) }) { bonus += 0.06 }
+            let peopleWords = ["portrait", "person", "people", "baby", "toddler", "child", "kid", "family", "selfie", "face", "smile", "bride", "groom"]
+            if labels.contains(where: { label in peopleWords.contains(where: { label.contains($0) }) }) { bonus -= 0.10 }
+            if record.hasFace || record.hasPerson { bonus -= 0.10 }
+            value += bonus
         }
         return value
     }
@@ -265,25 +335,23 @@ enum AlbumSelector {
             return true
         }
 
-        var sorted = ranked(matching, parse: parse, groups: groups)
-        var fallbackLine: String? = nil
-        let matched = sorted.count
-        if sorted.isEmpty {
-            // No photo matches a hard rule: show the closest photos from the library
-            // (when the library has any) and say so in one line, instead of an empty album.
-            if !photoRecords.isEmpty {
-                sorted = ranked(photoRecords, parse: parse, groups: groups)
-            }
-            fallbackLine = "No photos match \(requestWords(rules)) yet, so this is the closest set from your library."
-        }
+        // Every filter is a hard rule: the album holds only photos that pass them. A filter
+        // with zero matches gives an empty album with one plain line, never unrelated photos.
+        let sorted = ranked(matching, parse: parse, groups: groups)
         let target = min(rules.targetUpper, sorted.count)
         let picked = pick(sorted, limit: target, parse: parse, vectors: featureVectors)
-        if fallbackLine == nil && matched < rules.targetLower {
-            fallbackLine = "Only \(matched) of \(rules.targetLower) photos match \(requestWords(rules)), so this is the closest set from your library."
-        }
         let ordered = order(picked, parse: parse)
         let photos = ordered.map { AlbumPhoto(record: $0, reason: reason(for: $0, parse: parse), score: score($0, parse: parse, groups: groups)) }
-        return AlbumSelectionResult(photos: photos, matchedCount: matched, targetCount: picked.count, fallbackLine: fallbackLine)
+        // The header count, the stored count, the fallback line and the photo list all use
+        // the same number: the photos that are actually in the album.
+        let count = photos.count
+        var fallbackLine: String? = nil
+        if count == 0 {
+            fallbackLine = "No photos match \(requestWords(rules)) yet, so this album is empty. Try a different prompt."
+        } else if count < rules.targetLower {
+            fallbackLine = "Only \(count) of \(rules.targetLower) photos match \(requestWords(rules)), so this is the closest set: the \(count) matching photos."
+        }
+        return AlbumSelectionResult(photos: photos, matchedCount: sorted.count, targetCount: count, fallbackLine: fallbackLine)
     }
 
     private static func requestWords(_ rules: AlbumRules) -> String {

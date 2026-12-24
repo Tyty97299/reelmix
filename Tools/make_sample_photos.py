@@ -40,8 +40,23 @@ def write_png(path, width, height, pixel):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
 
+    # Minimal EXIF TIFF block (camera make and model) so the sample PNGs carry real
+    # camera metadata and are treated like camera photos by the album rules.
+    make = b"Apple\x00"
+    model = b"iPhone 15 Pro\x00"
+    ifd_size = 2 + 2 * 12 + 4
+    data_start = 8 + ifd_size
+    make_offset = data_start
+    model_offset = make_offset + len(make)
+    tiff = struct.pack("<2sHI", b"II", 42, 8)
+    tiff += struct.pack("<H", 2)
+    tiff += struct.pack("<HHII", 0x010F, 2, len(make), make_offset)
+    tiff += struct.pack("<HHII", 0x0110, 2, len(model), model_offset)
+    tiff += struct.pack("<I", 0)
+    tiff += make + model
+
     header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + chunk(b"IEND", b"")
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"eXIf", tiff) + chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + chunk(b"IEND", b"")
     with open(path, "wb") as handle:
         handle.write(png)
 

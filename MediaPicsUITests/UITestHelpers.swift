@@ -15,9 +15,12 @@ class MediaPicsUITestCase: XCTestCase {
     func openGallery(shard: String, arguments: [String] = [], plainGlass: Bool = true, waitReady: Bool = true, timeout: TimeInterval = 480) -> XCUIApplication {
         ev.begin(shard)
         let app = UI.launch(arguments, plainGlass: plainGlass)
-        UI.sleep(2.2)
-        ev.shot("\(shard)-first-run", app: app)
+        // Let the simulator settle before the first permission tap: a loaded CI runner can
+        // stall a tap that lands during app launch. The first-run shot is taken afterwards
+        // so a screenshot query cannot add load to the launch window.
+        UI.sleep(3.5)
         UI.ensureAuthorized(app)
+        ev.shot("\(shard)-first-run", app: app)
         if waitReady {
             let ready = UI.waitForTaggingReady(app, timeout: timeout)
             UI.sleep(1.0)

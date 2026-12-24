@@ -259,7 +259,9 @@ extension UI {
     static func ensureAuthorized(_ app: XCUIApplication, rounds: Int = 4) {
         sleep(1.0)
         let allow = app.buttons["Allow Photo Access"].firstMatch
-        guard allow.waitForExistence(timeout: 6) else { return }
+        guard allow.waitForExistence(timeout: 20) else { return }
+        // Give the app a moment to finish its first frame before the tap is synthesized.
+        if !app.keyboards.firstMatch.exists { sleep(0.6) }
         var tapped = ""
         for _ in 0..<rounds {
             if allow.exists && allow.isHittable { allow.tap() } else if allow.exists { reveal(app, allow); if allow.isHittable { allow.tap() } }

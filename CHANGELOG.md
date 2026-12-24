@@ -2,6 +2,24 @@
 
 All notable changes to Media Pics (and, before it, ReelMix). Builds are unsigned IPAs on the GitHub releases page.
 
+## 1.0.2 (build 3) - 2026-12-24 - Media Pics
+
+Selection fix: albums contain real photos only.
+
+### Real photos only
+
+- **Graphics are dropped**: new camera metadata check (EXIF make, model, lens, shutter or focal length), PNG flag and flat-colour share in `PhotoTags`. An image with no camera metadata that also looks synthetic (PNG, big flat colour areas, illustration, logo, wallpaper, cartoon or game art, meme with text, screenshot-like) is marked `isGraphic`, never tagged with city, beach, landscape, nature or travel, and never enters an album.
+- **Real evidence for scenes**: `AlbumSelector.matchesGroup` requires real camera evidence for landscape, city, beach, nature, travel, night, sunset, architecture, mountains, minimal and action tags. The travel group does not match a photo only because Vision called it city or landscape.
+- **Counts agree**: the album contains only photos that pass the filters. The header count, `targetCount`, the fallback line and the photo list all use the same number; fewer matches than the requested minimum show the matches and one line that says why, and zero matches give an empty album with a plain line instead of unrelated photos.
+- **Places prompts**: "best places i've been during my 2026 year" parses as a travel prompt with the 2026 date range and no invented place name. Real 2026 camera photos are eligible with a stored place, coordinates only or no place. Outdoor sunset, golden hour, water, beach, skyline, landmark and city photos get a ranking boost; portraits, people, baby and family photos rank lower.
+- **Tag set version 3**: the scanner extracts camera metadata, flags PNGs and measures flat colour share, so every photo is re-tagged once on update.
+
+### Tests and release
+
+- New `AlbumGraphicSelectionTests`: fixtures for an app icon, a bull logo, an illustration, a wallpaper, abstract art and a meme plus a real camera travel photo. They assert that only the real travel photo is picked, that graphics are never tagged as places, that the 2026 filter accepts coordinates-only and no-place camera photos, that counts always agree, and that outdoor scenes rank above portraits.
+- UI matrix: 12 shards stay above 500 screenshots. The layout tours use fewer repeated scroll shots and skip the tag detail sheet (covered by the tags shard); the tour uses fewer repeated viewer swipes. The permission wait is longer and the first-run screenshot moved after the permission answer, so a stalled simulator is less likely to fail on launch. The UI job timeout is 330 minutes and the per-test allowance is 50 minutes.
+- Build 1.0.2 (build 3), tag `v1.0.2`, release `MediaPics_v1.0.2.ipa` with UI test report, contact sheets, hero screenshots and evidence archive. Older tags `v1.0.0`, `v1.0.1`, `v1.1.0` and `v1.3.0` and their releases are unchanged.
+
 ## 1.0.1 (build 2) - 2026-12-22 - Media Pics
 
 Improvement pass: album selection, indexing speed, gate reliability and Liquid Glass UI polish.
