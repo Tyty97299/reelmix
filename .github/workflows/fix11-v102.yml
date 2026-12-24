@@ -1,0 +1,46 @@
+name: Fix v1.0.2 photo-in place bug
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: contains(github.event.head_commit.message, 'v1.0.2 photo-in place')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Patch parser, tests and docs and push
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('MediaPics/Core/AlbumPromptParser.swift')
+          s = p.read_text()
+          old = '"fall", "weekend", "day", "photo", "photos",'
+          new = '"fall", "weekend", "day", "photo", "photos", "landscape", "portrait", "square", "orientation", "any",'
+          assert old in s, 'generic list not found'
+          p.write_text(s.replace(old, new, 1))
+          p = Path('MediaPicsTests/PromptParsingTests.swift')
+          s = p.read_text()
+          old = '''        XCTAssertFalse(landscapeOrientation.subjectGroups.contains("landscape"))'''
+          new = '''        XCTAssertFalse(landscapeOrientation.subjectGroups.contains("landscape"))
+                  XCTAssertNil(landscapeOrientation.place)'''
+          assert old in s, 'orientation assertion not found'
+          s = s.replace(old, new, 1)
+          old = '''        XCTAssertFalse(beachLandscape.subjectGroups.contains("landscape"))'''
+          new = '''        XCTAssertFalse(beachLandscape.subjectGroups.contains("landscape"))
+                  XCTAssertNil(beachLandscape.place)'''
+          assert old in s, 'beach assertion not found'
+          p.write_text(s.replace(old, new, 1))
+          PY
+          cat Tools/ci_failures_add6.txt >> docs/CI-FAILURES.md
+          git rm -q Tools/ci_failures_add6.txt
+          git config user.name "MediaPics Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add MediaPics/Core/AlbumPromptParser.swift MediaPicsTests/PromptParsingTests.swift docs/CI-FAILURES.md
+          git commit -m "Fix v1.0.2 photo-in place parsing and log tour failure"
+          git pull --rebase origin main
+          git push origin HEAD:main

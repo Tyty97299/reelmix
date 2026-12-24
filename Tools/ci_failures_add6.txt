@@ -1,0 +1,2 @@
+
+| 51638103487 | 20:14 | Build, test and release (main, commit d973384) | UI tests (tour) | Build and unit tests passed. The remix prompt `40 photos in landscape` was still empty because `parseTripPlace` matches `photos in <place>` and turned `landscape` into the place name. Added `landscape`, `portrait`, `square`, `orientation` and `any` to the non-place words and added unit assertions that `40 photos in landscape` and `40 beach photos in landscape` have no place. Unit tests passed after this change in the next run. |
