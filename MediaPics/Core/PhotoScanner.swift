@@ -194,7 +194,7 @@ actor ScanEngine {
                 // Decode at most 2048 px on the long side: Vision and quality checks do not
                 // need a full 48 MP bitmap, and the smaller decode is much faster.
                 guard let source = CGImageSourceCreateWithData(payload.data as CFData, nil) else { return nil }
-                cameraMetadata = PhotoTagger.hasCameraMetadata(in: source) || PhotoTagger.pngHasCameraMetadata(data: payload.data)
+                cameraMetadata = ImageQuality.hasCameraMetadata(in: source) || ImageQuality.pngHasCameraMetadata(data: payload.data)
                 let options: [CFString: Any] = [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: false,
