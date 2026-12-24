@@ -49,6 +49,14 @@ final class PromptParsingTests: XCTestCase {
         let landscapeSubject = parse("30 landscape photos")
         XCTAssertNil(landscapeSubject.orientation)
         XCTAssertTrue(landscapeSubject.subjectGroups.contains("landscape"))
+        // "in landscape" is an orientation, not a landscape scene subject.
+        let landscapeOrientation = parse("40 photos in landscape")
+        XCTAssertEqual(landscapeOrientation.orientation, .landscape)
+        XCTAssertFalse(landscapeOrientation.subjectGroups.contains("landscape"))
+        let beachLandscape = parse("40 beach photos in landscape")
+        XCTAssertEqual(beachLandscape.orientation, .landscape)
+        XCTAssertTrue(beachLandscape.subjectGroups.contains("beach"))
+        XCTAssertFalse(beachLandscape.subjectGroups.contains("landscape"))
     }
 
     func testSeasonsMonthsRelativeDatesAndYears() {

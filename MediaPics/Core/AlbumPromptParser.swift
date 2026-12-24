@@ -112,7 +112,16 @@ enum AlbumPromptParser {
             ("\\bflowers?|trees?|gardens?|forest\\b", "nature", "nature"),
             ("\\bplaces?|destinations?|where i'?ve been|where i have been\\b", "travel", "places")
         ]
-        for (pattern, group, word) in subjectTable where contains("\\b(\(pattern))\\b", in: lowered) {
+        // Orientation phrases such as "in landscape" or "landscape orientation" describe the
+// shape of the photo, not a landscape scene subject. "30 landscape photos" keeps the subject.
+var subjectText = lowered
+if result.orientation == .landscape {
+    subjectText = subjectText
+        .replacingOccurrences(of: "\\bin\\s+landscape\\b", with: " ", options: .regularExpression)
+        .replacingOccurrences(of: "\\blandscape\\s+(orientation|format|mode)\\b", with: " ", options: .regularExpression)
+        .replacingOccurrences(of: "\\blandscape\\s+only\\b", with: " ", options: .regularExpression)
+}
+for (pattern, group, word) in subjectTable where contains("\\b(\(pattern))\\b", in: subjectText) {
             if !result.subjectGroups.contains(group) { result.subjectGroups.append(group) }
             if !result.subjectWords.contains(word) { result.subjectWords.append(word) }
         }
