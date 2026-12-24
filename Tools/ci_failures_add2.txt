@@ -1,2 +1,0 @@
-
-| 51589556913 | 13:12 | Build, test and release (main, commit edbcfb8) | Unit tests | Build passed and uploaded MediaPics_v1.0.2.ipa. All new tests passed; one old `CountRuleTests.testNoMatchReturnsClosestPhotosFromLibrary` still expected 6 unrelated city photos on a zero-match beach prompt, which is the old padding behaviour the 1.0.2 fix removed. Updated the test to expect an empty album, matchedCount 0, the same plain line and the same deterministic order, which matches the new real-photos-only rule. |

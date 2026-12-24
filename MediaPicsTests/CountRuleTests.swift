@@ -253,9 +253,8 @@ final class CountRuleTests: XCTestCase {
         let rules = AlbumRules(parse: parse, quantity: AlbumQuantity(lower: 6, upper: 6), orientation: .any)
         let first = AlbumSelector.select(records: pool, rules: rules)
         let second = AlbumSelector.select(records: Array(pool.reversed()), rules: rules)
-        XCTAssertEqual(first.photos.count, 6)
+        XCTAssertTrue(first.photos.isEmpty)
         XCTAssertEqual(first.matchedCount, 0)
-        XCTAssertTrue(first.photos.allSatisfy { $0.record.tags?.subject == .city })
         XCTAssertTrue(first.fallbackLine?.contains("No photos match") == true)
         XCTAssertEqual(first.photos.map(\.record.id), second.photos.map(\.record.id))
     }
