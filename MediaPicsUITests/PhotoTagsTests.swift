@@ -143,11 +143,15 @@ final class PhotoTagsTests: MediaPicsUITestCase {
                 }
                 UI.closeSheet(app)
                 UI.sleep(1.0)
-                // Close the Photo tags browser sheet too, back to Settings.
-                let done = app.buttons.matching(NSPredicate(format: "label ==[c] 'Done'")).firstMatch
-                if done.waitForExistence(timeout: 5) && done.isHittable {
-                    done.tap()
-                    UI.sleep(1.2)
+                // Close the Photo tags browser sheet too, back to Settings. The keyboard can
+                // come back after the detail closes, so repeat until the search field is gone.
+                for _ in 0..<4 {
+                    if app.textFields["Search tags"].firstMatch.exists {
+                        UI.closeSheet(app)
+                        UI.sleep(0.9)
+                    } else {
+                        break
+                    }
                 }
             }
         } else {
