@@ -1,9 +1,0 @@
-
-
-## 2026-12-24 - v1.0.2 first test runs (build 3)
-
-| Run | UTC | Workflow | Failed step | What failed and how to fix |
-| --- | --- | --- | --- | --- |
-| 51581877966 | 12:14 | Build, test and release (main, commit f5a4128) | Build MediaPics_v1.0.2.ipa | Swift compile errors in the new real-photo code: `PhotoTags` has no `isDocument` or `isUtility` (use `record.isDocument` and `record.isUtility`, the tag fields do not exist), `autoreleasepool` closure inferred non-optional `VisionAnalysisResult` (added explicit `() -> VisionAnalysisResult? in`), and `CGImageSource` constants needed `import ImageIO` in `PhotoTagger.swift` (also read EXIF through `NSDictionary`). Fixed in commits d4027fa and bfe9de2. |
-| 51583025720 | 12:26 | Build, test and release (main, commit f76ff98) | Build MediaPics_v1.0.2.ipa | `PhotoScanner.swift` called `PhotoTagger.hasCameraMetadata` and `PhotoTagger.pngHasCameraMetadata`; both live in `ImageQuality`. Changed the calls to `ImageQuality.*` (commit bfe9de2, run 51585073677). |
-| 51585073677 | 12:49 | Build, test and release (main, commit 5e42eaa) | Unit tests | Build passed and the IPA was uploaded; the unit test target failed to compile the new `AlbumGraphicSelectionTests.swift` because two fixture calls had arguments out of order (`flat` after `ocr`, `latitude` after `place`). Reordered the arguments in the meme fixture and the exact-count check (commit fcc79cd). No app test failed. |
