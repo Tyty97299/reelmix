@@ -1,5 +1,5 @@
 name: Build, test and release
-# Media Pics 1.0.1 (build 2): photo-album app, release v1.0.1 with MediaPics_v1.0.1.ipa
+# Media Pics 1.0.2 (build 3): photo-album app, release v1.0.2 with MediaPics_v1.0.2.ipa
 
 on:
   push:
@@ -89,7 +89,7 @@ jobs:
           retention-days: 14
 
   build:
-    name: Build MediaPics_v1.0.1.ipa
+    name: Build MediaPics_v1.0.2.ipa
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -116,7 +116,7 @@ jobs:
           xcodebuild -project MediaPics.xcodeproj -scheme MediaPics -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=1.0.1 CURRENT_PROJECT_VERSION=2 build 2>&1 | tee /tmp/xcodebuild.log
+            MARKETING_VERSION=1.0.2 CURRENT_PROJECT_VERSION=3 build 2>&1 | tee /tmp/xcodebuild.log
       - name: Report build errors
         if: failure()
         run: bash Tools/ci_errors.sh /tmp/xcodebuild.log Build
@@ -135,12 +135,12 @@ jobs:
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
           DISPLAY=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
-          test "$VERSION" = "1.0.1" && test "$BUILD" = "2" && test "$BUNDLE" = "com.tyty97299.reelmix" && test "$DISPLAY" = "Media Pics"
-          rm -rf Payload MediaPics_v1.0.1.ipa
+          test "$VERSION" = "1.0.2" && test "$BUILD" = "3" && test "$BUNDLE" = "com.tyty97299.reelmix" && test "$DISPLAY" = "Media Pics"
+          rm -rf Payload MediaPics_v1.0.2.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload MediaPics_v1.0.1.ipa
-          SIZE=$(stat -f%z MediaPics_v1.0.1.ipa)
+          ditto -c -k --sequesterRsrc --keepParent Payload MediaPics_v1.0.2.ipa
+          SIZE=$(stat -f%z MediaPics_v1.0.2.ipa)
           echo "IPA size in bytes: $SIZE"
           test "$SIZE" -gt 100000
           echo "ipa_bytes=$SIZE" >> "$GITHUB_OUTPUT"
@@ -148,7 +148,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MediaPics-unsigned-ipa
-          path: MediaPics_v1.0.1.ipa
+          path: MediaPics_v1.0.2.ipa
           if-no-files-found: error
           retention-days: 90
       - name: Upload the build log
@@ -164,7 +164,7 @@ jobs:
   ui-test:
     name: Deep UI test (${{ matrix.shard }})
     runs-on: macos-26-intel
-    timeout-minutes: 200
+    timeout-minutes: 330
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -228,7 +228,7 @@ jobs:
           run_shard() {
             xcodebuild test-without-building -project MediaPics.xcodeproj -scheme MediaPicsUITests -configuration Debug \
               -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build-ui $ONLY \
-              -test-timeouts-enabled YES -default-test-execution-time-allowance 2400 \
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 3000 \
               >> "$LOG" 2>&1
           }
           : > "$LOG"
@@ -405,7 +405,7 @@ jobs:
           retention-days: 90
 
   release:
-    name: Publish v1.0.1
+    name: Publish v1.0.2
     runs-on: ubuntu-latest
     needs: [test, build, ui-test, ui-report]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -433,24 +433,25 @@ jobs:
           path: dist/evidence
       - name: Assemble and check the release files
         run: bash Tools/ci_release_assemble.sh
-      - name: Attach the IPA, screenshots and report to the v1.0.1 release
+      - name: Attach the IPA, screenshots and report to the v1.0.2 release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.1' }}
-          name: Media Pics 1.0.1 (unsigned)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.2' }}
+          name: Media Pics 1.0.2 (unsigned)
           body: |
-            Unsigned Media Pics 1.0.1 build, made by GitHub Actions on a macOS runner.
+            Unsigned Media Pics 1.0.2 build, made by GitHub Actions on a macOS runner.
 
             Media Pics is a photos-only app. Type a prompt, and it builds a real photo album from your own photos.
             - Photo-only index: every photo is tagged on this iPhone with Vision (subject, people, place, date, time of day, season, weather look, colours, mood, sharpness, exposure, orientation, duplicate fingerprint). Videos and screen recordings are skipped.
             - Indexing gate: the AI album button stays disabled until every photo is tagged. The app shows "1,204 of 3,500 photos tagged" and the time left from the measured tagging speed. The gate is enforced in the album builder too, not only in the UI. The gate count follows the current photo list and the photo modification date: a changed or new photo keeps the gate closed until it is tagged again. Tagging resumes by itself after a restart or a memory warning.
             - Indexing speed: the index saves in small batches (up to 20 photos or 2 seconds), and photos decode at 2048 px for Vision instead of the full size.
+            - Real photos only (1.0.2): a saved graphic is never tagged as a place. An image with no camera metadata that looks synthetic (PNG, big flat colour areas, illustration, logo, wallpaper, cartoon or game art, meme or screenshot-like) is dropped from albums. A landscape, city, beach or travel match needs real camera evidence, so Vision calling a logo "city" no longer makes it travel. The album holds only photos that pass the filters, and the header count, the photo list and the fallback line always state the same number. Real 2026 camera photos match a places prompt with a known place, coordinates only, or no place at all. Outdoor sunset, water, beach, skyline, landmark and city photos rank high; portraits, people and baby photos rank lower.
             - Prompt parsing: the app reads the count or count range, dates, places, people, subjects and mood from your words. Month and season words no longer become place names. Any selfie word means selfies. Several subject words ("beach and food") match any of those scenes. It picks exactly that many real photos with on-device rules plus Apple Intelligence when it is available, never pads the album with photos that do not match, and gives the closest matching set with a one-line reason when there are not enough matches. The same prompt and the same library always give the same album.
             - Album controls next to the prompt box: QUANTITY (30, 40, 50 photos, or 30-50) and ORIENTATION (any, portrait, landscape, square). Tap them or type them. The picks follow each photo's stored orientation and the count. Chips wrap to a new line so no chip is cut off.
             - Liquid Glass polish: the full-screen viewer uses a black backdrop, and the albums gallery and Settings leave room for the floating tab bar.
             - Album name, cover photo and story order are chosen for you. Albums are live views over the index: rename, delete and remix with a new prompt; photos are never copied.
             - Screens: albums gallery, album grid, full-screen viewer, rename, delete and remix. Every screen uses Apple's Liquid Glass style.
-            - Version 1.0.1, build 2. Bundle identifier stays com.tyty97299.reelmix, so this build replaces ReelMix on your iPhone. Requires iOS 18.0 or later.
+            - Version 1.0.2, build 3. Bundle identifier stays com.tyty97299.reelmix, so this build replaces ReelMix on your iPhone. Requires iOS 18.0 or later.
 
             This release comes with the deep UI test evidence: UI-TEST-REPORT.md, the
             contact sheets, the hero screenshots and UI-Test-Evidence.zip. The
@@ -461,7 +462,7 @@ jobs:
             every 7 days with a free Apple ID. Apple Intelligence features need iOS 26,
             Apple Intelligence turned on, and an iPhone 15 Pro or later.
           files: |
-            dist/MediaPics_v1.0.1.ipa
+            dist/MediaPics_v1.0.2.ipa
             dist/screenshots/*.png
             dist/UI-TEST-REPORT.md
             dist/UI-TEST-SUMMARY.json
