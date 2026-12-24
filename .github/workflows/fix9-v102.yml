@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   fix:
-    if: contains(github.event.head_commit.message, 'fix v1.0.2 landscape prompt')
+    if: contains(github.event.head_commit.message, 'landscape prompt')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
