@@ -174,8 +174,10 @@ enum LocalIntelligence {
             if !parse.dateWords.contains("\(draft.year)") { parse.dateWords.append("\(draft.year)") }
         }
         let place = draft.place.trimmingCharacters(in: .whitespacesAndNewlines)
-        let generic: Set<String> = ["none", "null", "trip", "vacation", "holiday", "my trip"]
-        if parse.place == nil, !place.isEmpty, place.count <= 40, !generic.contains(place.lowercased()) {
+        let generic: Set<String> = ["none", "null", "trip", "vacation", "holiday", "my trip", "photo", "photos", "landscape", "portrait", "square", "any", "any orientation", "landscape orientation", "portrait orientation", "square orientation", "beach", "beaches", "ocean", "sea", "seaside", "coast", "shore", "food", "meal", "meals", "dish", "dishes", "sunset", "sunrise", "sunrises", "city", "street", "streets", "urban", "skyline", "nature", "scenery", "mountains", "mountain", "night", "party", "parties", "architecture", "building", "buildings", "flowers", "trees", "forest", "garden", "gardens", "dogs", "cats", "pets", "animals", "people", "portraits", "selfie", "selfies"]
+        let placeKey = place.lowercased()
+        let mentioned = rule.text.lowercased().contains(placeKey)
+        if parse.place == nil, !place.isEmpty, place.count <= 40, mentioned, !generic.contains(placeKey) {
             parse.place = place
         }
         if draft.noPeople && !parse.noPeople {
@@ -190,6 +192,7 @@ enum LocalIntelligence {
         let subjects = draft.subjects.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty }
         let knownSubjects: Set<String> = ["beach", "food", "pets", "dogs", "cats", "night", "city", "travel", "landscape", "nature", "mountains", "sunset", "architecture", "minimal", "action"]
         for subject in subjects where knownSubjects.contains(subject) {
+            if subject == "landscape" && rule.orientation == .landscape && !rule.subjectGroups.contains("landscape") { continue }
             if !parse.subjectGroups.contains(subject) { parse.subjectGroups.append(subject) }
             if !parse.subjectWords.contains(subject) { parse.subjectWords.append(subject) }
         }
