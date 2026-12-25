@@ -1,0 +1,25 @@
+name: Apply v1.0.4 source
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rebuild patch and apply
+        run: |
+          cat Tools/v104_caa.b64 Tools/v104_cab.b64 Tools/v104_cac.b64 Tools/v104_cad.b64 Tools/v104_cae.b64 | tr -d '\n' | base64 -d | gunzip -c > /tmp/v104.patch
+          wc -c /tmp/v104.patch
+          git apply --whitespace=nowarn /tmp/v104.patch
+      - name: Commit and push source
+        run: |
+          git config user.name "Tyty97299"
+          git config user.email "tyty.dubois.972@gmail.com"
+          git rm -q Tools/v104_caa.b64 Tools/v104_cab.b64 Tools/v104_cac.b64 Tools/v104_cad.b64 Tools/v104_cae.b64 .github/workflows/apply-v104.yml
+          git add -A
+          git commit -m "Media Pics v1.0.4: whole album editing, captions, wider quality ranking, resumable 5000-photo scan"
+          git push origin HEAD:main
