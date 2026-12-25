@@ -126,7 +126,7 @@ final class CountRuleTests: XCTestCase {
         XCTAssertTrue(beach.photos.allSatisfy { $0.record.tags?.subject == .beach })
     }
 
-    func testStoryOrderStartsStrongAndEndsWarmForNonDateAlbums() {
+    func testDefaultOrderGroupsByDateAndPlaceWithBestPhotoAsCover() {
         var pool: [AssetRecord] = []
         pool.append(TestFixtures.record(id: "warm", aesthetics: 0.4, date: TestCalendar.date(2026, 1, 1), tags: TestFixtures.tags(subject: .beach, mood: .warm)))
         pool.append(TestFixtures.record(id: "strong", aesthetics: 0.9, date: TestCalendar.date(2026, 1, 2), tags: TestFixtures.tags(subject: .landscape, mood: .calm)))
@@ -134,8 +134,9 @@ final class CountRuleTests: XCTestCase {
         pool.append(TestFixtures.record(id: "mid2", aesthetics: 0.1, date: TestCalendar.date(2026, 1, 4), tags: TestFixtures.tags(subject: .food, mood: .calm)))
         let result = AlbumSelector.select(records: pool, rules: AlbumRules(parse: AlbumPromptParser.parse("4 photos", now: now, calendar: calendar), quantity: AlbumQuantity(lower: 4, upper: 4), orientation: .any))
         XCTAssertEqual(result.photos.count, 4)
-        XCTAssertEqual(result.photos.first?.record.id, "strong", "the highest scoring photo opens the story")
-        XCTAssertEqual(result.photos.last?.record.id, "warm", "a warm photo closes the story")
+        XCTAssertEqual(result.photos.map(\.record.id), ["warm", "strong", "mid1", "mid2"], "photos are grouped by day and place in date order by default")
+        let cover = AlbumSelector.coverID(for: result.photos, parse: AlbumPromptParser.parse("4 photos", now: now, calendar: calendar))
+        XCTAssertEqual(cover, "strong", "the highest scoring photo is the cover")
     }
 
     func testSamePromptAndLibraryGiveTheSameAlbumEveryTime() {
