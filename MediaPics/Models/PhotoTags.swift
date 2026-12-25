@@ -115,7 +115,7 @@ enum MoodTag: String, Codable, CaseIterable, Sendable {
 }
 
 enum QualityFlag: String, Codable, CaseIterable, Sendable {
-    case sharp, soft, blurry, dark, bright, lowResolution
+    case sharp, soft, blurry, dark, bright, lowResolution, motionBlur, heavyText, closedEyes
 
     var label: String {
         switch self {
@@ -125,6 +125,9 @@ enum QualityFlag: String, Codable, CaseIterable, Sendable {
         case .dark: return "dark"
         case .bright: return "very bright"
         case .lowResolution: return "low resolution"
+        case .motionBlur: return "motion blur"
+        case .heavyText: return "heavy text overlay"
+        case .closedEyes: return "eyes closed"
         }
     }
 }
@@ -160,6 +163,14 @@ struct PhotoTags: Codable, Hashable, Sendable {
     /// True when the image has no camera metadata and looks synthetic: PNG, big flat areas,
     /// illustration, logo, cartoon, game art, screenshot-like or a meme with embedded text.
     var isGraphic: Bool? = nil
+    /// True when the pixels show directional motion blur rather than simple softness.
+    var motionBlur: Bool? = nil
+    /// Share of the image covered by detected text boxes (0...1). Heavy overlays score low.
+    var textOverlayShare: Double? = nil
+    /// Number of detected faces whose eyes look closed.
+    var closedEyes: Int? = nil
+    /// Average Vision face capture quality (0...1), which reflects lighting, blur and focus.
+    var faceCaptureQuality: Double? = nil
     var tagVersion: Int = PhotoTagger.version
 
     var isTagged: Bool { tagVersion >= PhotoTagger.version && subject != .unknown }
