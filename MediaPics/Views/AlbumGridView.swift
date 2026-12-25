@@ -122,7 +122,7 @@ struct AlbumGridView: View {
                     BadgePill(text: "Remixed \(album.remixCount)×", systemImage: "arrow.triangle.2.circlepath")
                 }
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: Theme.Space.tight)], spacing: Theme.Space.tight) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
                 albumAction("Remix", symbol: "arrow.triangle.2.circlepath") {
                     remixPrompt = album.prompt
                     remixQuantity = album.quantity
@@ -155,12 +155,14 @@ struct AlbumGridView: View {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
                 Text(title)
-                    .font(Theme.TypeScale.captionMedium)
-                    .lineLimit(1)
+                    .font(Theme.TypeScale.caption)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.center)
             }
             .foregroundStyle(tint)
             .frame(maxWidth: .infinity)
-            .frame(minHeight: 52)
+            .frame(minHeight: 48)
             .glassPanel(cornerRadius: Theme.Radius.control, shadow: false)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
         }
