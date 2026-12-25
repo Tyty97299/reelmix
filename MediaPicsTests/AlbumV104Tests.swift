@@ -79,7 +79,7 @@ final class AlbumV104Tests: XCTestCase {
         XCTAssertGreaterThan(PhotoScorer.qualityScore(sharp), PhotoScorer.qualityScore(blurry))
 
         let pickedOne = AlbumSelector.select(records: [blurry, sharp], rules: rules("1 photo", lower: 1, upper: 1))
-        XCTAssertEqual(pickedOne.photos.map(\.id), ["sharp"], "the sharp photo wins the single slot")
+        XCTAssertEqual(pickedOne.photos.map { $0.id }, ["sharp"], "the sharp photo wins the single slot")
 
         let pickedAll = AlbumSelector.select(records: [blurry, sharp], rules: rules("2 photos", lower: 2, upper: 2))
         XCTAssertEqual(pickedAll.photos.first?.id, "sharp", "the blurry shot ranks below the sharp one")
@@ -88,12 +88,12 @@ final class AlbumV104Tests: XCTestCase {
     func testScreenshotOfPlaceNeverReplacesRealPhotoOfSamePlace() {
         let day = TestCalendar.date(2026, 8, 4)
         let real = record(id: "real-paris", date: day, aesthetics: 0.2, placeName: "Paris", labels: ["beach", "ocean"])
-        let screenshot = record(id: "screenshot-paris", date: day, aesthetics: 1.0, placeName: "Paris", isScreenshot: true, labels: ["beach", "ocean"], subject: .screenshot)
+        let screenshot = record(id: "screenshot-paris", date: day, aesthetics: 1.0, placeName: "Paris", subject: .screenshot, isScreenshot: true, labels: ["beach", "ocean"])
         XCTAssertFalse(AlbumSelector.isPhotoOnly(screenshot))
         XCTAssertTrue(AlbumSelector.isPhotoOnly(real))
 
         let result = AlbumSelector.select(records: [screenshot, real], rules: rules("10 photos from Paris"))
-        XCTAssertEqual(result.photos.map(\.id), ["real-paris"], "a requested real photo is never dropped for a screenshot of the subject")
+        XCTAssertEqual(result.photos.map { $0.id }, ["real-paris"], "a requested real photo is never dropped for a screenshot of the subject")
         XCTAssertFalse(result.photos.contains { $0.id == "screenshot-paris" })
     }
 
@@ -102,7 +102,7 @@ final class AlbumV104Tests: XCTestCase {
         let better = record(id: "better", date: day, aesthetics: 0.4, placeName: "Nice", sharpness: 0.9, fingerprint: "aabbccdd00112233")
         let worse = record(id: "worse", date: day.addingTimeInterval(1.2), aesthetics: 0.2, placeName: "Nice", sharpness: 0.15, motionBlur: true, fingerprint: "aabbccdd00112230")
         let result = AlbumSelector.select(records: [worse, better], rules: rules("10 photos from Nice"))
-        let ids = Set(result.photos.map(\.id))
+        let ids = Set(result.photos.map { $0.id })
         XCTAssertTrue(ids.contains("better"))
         XCTAssertFalse(ids.contains("worse"), "a near-duplicate of a better shot is dropped")
         XCTAssertEqual(result.photos.count, 1)
