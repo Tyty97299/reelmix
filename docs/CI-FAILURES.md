@@ -316,3 +316,9 @@ Media Pics round 1 (v1.0.0): the app is now photos-only. The ReelMix v1.4.0 runs
 | Run | UTC | Workflow | Failed job | What failed and how to fix |
 | --- | --- | --- | --- | --- |
 | 51692100209 (attempt 1) | 00:58 | Build, test and release (main, commit 61518f5) | Deep UI test (tour) | Build, unit tests, agent-device, albums, prompts, viewer, gate, dark, small, large, bigtext, empty, perm, tags and UI test report passed. The tour job ended as failure about 43 minutes after it started, with the steps `Report UI test failures`, `Collect the UI evidence`, `Upload the UI evidence tour` and `Upload the UI logs` still pending and no tour artifacts uploaded. The runner went away before the test reported, so this was a runner loss, not a test or app failure (tour passed in run 51659929427). No code change. Rerun of failed jobs only (run attempt 2) passed tour, UI test report and Publish v1.0.2. |
+
+## 2026-12-25 - v1.0.3 compile fix (build 4)
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51728734594 | 05:07 | Build, test and release (main, commit addd067) | Build MediaPics_v1.0.3.ipa | The v1.0.3 build stopped on three Swift compile errors. (1) `MediaPics/Core/AlbumEditor.swift:99`: `candidateIDs` returned `Array(rankedCandidates.prefix(...))` (photos) instead of `[String]`; it now maps the picks to `.id`. (2) `MediaPics/Core/VisionAnalyzer.swift:45`: `VNGenerateFaceCaptureQualityRequest` does not exist; the real Vision request is `VNDetectFaceCaptureQualityRequest`. (3) `VisionAnalyzer.swift:109`: the face capture quality results are now cast to `VNFaceObservation` before reading `faceCaptureQuality`. Fixed in commit 471be1d; the run on 471be1d verified the fix. |
