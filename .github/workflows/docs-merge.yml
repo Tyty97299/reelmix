@@ -1,0 +1,33 @@
+name: Merge CI docs
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    name: Merge dated CI rows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge dated CI failure rows
+        run: |
+          set -euo pipefail
+          if [ ! -f Tools/ci_rows_v103.txt ]; then echo "rows already merged"; exit 0; fi
+          echo 'ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCnAgPSBQYXRoKCJkb2NzL0NJLUZBSUxVUkVTLm1kIikKcm93cyA9IFBhdGgoIlRvb2xzL2NpX3Jvd3NfdjEwMy50eHQiKQppZiByb3dzLmV4aXN0cygpOgogICAgZXh0cmEgPSByb3dzLnJlYWRfdGV4dCgpCiAgICB0ZXh0ID0gcC5yZWFkX3RleHQoKQogICAgaWYgIjUxNjkyMTAwMjA5IChhdHRlbXB0IDEpIiBub3QgaW4gdGV4dDoKICAgICAgICBwLndyaXRlX3RleHQodGV4dC5yc3RyaXAoIlxuIikgKyAiXG5cbiIgKyBleHRyYS5zdHJpcCgiXG4iKSArICJcbiIpCg==' | base64 -d | python3
+          git rm -f docs/CI-FAILURES-2026-12-24.md docs/CI-FAILURES-2026-12-25.md Tools/ci_rows_v103.txt
+          git config user.name "Tyty"
+          git config user.email "203925478+Tyty97299@users.noreply.github.com"
+          git add docs/CI-FAILURES.md
+          git commit -m "Merge dated CI failure rows into docs/CI-FAILURES.md"
+          for i in 1 2 3; do
+            git pull --rebase origin main || true
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 4
+          done
+          exit 1
