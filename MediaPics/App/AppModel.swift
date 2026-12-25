@@ -16,6 +16,7 @@ final class AppModel: ObservableObject {
     let store: AssetIndexStore
     let albumStore: AlbumStore
     let speedEstimator = TaggingSpeedEstimator()
+    let tagCache = TagCacheStore()
 
     @Published var selectedTab: RootTab = .albums
     @Published var authStatus: PHAuthorizationStatus = PhotoLibraryService.readStatus
@@ -46,6 +47,12 @@ final class AppModel: ObservableObject {
     init(store: AssetIndexStore, albumStore: AlbumStore = AlbumStore()) {
         self.store = store
         self.albumStore = albumStore
+        // Show the real progress line and time left at once on a second launch,
+        // from the cached tags and speed saved on this iPhone.
+        if let snapshot = tagCache.load() {
+            self.scanUpdate = snapshot.scanUpdate
+            self.taggedRecordCount = snapshot.tagged
+        }
     }
 
     var authorizedForLibrary: Bool {
@@ -181,6 +188,7 @@ final class AppModel: ObservableObject {
                                     pendingAtStart: pending,
                                     isDone: pending == 0,
                                     wasCancelled: false)
+            tagCache.save(total: fetched.count, tagged: taggedRecordCount, pendingAtStart: pending)
         }
         if autoScan && taggedRecordCount < fetched.count {
             startScan()
@@ -264,6 +272,7 @@ final class AppModel: ObservableObject {
         taggedRecordCount = update.tagged
         if previous == nil || previous?.scannedThisRun != update.scannedThisRun {
             speedEstimator.record(tagged: update.tagged, at: Date())
+            tagCache.save(total: update.total, tagged: update.tagged, pendingAtStart: update.pendingAtStart)
         }
         if update.isDone || update.wasCancelled || update.paused {
             isScanning = false
@@ -274,6 +283,7 @@ final class AppModel: ObservableObject {
         isScanning = false
         scanTask = nil
         await refreshRecords()
+        tagCache.save(total: outcome.total, tagged: outcome.tagged, pendingAtStart: max(0, outcome.total - outcome.tagged))
         if outcome.cancelled && autoResumeAfterMemoryWarning {
             autoResumeAfterMemoryWarning = false
             // Resume by itself after the memory warning frees memory.
@@ -304,6 +314,7 @@ final class AppModel: ObservableObject {
     func rebuildIndex() {
         Task {
             await store.clear()
+            tagCache.clear()
             scanUpdate = nil
             records = [:]
             taggedRecordCount = 0
@@ -433,6 +444,25 @@ final class AppModel: ObservableObject {
             }
             return updated.id
         }
+    }
+
+    /// Removes one photo from a live album. Counts, cover and fallback line stay in step.
+    func removePhotoFromAlbum(albumID: String, photoID: String) {
+        guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
+        albums[index] = AlbumEditor.removing(album: albums[index], photoID: photoID, records: records)
+        persistAlbums()
+    }
+
+    /// Adds chosen photos to a live album and keeps the album order.
+    func addPhotosToAlbum(albumID: String, photoIDs: [String]) {
+        guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
+        albums[index] = AlbumEditor.adding(album: albums[index], photoIDs: photoIDs, records: records)
+        persistAlbums()
+    }
+
+    /// Photos that match the album request and are not in the album yet.
+    func albumCandidateIDs(_ album: Album) -> [String] {
+        AlbumEditor.candidateIDs(for: album, records: records)
     }
 
     func renameAlbum(id: String, to name: String) {
