@@ -32,11 +32,19 @@ struct TagEvidence: Sendable {
     var hasCameraMetadata: Bool? = nil
     var isPNG: Bool = false
     var flatColorShare: Double = 0
+    /// True when the pixels show directional motion blur rather than simple softness.
+    var motionBlur: Bool = false
+    /// Number of detected faces whose eyes look closed.
+    var closedEyes: Int? = nil
+    /// Average Vision face capture quality (0...1).
+    var faceCaptureQuality: Double? = nil
+    /// Share of the image covered by detected text boxes (0...1).
+    var textOverlayShare: Double? = nil
 }
 
 /// On-device rules from Vision output. Every tag has a reason, and anything unsure stays unknown.
 enum PhotoTagger {
-    static let version = 3
+    static let version = 4
 
     private static let cityWords: [String] = [
         "city", "cityscape", "skyline", "street", "urban", "downtown", "building", "buildings",
@@ -201,6 +209,10 @@ enum PhotoTagger {
         // Quality from measured pixels.
         tags.sharpness = evidence.sharpness
         tags.exposure = evidence.exposure
+        tags.motionBlur = evidence.motionBlur
+        tags.closedEyes = evidence.closedEyes
+        tags.faceCaptureQuality = evidence.faceCaptureQuality
+        tags.textOverlayShare = evidence.textOverlayShare
         var quality: [QualityFlag] = []
         if let sharpness = evidence.sharpness {
             if sharpness >= 0.50 { quality.append(.sharp) }
@@ -214,6 +226,9 @@ enum PhotoTagger {
         if evidence.pixelWidth > 0, evidence.pixelHeight > 0, min(evidence.pixelWidth, evidence.pixelHeight) < 720 {
             quality.append(.lowResolution)
         }
+        if evidence.motionBlur { quality.append(.motionBlur) }
+        if let share = evidence.textOverlayShare, share >= PhotoScorer.heavyTextThreshold { quality.append(.heavyText) }
+        if let closed = evidence.closedEyes, closed > 0 { quality.append(.closedEyes) }
         tags.quality = quality
         tags.fingerprint = evidence.fingerprint
 
@@ -348,7 +363,8 @@ enum ImageQuality {
     /// sharpness: 0...1 from the standard deviation of the Laplacian on a 64 px grey copy.
     /// exposure: mean luminance 0...1. fingerprint: 64-bit difference hash as 16 hex digits.
     /// flatShare: share of pixels in the single most common brightness band (0...1).
-    static func measure(cgImage: CGImage) -> (sharpness: Double, exposure: Double, fingerprint: String, flatShare: Double) {
+    /// motionBlur: low detail with edges in one direction only, the sign of camera or subject movement.
+    static func measure(cgImage: CGImage) -> (sharpness: Double, exposure: Double, fingerprint: String, flatShare: Double, motionBlur: Bool) {
         var pixels = [UInt8](repeating: 0, count: side * side)
         let drawn: Bool = pixels.withUnsafeMutableBytes { raw -> Bool in
             guard let base = raw.baseAddress,
@@ -363,7 +379,7 @@ enum ImageQuality {
             context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
         }
-        guard drawn else { return (0, 0, "", 0) }
+        guard drawn else { return (0, 0, "", 0, false) }
         let values = pixels.map { Double($0) / 255.0 }
         let exposure = values.reduce(0, +) / Double(values.count)
         var bands = [Int](repeating: 0, count: 16)
@@ -387,6 +403,24 @@ enum ImageQuality {
         let deviation = variance.squareRoot()
         let sharpness = max(0, min(1, deviation / 0.12))
 
+        // Directional edge energy: a moving camera smears edges in one direction, so one
+        // gradient axis carries almost all of the detail while the other stays flat.
+        var gxEnergy = 0.0
+        var gyEnergy = 0.0
+        for y in 1..<(side - 1) {
+            for x in 1..<(side - 1) {
+                let index = y * side + x
+                let gx = values[index + 1] - values[index - 1]
+                let gy = values[index + side] - values[index - side]
+                gxEnergy += gx * gx
+                gyEnergy += gy * gy
+            }
+        }
+        let maxEnergy = max(gxEnergy, gyEnergy)
+        let minEnergy = min(gxEnergy, gyEnergy)
+        let anisotropy = maxEnergy > 1e-9 ? minEnergy / maxEnergy : 1.0
+        let motionBlur = deviation < 0.045 && anisotropy < 0.22
+
         var bits: UInt64 = 0
         var bitIndex: UInt64 = 0
         for row in 0..<8 {
@@ -400,7 +434,7 @@ enum ImageQuality {
                 bitIndex += 1
             }
         }
-        return (sharpness, exposure, String(format: "%016llx", bits), flatShare)
+        return (sharpness, exposure, String(format: "%016llx", bits), flatShare, motionBlur)
     }
 
     /// Hamming distance between two hex fingerprints, or nil when either cannot be read.
