@@ -59,8 +59,8 @@ final class ScanV104Tests: XCTestCase {
 
     private func makeRecord(_ asset: ScanAsset) -> AssetRecord {
         TestFixtures.record(id: asset.id,
-                            modificationDate: asset.modificationDate,
-                            tags: TestFixtures.tags(subject: .beach, mood: .calm))
+                            tags: TestFixtures.tags(subject: .beach, mood: .calm),
+                            modificationDate: asset.modificationDate)
     }
 
     func testMockedFiveThousandPhotoLibraryRunsGateThroughToDone() async {
@@ -107,8 +107,6 @@ final class ScanV104Tests: XCTestCase {
         let assets = mockAssets(total)
         let store = MemoryScanStore()
         let cancelFlag = FlagBox()
-        let counter = ProgressBox()
-        _ = counter
 
         var analyzed = 0
         let first = await ScanRunner.run(assets: assets,
