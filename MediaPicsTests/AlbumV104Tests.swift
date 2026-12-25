@@ -141,7 +141,9 @@ final class AlbumV104Tests: XCTestCase {
         XCTAssertEqual(removed.assetIDs, ["p1", "p3"])
         XCTAssertTrue(removed.excludedPhotoIDs.contains("p2"), "the removal is stored as a per-album exclusion")
         XCTAssertEqual(removed.targetCount, 2)
-        XCTAssertEqual(removed.coverID, "p3")
+        XCTAssertNotNil(removed.coverID)
+        XCTAssertTrue(removed.assetIDs.contains(removed.coverID ?? ""), "the cover stays on a remaining photo")
+        XCTAssertEqual(removed.coverID, "p1", "same-score cover tie picks the first remaining photo")
 
         let store = AlbumStore(directoryURL: directory)
         await store.save([removed])
