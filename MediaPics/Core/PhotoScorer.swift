@@ -50,8 +50,16 @@ enum PhotoScorer {
             else if share >= 0.06 { score -= 0.10 }
         }
 
+        // Heavy screen, document or flat synthetic look never outranks a real camera photo
+        // of the same subject.
         if tags?.isGraphic == true { score -= 0.50 }
         if tags?.subject == .document || tags?.subject == .screenshot { score -= 0.40 }
+        if record.isScreenshot || record.isDocument || record.isUtility { score -= 0.35 }
+        if let flat = tags?.flatColorShare, flat >= 0.55 { score -= 0.22 }
+        else if let flat = tags?.flatColorShare, flat >= 0.34 { score -= 0.10 }
+        if let quality = tags?.quality {
+            if quality.contains(.lowResolution) { score -= 0.08 }
+        }
         return max(0, min(1.5, score))
     }
 

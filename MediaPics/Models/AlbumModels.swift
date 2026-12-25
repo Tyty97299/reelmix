@@ -87,6 +87,14 @@ struct Album: Codable, Hashable, Identifiable, Sendable {
     var createdAt: Date
     var updatedAt: Date
     var remixCount: Int
+    /// Photo IDs the owner removed from this album. They stay out after relaunch and after a remix.
+    var excludedIDs: [String]? = nil
+    /// Photo IDs the owner added by hand. They stay in even when they score low.
+    var pinnedIDs: [String]? = nil
+    /// Explicit story order from drag to reorder. nil uses the default date and place order.
+    var manualOrder: [String]? = nil
+    /// Cover chosen by the owner. nil uses the highest scoring photo.
+    var manualCoverID: String? = nil
 
     var quantity: AlbumQuantity {
         get { AlbumQuantity(lower: quantityLower, upper: quantityUpper) }
@@ -102,6 +110,8 @@ struct AlbumPhoto: Hashable, Identifiable, Sendable {
     var record: AssetRecord
     var reason: String
     var score: Double
+    /// One short line on the photo in the album view, from the tags that picked it.
+    var caption: String? = nil
     var id: String { record.id }
 }
 

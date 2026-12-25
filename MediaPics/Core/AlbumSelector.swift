@@ -359,7 +359,7 @@ enum AlbumSelector {
         let target = min(rules.targetUpper, sorted.count)
         let picked = pick(sorted, limit: target, parse: parse, vectors: featureVectors)
         let ordered = order(picked, parse: parse)
-        let photos = ordered.map { AlbumPhoto(record: $0, reason: reason(for: $0, parse: parse), score: score($0, parse: parse, groups: groups)) }
+        let photos = ordered.map { AlbumPhoto(record: $0, reason: reason(for: $0, parse: parse), score: score($0, parse: parse, groups: groups), caption: captionLine(for: $0, parse: parse)) }
         // The header count, the stored count, the fallback line and the photo list all use
         // the same number: the photos that are actually in the album.
         let count = photos.count

@@ -191,9 +191,9 @@ struct AlbumGridView: View {
     private var photoGrid: some View {
         let items = photos
         return VStack(alignment: .leading, spacing: Theme.Space.small) {
-            SectionHeader(title: isEditing ? "Remove photos" : "Date and place order",
+            SectionHeader(title: isEditing ? "Edit album" : "Date and place order",
                           subtitle: items.isEmpty ? "No photos in this album yet."
-                            : (isEditing ? "Tap the minus button on a photo to remove it from this album."
+                            : (isEditing ? "Drag a photo to reorder the story. Tap the star to change the cover. Tap minus to remove a photo."
                                          : "\(items.count) photos grouped by day and place. Tap any photo to open it full screen."))
             if items.isEmpty {
                 Text("Add photos or type a follow-up in Remix, or tag more photos, then try again.")
@@ -204,28 +204,49 @@ struct AlbumGridView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .solidCard()
             } else {
+                let coverID = album.flatMap { model.albumCoverID($0) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, photo in
                         if isEditing {
-                            photoCell(photo, index: index)
+                            photoCell(photo, index: index, isCover: coverID == photo.record.id)
                                 .overlay(alignment: .topTrailing) {
-                                    Button {
-                                        model.removePhotoFromAlbum(albumID: albumID, photoID: photo.record.id)
-                                    } label: {
-                                        Image(systemName: "minus.circle.fill")
-                                            .font(.system(size: 22, weight: .semibold))
-                                            .foregroundStyle(Theme.danger)
-                                            .background(Circle().fill(Theme.photoOverlayScrim))
-                                            .frame(width: 40, height: 40)
+                                    HStack(spacing: 2) {
+                                        Button {
+                                            model.setAlbumCover(albumID: albumID, photoID: photo.record.id)
+                                        } label: {
+                                            Image(systemName: coverID == photo.record.id ? "star.fill" : "star")
+                                                .font(.system(size: 16, weight: .semibold))
+                                                .foregroundStyle(Theme.warning)
+                                                .background(Circle().fill(Theme.photoOverlayScrim))
+                                                .frame(width: 34, height: 34)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Set cover photo \(index + 1)")
+                                        Button {
+                                            model.removePhotoFromAlbum(albumID: albumID, photoID: photo.record.id)
+                                        } label: {
+                                            Image(systemName: "minus.circle.fill")
+                                                .font(.system(size: 20, weight: .semibold))
+                                                .foregroundStyle(Theme.danger)
+                                                .background(Circle().fill(Theme.photoOverlayScrim))
+                                                .frame(width: 34, height: 34)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Remove photo \(index + 1)")
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Remove photo \(index + 1)")
+                                    .padding(4)
+                                }
+                                .draggable(photo.record.id)
+                                .dropDestination(for: String.self) { items, _ in
+                                    guard let dragged = items.first else { return false }
+                                    model.movePhotoInAlbum(albumID: albumID, photoID: dragged, toIndex: index)
+                                    return true
                                 }
                         } else {
                             Button {
                                 viewer = ViewerRoute(albumID: albumID, startIndex: index)
                             } label: {
-                                photoCell(photo, index: index)
+                                photoCell(photo, index: index, isCover: coverID == photo.record.id)
                             }
                             .buttonStyle(PressableButtonStyle())
                             .accessibilityLabel("Photo \(index + 1)")
@@ -238,22 +259,55 @@ struct AlbumGridView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func photoCell(_ photo: AlbumPhoto, index: Int) -> some View {
+    private func photoCell(_ photo: AlbumPhoto, index: Int, isCover: Bool) -> some View {
         ZStack(alignment: .topLeading) {
             PhotoThumbView(assetID: photo.record.id,
                            pixelSize: CGSize(width: 500, height: 500),
                            contentMode: .fill)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.thumbnail, style: .continuous))
-            Text("\(index + 1)")
-                .font(Theme.TypeScale.label)
-                .foregroundStyle(Theme.photoOverlayText)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(Theme.photoOverlayScrim))
-                .padding(5)
+            HStack(spacing: 4) {
+                Text("\(index + 1)")
+                    .font(Theme.TypeScale.label)
+                    .foregroundStyle(Theme.photoOverlayText)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Theme.photoOverlayScrim))
+                if isCover {
+                    HStack(spacing: 2) {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 8, weight: .semibold))
+                        Text("Cover")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .foregroundStyle(Theme.photoOverlayText)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Theme.photoOverlayScrim))
+                    .accessibilityLabel("Cover photo")
+                }
+            }
+            .padding(5)
         }
+        .overlay(alignment: .bottomLeading) {
+            if let caption = photo.caption, !caption.isEmpty {
+                Text(caption)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.photoOverlayText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .padding(.horizontal, 5)
+                    .padding(.top, 10)
+                    .padding(.bottom, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        LinearGradient(colors: [Color.black.opacity(0.0), Color.black.opacity(0.68)],
+                                       startPoint: .top, endPoint: .bottom)
+                    )
+                    .accessibilityLabel(caption)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.thumbnail, style: .continuous))
     }
 
     // MARK: - Rename sheet

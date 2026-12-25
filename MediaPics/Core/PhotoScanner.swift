@@ -80,67 +80,20 @@ actor ScanEngine {
         defer { isScanning = false }
 
         let assets = PhotoLibraryService.fetchPhotoAssets()
-        let total = assets.count
-        let existingRecords = await store.allRecords()
-        var recordsByID: [String: AssetRecord] = [:]
-        for record in existingRecords { recordsByID[record.id] = record }
-
-        var pending: [PHAsset] = []
-        var upToDate = 0
-        for asset in assets {
-            if let record = recordsByID[asset.localIdentifier], record.isCurrent(forModificationDate: asset.modificationDate), IndexGate.isTagged(record) {
-                upToDate += 1
-            } else {
-                pending.append(asset)
-            }
-        }
-
-        var tagged = upToDate
-        let pendingAtStart = pending.count
-        progress(ScanUpdate(total: total, tagged: tagged, scannedThisRun: 0, pendingAtStart: pendingAtStart, isDone: pending.isEmpty, wasCancelled: false))
-
-        if pending.isEmpty {
-            await store.completeScan()
-            return ScanOutcome(total: total, tagged: total, scanned: 0, cancelled: false, alreadyRunning: false)
-        }
-
-        let pauseLimit = pauseAfterPhotos
-        var scanned = 0
-        var cancelled = false
-        var paused = false
-        var unsaved = 0
-        var lastSave = Date()
-        for asset in pending {
-            if Task.isCancelled {
-                cancelled = true
-                break
-            }
-            if let pauseLimit, scanned >= pauseLimit {
-                paused = true
-                pauseAfterPhotos = nil
-                break
-            }
-            let record = await analyze(asset: asset, store: store)
-            await store.upsert(record)
-            unsaved += 1
-            let now = Date()
-            // Save in small batches for speed; a pause, cancel or crash still resumes cleanly.
-            if ScanBatchPolicy.shouldSave(unsaved: unsaved, secondsSinceSave: now.timeIntervalSince(lastSave)) {
-                await store.save()
-                unsaved = 0
-                lastSave = now
-            }
-            scanned += 1
-            tagged += 1
-            progress(ScanUpdate(total: total, tagged: tagged, scannedThisRun: scanned, pendingAtStart: pendingAtStart, isDone: tagged >= total, wasCancelled: false, lastTagLine: record.tags?.oneLine))
-        }
-        await store.save()
-        if !cancelled && !paused {
-            await store.completeScan()
-        }
-        let done = !cancelled && !paused && tagged >= total
-        progress(ScanUpdate(total: total, tagged: tagged, scannedThisRun: scanned, pendingAtStart: pendingAtStart, isDone: done, wasCancelled: cancelled, paused: paused))
-        return ScanOutcome(total: total, tagged: tagged, scanned: scanned, cancelled: cancelled, alreadyRunning: false, paused: paused)
+        let scanAssets = assets.map { ScanAsset(id: $0.localIdentifier, modificationDate: $0.modificationDate) }
+        var assetMap: [String: PHAsset] = [:]
+        for asset in assets { assetMap[asset.localIdentifier] = asset }
+        let outcome = await ScanRunner.run(assets: scanAssets,
+                                           store: AssetIndexScanStore(index: store),
+                                           pauseAfter: pauseAfterPhotos,
+                                           shouldCancel: { Task.isCancelled },
+                                           analyze: { scanAsset in
+                                               guard let asset = assetMap[scanAsset.id] else { return nil }
+                                               return await self.analyze(asset: asset, store: store)
+                                           },
+                                           progress: progress)
+        if outcome.paused { pauseAfterPhotos = nil }
+        return outcome
     }
 
     /// True when some photo has no current tag set. Used to resume tagging by itself.

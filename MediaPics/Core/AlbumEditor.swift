@@ -1,8 +1,9 @@
 import Foundation
 
-/// Live album edits: remove one photo, add more photos and remix with a follow-up prompt
-/// ("more sunsets"). An album still stores only photo IDs; every edit resolves IDs against
-/// the live index and never copies photos.
+/// Live album edits: remove one photo, add photos from the library, choose the cover,
+/// drag to reorder the story and remix with a follow-up prompt ("more sunsets").
+/// An album stores only photo IDs and small per-album lists; every edit resolves IDs
+/// against the live index and never copies photos.
 enum AlbumEditor {
     static let followUpMaxExtra = 10
 
@@ -50,44 +51,116 @@ enum AlbumEditor {
         return nil
     }
 
+    /// Applies the saved drag order when there is one, then any new photos.
+    static func orderedIDs(_ ids: [String], album: Album) -> [String] {
+        guard let manual = album.manualOrder, !manual.isEmpty else { return ids }
+        let present = Set(ids)
+        var result = manual.filter { present.contains($0) }
+        for id in ids where !result.contains(id) { result.append(id) }
+        return result
+    }
+
     private static func updated(_ album: Album, assetIDs: [String], records: [String: AssetRecord], parse: AlbumPromptParse, now: Date) -> Album {
         let live = assetIDs.filter { records[$0] != nil }
         var result = album
-        result.assetIDs = live
-        result.targetCount = live.count
-        result.coverID = coverID(for: live, records: records, parse: parse)
-        result.fallbackLine = fallbackLine(count: live.count, lower: album.quantityLower)
+        result.assetIDs = orderedIDs(live, album: album)
+        result.targetCount = result.assetIDs.count
+        if let manual = result.manualCoverID, result.assetIDs.contains(manual) {
+            result.coverID = manual
+        } else {
+            result.manualCoverID = nil
+            result.coverID = coverID(for: result.assetIDs, records: records, parse: parse)
+        }
+        result.fallbackLine = fallbackLine(count: result.assetIDs.count, lower: album.quantityLower)
+        let pins = Set(result.assetIDs)
+        if let pinned = result.pinnedIDs {
+            let kept = pinned.filter { pins.contains($0) }
+            result.pinnedIDs = kept.isEmpty ? nil : kept
+        }
+        if let excluded = result.excludedIDs {
+            result.excludedIDs = excluded.isEmpty ? nil : excluded
+        }
+        if let order = result.manualOrder {
+            result.manualOrder = order.isEmpty ? nil : order
+        }
         result.updatedAt = now
         return result
     }
 
-    /// Removes one photo from the album. Counts, cover and fallback line update together.
+    /// Removes one photo from the album and stores it as a per-album exclusion, so it
+    /// stays out after reload and after a remix. Counts, cover and fallback line update together.
     static func removing(album: Album, photoID: String, records: [String: AssetRecord], now: Date = Date()) -> Album {
         let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
         let kept = album.assetIDs.filter { $0 != photoID }
-        return updated(album, assetIDs: kept, records: records, parse: parse, now: now)
+        var result = album
+        if !result.excludedPhotoIDs.contains(photoID) {
+            result.excludedIDs = result.excludedPhotoIDs + [photoID]
+        }
+        if let pinned = result.pinnedIDs {
+            let left = pinned.filter { $0 != photoID }
+            result.pinnedIDs = left.isEmpty ? nil : left
+        }
+        if let order = result.manualOrder {
+            let left = order.filter { $0 != photoID }
+            result.manualOrder = left.isEmpty ? nil : left
+        }
+        if result.manualCoverID == photoID { result.manualCoverID = nil }
+        return updated(result, assetIDs: kept, records: records, parse: parse, now: now)
     }
 
-    /// Adds chosen photos to the album and keeps the album order (date and place groups).
+    /// Adds chosen photos from the library to the album. Every hand-picked photo is
+    /// pinned, so it always stays even when it would not score high enough on its own.
     static func adding(album: Album, photoIDs: [String], records: [String: AssetRecord], now: Date = Date()) -> Album {
         let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
         var ids = album.assetIDs
-        for id in photoIDs where !ids.contains(id) {
+        var pinned = album.pinnedPhotoIDs
+        var excluded = album.excludedPhotoIDs
+        for id in photoIDs {
             guard let record = records[id], AlbumSelector.isPhotoOnly(record) else { continue }
-            ids.append(id)
-            if ids.count >= 500 { break }
+            if !ids.contains(id) {
+                ids.append(id)
+                if ids.count >= 500 { break }
+            }
+            excluded.removeAll { $0 == id }
+            if !pinned.contains(id) { pinned.append(id) }
         }
-        let ordered = AlbumSelector.order(ids.compactMap { records[$0] }, parse: parse).map(\.id)
-        return updated(album, assetIDs: ordered, records: records, parse: parse, now: now)
+        var result = album
+        result.pinnedIDs = pinned.isEmpty ? nil : pinned
+        result.excludedIDs = excluded.isEmpty ? nil : excluded
+        return updated(result, assetIDs: ids, records: records, parse: parse, now: now)
     }
 
-    /// Photos in the index that match the album request and are not in the album yet,
-    /// best score first. Used by the Add photos sheet.
-    static func candidateIDs(for album: Album, records: [String: AssetRecord], limit: Int = 120) -> [String] {
+    /// Sets the cover chosen by the owner. The choice sticks across reload and remix.
+    static func settingCover(album: Album, photoID: String, records: [String: AssetRecord], now: Date = Date()) -> Album {
+        guard album.assetIDs.contains(photoID), records[photoID] != nil else { return album }
+        var result = album
+        result.manualCoverID = photoID
+        result.coverID = photoID
+        result.updatedAt = now
+        return result
+    }
+
+    /// Moves one photo to a new story position (drag to reorder) and saves the explicit order.
+    static func moving(album: Album, photoID: String, toIndex: Int, records: [String: AssetRecord], now: Date = Date()) -> Album {
+        let current = orderedIDs(album.assetIDs, album: album)
+        guard let from = current.firstIndex(of: photoID) else { return album }
+        var reordered = current
+        reordered.remove(at: from)
+        let target = max(0, min(reordered.count, toIndex))
+        reordered.insert(photoID, at: target)
+        var result = album
+        result.manualOrder = reordered
+        let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
+        return updated(result, assetIDs: reordered, records: records, parse: parse, now: now)
+    }
+
+    /// Every photo in the library that is not in the album yet, so the owner can add any
+    /// photo by hand. Matching photos come first, best score first; the rest follow by date.
+    static func candidateIDs(for album: Album, records: [String: AssetRecord], limit: Int = 300) -> [String] {
         let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
         let existing = Set(album.assetIDs)
-        let pool = records.values.filter { record in
-            guard AlbumSelector.isPhotoOnly(record), !existing.contains(record.id) else { return false }
+        let pool = records.values.filter { AlbumSelector.isPhotoOnly($0) && !existing.contains($0.id) }
+        let matching = pool.filter { record in
             guard album.orientation.matches(record) else { return false }
             guard AlbumSelector.passesDate(record, start: parse.dateStart, end: parse.dateEnd) else { return false }
             guard AlbumSelector.passesPlace(record, place: parse.place) else { return false }
@@ -95,8 +168,15 @@ enum AlbumEditor {
             guard AlbumSelector.passesGroups(record, groups: parse.subjectGroups, excluded: parse.excludedGroups) else { return false }
             return true
         }
-        let sorted = AlbumSelector.rankedCandidates(pool, parse: parse, groups: parse.subjectGroups)
-        return Array(sorted.prefix(max(0, limit))).map(\.id)
+        let ranked = AlbumSelector.rankedCandidates(matching, parse: parse, groups: parse.subjectGroups).map(\.id)
+        let rankedSet = Set(ranked)
+        let others = pool.filter { !rankedSet.contains($0.id) }.sorted { lhs, rhs in
+            let l = lhs.creationDate ?? .distantPast
+            let r = rhs.creationDate ?? .distantPast
+            if l != r { return l > r }
+            return lhs.id < rhs.id
+        }.map(\.id)
+        return Array((ranked + others).prefix(max(0, limit)))
     }
 
     /// Follow-up remix ("more sunsets"): keeps the album's current photos and adds the
@@ -111,13 +191,14 @@ enum AlbumEditor {
         let extraParse = AlbumPromptParser.parse(followUp, now: now, calendar: calendar)
         let existingIDs = album.assetIDs.filter { records[$0] != nil }
         let existingSet = Set(existingIDs)
+        let excludedSet = Set(album.excludedPhotoIDs)
         let groups = extraParse.subjectGroups.isEmpty ? baseParse.subjectGroups : extraParse.subjectGroups
         let excluded = baseParse.excludedGroups + extraParse.excludedGroups
         let startDate = baseParse.dateStart ?? extraParse.dateStart
         let endDate = baseParse.dateEnd ?? extraParse.dateEnd
         let place = baseParse.place ?? extraParse.place
         let pool = records.values.filter { record in
-            guard AlbumSelector.isPhotoOnly(record), !existingSet.contains(record.id) else { return false }
+            guard AlbumSelector.isPhotoOnly(record), !existingSet.contains(record.id), !excludedSet.contains(record.id) else { return false }
             guard album.orientation.matches(record) else { return false }
             guard AlbumSelector.passesDate(record, start: startDate, end: endDate) else { return false }
             guard AlbumSelector.passesPlace(record, place: place) else { return false }
@@ -149,7 +230,8 @@ enum AlbumEditor {
         var result = album
         result.prompt = album.prompt + "; " + followUp.trimmingCharacters(in: .whitespacesAndNewlines)
         result.understoodLine = AlbumBuilder.understoodLine(parse: scoringParse, quantity: album.quantity, orientation: album.orientation)
-        result = updated(result, assetIDs: ordered, records: records, parse: scoringParse, now: now)
+        let baseIDs = result.manualOrder == nil ? ordered : combinedIDs
+        result = updated(result, assetIDs: baseIDs, records: records, parse: scoringParse, now: now)
         result.remixCount += 1
         if extras.isEmpty && result.fallbackLine == nil {
             result.fallbackLine = "No more photos match “\(followUp.trimmingCharacters(in: .whitespacesAndNewlines))” yet. Try a different follow-up."
@@ -158,7 +240,8 @@ enum AlbumEditor {
             guard let record = records[id] else { return nil }
             return AlbumPhoto(record: record,
                               reason: AlbumSelector.reason(for: record, parse: scoringParse),
-                              score: AlbumSelector.score(record, parse: scoringParse, groups: groups))
+                              score: AlbumSelector.score(record, parse: scoringParse, groups: groups),
+                              caption: AlbumSelector.captionLine(for: record, parse: scoringParse))
         }
         return .built(album: result, photos: photos)
     }

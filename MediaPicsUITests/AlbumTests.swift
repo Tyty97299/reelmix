@@ -155,6 +155,10 @@ final class AlbumTests: MediaPicsUITestCase {
                 if UI.tapAny(app, "Edit", timeout: 4) {
                     UI.sleep(0.8)
                     ev.shot("albums-edit-mode", app: app)
+                    if UI.tapAny(app, "Set cover photo 2", timeout: 4) {
+                        UI.sleep(0.8)
+                        ev.shot("albums-edit-cover", app: app)
+                    }
                     if UI.tapAny(app, "Remove photo 1", timeout: 4) {
                         UI.sleep(0.9)
                         ev.shot("albums-edit-removed", app: app)

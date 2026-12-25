@@ -334,18 +334,23 @@ final class AppModel: ObservableObject {
         Task { await albumStore.save(snapshot) }
     }
 
-    /// Live view: resolves the album's photo IDs against the current index.
+    /// Live view: resolves the album's photo IDs against the current index, in the
+    /// owner's drag order, with the short tag line that says why each photo is here.
     func albumPhotos(_ album: Album) -> [AlbumPhoto] {
+        let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
         var result: [AlbumPhoto] = []
         for id in album.assetIDs {
             guard let record = records[id] else { continue }
-            let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
-            result.append(AlbumPhoto(record: record, reason: AlbumSelector.reason(for: record, parse: parse), score: 0))
+            result.append(AlbumPhoto(record: record,
+                                     reason: AlbumSelector.reason(for: record, parse: parse),
+                                     score: 0,
+                                     caption: AlbumSelector.captionLine(for: record, parse: parse)))
         }
         return result
     }
 
     func albumCoverID(_ album: Album) -> String? {
+        if let manual = album.manualCoverID, album.assetIDs.contains(manual), records[manual] != nil { return manual }
         if let coverID = album.coverID, records[coverID] != nil { return coverID }
         return album.assetIDs.first(where: { records[$0] != nil })
     }
@@ -453,14 +458,29 @@ final class AppModel: ObservableObject {
         persistAlbums()
     }
 
-    /// Adds chosen photos to a live album and keeps the album order.
+    /// Adds photos picked by hand from the library; they stay in even when they score low.
     func addPhotosToAlbum(albumID: String, photoIDs: [String]) {
         guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
         albums[index] = AlbumEditor.adding(album: albums[index], photoIDs: photoIDs, records: records)
         persistAlbums()
     }
 
-    /// Photos that match the album request and are not in the album yet.
+    /// Sets a cover chosen by the owner.
+    func setAlbumCover(albumID: String, photoID: String) {
+        guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
+        albums[index] = AlbumEditor.settingCover(album: albums[index], photoID: photoID, records: records)
+        persistAlbums()
+    }
+
+    /// Moves one photo to a new story position from drag to reorder.
+    func movePhotoInAlbum(albumID: String, photoID: String, toIndex: Int) {
+        guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
+        albums[index] = AlbumEditor.moving(album: albums[index], photoID: photoID, toIndex: toIndex, records: records)
+        persistAlbums()
+    }
+
+    /// Photos in the library that are not in the album yet. Matching photos come first,
+    /// then the rest of the library, so any photo can be added by hand.
     func albumCandidateIDs(_ album: Album) -> [String] {
         AlbumEditor.candidateIDs(for: album, records: records)
     }

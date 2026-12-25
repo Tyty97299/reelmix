@@ -29,8 +29,8 @@ struct AddPhotosSheet: View {
                                 .foregroundStyle(Theme.textPrimary)
                                 .accessibilityAddTraits(.isHeader)
                             Text(candidates.isEmpty
-                                 ? "No more photos match this album yet. Tag more photos or try a follow-up in Remix."
-                                 : "Tap photos to add them to this live album. \(candidates.count) matching photos are not in the album yet.")
+                                 ? "No photos are left to add from your library."
+                                 : "Tap any photo from your library to add it. \(candidates.count) photos are not in the album yet. Hand-picked photos stay in this album.")
                                 .font(Theme.TypeScale.secondary)
                                 .foregroundStyle(Theme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)

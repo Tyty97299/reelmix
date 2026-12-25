@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Assembles the release files from downloaded artifacts and enforces the screenshot range.
-# Expects: dist/MediaPics_v1.0.3.ipa, dist/ui/ (ui-test-report), dist/tour/ (ui-evidence-tour),
+# Expects: dist/MediaPics_v1.0.4.ipa, dist/ui/ (ui-test-report), dist/tour/ (ui-evidence-tour),
 # dist/evidence/ (every ui-evidence-* artifact for the archive).
 set -euo pipefail
-test -s dist/MediaPics_v1.0.3.ipa
+test -s dist/MediaPics_v1.0.4.ipa
 mkdir -p dist/screenshots
 for name in Albums Prompt Album Viewer Scan Settings; do
   test -s "dist/tour/hero/$name.png"

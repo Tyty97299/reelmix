@@ -2,6 +2,41 @@
 
 All notable changes to Media Pics (and, before it, ReelMix). Builds are unsigned IPAs on the GitHub releases page.
 
+## 1.0.4 (build 5) - 2026-12-25 - Media Pics
+
+Better picking, a caption on every photo, and faster, resumable tagging for large libraries.
+
+### Whole album editing
+
+- **Remove sticks**: removing a photo now stores its ID in a per-album exclusion list (`excludedIDs`). It stays out after the app is closed and reopened and after a remix. Albums still store only photo IDs and stay live views over the index, never copies.
+- **Add any photo by hand**: the Add photos sheet lists the whole photo library (matching photos first, then the rest by date). A hand-picked photo is stored in `pinnedIDs`, so it always stays even when it would not score high enough on its own, including after a full remix.
+- **Change the cover**: in Edit mode each photo has a star button. The chosen cover is stored in `manualCoverID` and does not move when the order changes. Removing the chosen cover falls back to the best-scoring photo.
+- **Drag to reorder the story**: in Edit mode photos can be dragged to a new position. The order is stored in `manualOrder` and sticks across launches.
+- **Counts agree**: the header count, stored count, fallback line and photo list all follow the live album after every edit.
+
+### Why this photo is in the album
+
+- **One short line on each photo**: `AlbumSelector.captionLine` builds a line from the tags that picked the photo, for example "beach, August, 2026". It uses the matched requested subject (or the photo's own subject tag), the month and the year. No line shows when no tag applies.
+
+### Wider selection quality
+
+- **Low-quality shots rank lower**: `PhotoScorer` now also penalises heavy screen, document and flat synthetic looks and low resolution, on top of sharpness, exposure, motion blur, closed eyes and heavy text. A blurry shot ranks below a sharp shot of the same place, and a near-duplicate of a better shot is dropped while the better shot stays.
+- **Screenshots never replace real photos**: a screenshot of a requested place or subject is filtered out as a screenshot (not a photo), so the real camera photo of that subject is never dropped for it.
+- **Earlier rules kept**: every v1.0.2 and v1.0.3 rule (real-photo evidence, count agreement, burst collapse, date and place order, place names from GPS) stays in place.
+
+### Large library speed and resume
+
+- **Shared scan loop**: new `ScanRunner` runs the tag pass over a library description (`ScanAsset`) with a small `ScanStore` interface. The real PhotoKit scan uses it through `AssetIndexScanStore`; unit tests use an in-memory store.
+- **UI stays responsive**: the scan runs off the main thread, yields between photos, and keeps the real progress line and measured time left from v1.0.3. It saves in small batches (up to 20 photos or 2 seconds) and always saves before leaving, so a kill, cancel or pause mid-pass resumes from the saved records.
+- **5,000-photo test**: new `ScanV104Tests` drives a mocked 5,000-photo library through the real scan loop and `IndexGate` to done, and a second test stops the pass part way and resumes it to done without retagging finished photos.
+
+### Tests and release
+
+- New `AlbumV104Tests` cover a blurry shot next to a sharp one of the same place, a screenshot next to a real photo of the same place, a near-duplicate of a better shot, the caption line, a removed photo staying out after reload and remix, a hand-added photo staying in, removing the chosen cover, and cover and drag order sticking after reload.
+- UI matrix stays at 12 shards with the edit mode now showing the cover star button and captions; the edit shard takes a new `albums-edit-cover` screenshot.
+- `docs/CI-FAILURES.md` now also includes the pending v1.0.3 batch rows (run 51730549641, build 4b).
+- Build 1.0.4 (build 5), tag `v1.0.4`, release `MediaPics_v1.0.4.ipa` with UI test report, contact sheets, hero screenshots and evidence archive. Older tags and releases are unchanged.
+
 ## 1.0.3 (build 4) - 2026-12-25 - Media Pics
 
 Better photo picks, live album edits, on-device place names and tag cache.

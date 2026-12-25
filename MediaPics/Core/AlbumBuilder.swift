@@ -100,14 +100,41 @@ enum AlbumBuilder {
             updated.quantityLower = fresh.quantityLower
             updated.quantityUpper = fresh.quantityUpper
             updated.orientation = fresh.orientation
-            updated.assetIDs = fresh.assetIDs
-            updated.coverID = fresh.coverID
-            updated.targetCount = fresh.targetCount
-            updated.fallbackLine = fresh.fallbackLine
+            // A removed photo stays out of this album, and a hand-added photo stays in,
+            // even after a full remix with a new prompt.
+            let excluded = Set(album.excludedPhotoIDs)
+            let pinned = album.pinnedPhotoIDs
+            var ids = fresh.assetIDs.filter { !excluded.contains($0) }
+            for id in pinned where !ids.contains(id) {
+                guard let record = records[id], AlbumSelector.isPhotoOnly(record) else { continue }
+                ids.append(id)
+            }
+            let parse = AlbumPromptParser.parse(trimmed, now: now, calendar: calendar)
+            if album.manualOrder != nil {
+                updated.manualOrder = album.manualOrder
+            }
+            let ordered = AlbumEditor.orderedIDs(ids, album: updated)
+            updated.assetIDs = ordered
+            updated.pinnedIDs = album.pinnedIDs
+            updated.excludedIDs = album.excludedIDs
+            updated.manualCoverID = album.manualCoverID.flatMap { ordered.contains($0) ? $0 : nil }
+            if let manualCover = updated.manualCoverID {
+                updated.coverID = manualCover
+            } else {
+                updated.coverID = AlbumEditor.coverID(for: ordered, records: records, parse: parse)
+            }
+            updated.targetCount = ordered.count
+            updated.fallbackLine = AlbumEditor.fallbackLine(count: ordered.count, lower: fresh.quantityLower)
             updated.understoodLine = fresh.understoodLine
             updated.updatedAt = now
             updated.remixCount += 1
-            return .built(album: updated, photos: photos)
+            return .built(album: updated, photos: ordered.compactMap { id -> AlbumPhoto? in
+                guard let record = records[id] else { return nil }
+                return AlbumPhoto(record: record,
+                                  reason: AlbumSelector.reason(for: record, parse: parse),
+                                  score: AlbumSelector.score(record, parse: parse, groups: parse.subjectGroups),
+                                  caption: AlbumSelector.captionLine(for: record, parse: parse))
+            })
         }
     }
 
