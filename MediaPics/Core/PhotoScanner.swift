@@ -173,22 +173,26 @@ actor ScanEngine {
 
     private func analyze(asset: PHAsset, store: AssetIndexStore) async -> AssetRecord {
         let id = asset.localIdentifier
-        let place: Place? = {
-            guard let coordinate = asset.location?.coordinate else { return nil }
-            return Gazetteer.nearest(latitude: coordinate.latitude, longitude: coordinate.longitude, maxDistanceKm: 500)
-        }()
+        // Read the real place name from the photo's GPS coordinates on this device.
+        var place: ResolvedPlace? = nil
+        if let coordinate = asset.location?.coordinate {
+            place = await PlaceResolver.resolve(latitude: coordinate.latitude,
+                                                longitude: coordinate.longitude,
+                                                cacheDirectory: store.directoryURL)
+        }
 
         var result: VisionAnalysisResult?
         var screenshot = false
         var sharpness: Double? = nil
         var exposure: Double? = nil
         var fingerprint: String? = nil
+        var motionBlur = false
         var cameraMetadata: Bool? = nil
         var isPNG = false
         var flatShare = 0.0
 
         if let payload = await PhotoLibraryService.imageData(for: asset) {
-            var measured: (sharpness: Double, exposure: Double, fingerprint: String, flatShare: Double)? = nil
+            var measured: (sharpness: Double, exposure: Double, fingerprint: String, flatShare: Double, motionBlur: Bool)? = nil
             isPNG = (payload.uti ?? "").lowercased() == "public.png"
             let decoded: VisionAnalysisResult? = autoreleasepool { () -> VisionAnalysisResult? in
                 // Decode at most 2048 px on the long side: Vision and quality checks do not
@@ -212,6 +216,7 @@ actor ScanEngine {
                 exposure = measured.exposure
                 fingerprint = measured.fingerprint
                 flatShare = measured.flatShare
+                motionBlur = measured.motionBlur
             }
             result = decoded
             let utility = decoded?.isUtility ?? false
@@ -234,10 +239,10 @@ actor ScanEngine {
             // Unreadable or iCloud-only photo with network access off. Keep real metadata so progress finishes.
             resolved = VisionAnalysisResult(labels: [], hasFace: false, hasPerson: false, hasAnimal: false, faceCount: 0, isDocument: false, aestheticsScore: -0.5, isUtility: true, ocrText: "", focusX: 0.5, focusY: 0.5, averageColor: RGBAColor(r: 0.5, g: 0.5, b: 0.5), dominantColor: RGBAColor(r: 0.5, g: 0.5, b: 0.5), featureVector: [])
         }
-        return makeRecord(asset: asset, result: resolved, featureFile: featureFile, featureCount: featureCount, screenshot: screenshot, place: place, sharpness: sharpness, exposure: exposure, fingerprint: fingerprint, cameraMetadata: cameraMetadata, isPNG: isPNG, flatColorShare: flatShare)
+        return makeRecord(asset: asset, result: resolved, featureFile: featureFile, featureCount: featureCount, screenshot: screenshot, place: place, sharpness: sharpness, exposure: exposure, fingerprint: fingerprint, motionBlur: motionBlur, cameraMetadata: cameraMetadata, isPNG: isPNG, flatColorShare: flatShare)
     }
 
-    private func makeRecord(asset: PHAsset, result: VisionAnalysisResult, featureFile: String?, featureCount: Int, screenshot: Bool, place: Place?, sharpness: Double?, exposure: Double?, fingerprint: String?, cameraMetadata: Bool?, isPNG: Bool, flatColorShare: Double) -> AssetRecord {
+    private func makeRecord(asset: PHAsset, result: VisionAnalysisResult, featureFile: String?, featureCount: Int, screenshot: Bool, place: ResolvedPlace?, sharpness: Double?, exposure: Double?, fingerprint: String?, motionBlur: Bool, cameraMetadata: Bool?, isPNG: Bool, flatColorShare: Double) -> AssetRecord {
         let coordinate = asset.location?.coordinate
         var evidence = TagEvidence()
         evidence.labels = result.labels
@@ -262,6 +267,10 @@ actor ScanEngine {
         evidence.sharpness = sharpness
         evidence.exposure = exposure
         evidence.fingerprint = fingerprint
+        evidence.motionBlur = motionBlur
+        evidence.closedEyes = result.closedEyes > 0 ? result.closedEyes : nil
+        evidence.faceCaptureQuality = result.faceCaptureQuality > 0 ? result.faceCaptureQuality : nil
+        evidence.textOverlayShare = result.textOverlayShare
         evidence.largestFaceArea = result.largestFaceArea
         evidence.hasCameraMetadata = cameraMetadata
         evidence.isPNG = isPNG

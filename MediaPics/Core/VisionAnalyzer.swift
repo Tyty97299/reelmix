@@ -23,6 +23,12 @@ struct VisionAnalysisResult {
     var largestFaceArea: Double = 0
     /// Feature print of the biggest face region, used for recurring-face groups.
     var faceVector: [Float] = []
+    /// Number of detected faces whose eyes look closed.
+    var closedEyes: Int = 0
+    /// Average Vision face capture quality (0...1), 0 when there is no face.
+    var faceCaptureQuality: Double = 0
+    /// Share of the image covered by detected text boxes (0...1).
+    var textOverlayShare: Double = 0
 }
 
 /// Runs Apple's Vision requests and Core Image colour extraction on one image.
@@ -35,6 +41,8 @@ enum VisionAnalyzer {
     static func analyze(cgImage: CGImage, orientation: CGImagePropertyOrientation = .up) -> VisionAnalysisResult {
         let classify = VNClassifyImageRequest()
         let faces = VNDetectFaceRectanglesRequest()
+        let faceLandmarks = VNDetectFaceLandmarksRequest()
+        let faceQuality = VNGenerateFaceCaptureQualityRequest()
         let humans = VNDetectHumanRectanglesRequest()
         humans.upperBodyOnly = false
         let animals = VNRecognizeAnimalsRequest()
@@ -46,7 +54,7 @@ enum VisionAnalyzer {
         let aesthetics = VNCalculateImageAestheticsScoresRequest()
 
         let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
-        try? handler.perform([classify, faces, humans, animals, textRequest, saliency, featureRequest])
+        try? handler.perform([classify, faces, faceLandmarks, faceQuality, humans, animals, textRequest, saliency, featureRequest])
         try? handler.perform([aesthetics])
 
         // Scene labels from Vision's classifier.
@@ -74,6 +82,32 @@ enum VisionAnalyzer {
         let ocrPieces = (textRequest.results ?? []).compactMap { $0.topCandidates(1).first?.string }
         let ocrText = String(ocrPieces.joined(separator: " ").prefix(600))
         let textObservationCount = textRequest.results?.count ?? 0
+        let textBoxArea = (textRequest.results ?? []).reduce(0.0) { sum, observation in
+            let box = observation.boundingBox
+            let area = max(0, min(1, box.width)) * max(0, min(1, box.height))
+            return sum + Double(area)
+        }
+        let textOverlayShare = min(1, textBoxArea)
+
+        // Eyes open: the landmark points outline each eye. A very flat eye outline means
+        // the eyes are closed. Vision's face capture quality also drops for closed eyes.
+        var closedEyes = 0
+        for observation in faceLandmarks.results ?? [] {
+            guard let landmarks = observation.landmarks else { continue }
+            var closed = false
+            for region in [landmarks.leftEye, landmarks.rightEye].compactMap({ $0 }) {
+                let points = region.normalizedPoints
+                guard points.count >= 3 else { continue }
+                let xs = points.map { Double($0.x) }
+                let ys = points.map { Double($0.y) }
+                let width = (xs.max() ?? 0) - (xs.min() ?? 0)
+                let height = (ys.max() ?? 0) - (ys.min() ?? 0)
+                if width > 0.001 && height / width < 0.16 { closed = true }
+            }
+            if closed { closedEyes += 1 }
+        }
+        let qualityValues = (faceQuality.results ?? []).compactMap { $0.faceCaptureQuality }.map { Double($0) }
+        let faceCaptureQuality = qualityValues.isEmpty ? 0 : qualityValues.reduce(0, +) / Double(qualityValues.count)
         let isDocument = labels.contains(where: { documentWords.contains($0) })
             || (ocrText.count >= 120 && textObservationCount >= 5)
             || ocrText.count >= 220
@@ -130,7 +164,10 @@ enum VisionAnalyzer {
                                     dominantColor: colors.dominant,
                                     featureVector: featureVector,
                                     largestFaceArea: largestFaceArea,
-                                    faceVector: faceVector)
+                                    faceVector: faceVector,
+                                    closedEyes: closedEyes,
+                                    faceCaptureQuality: faceCaptureQuality,
+                                    textOverlayShare: textOverlayShare)
     }
 
     // MARK: - Feature print
