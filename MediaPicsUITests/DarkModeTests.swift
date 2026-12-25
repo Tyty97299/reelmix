@@ -31,11 +31,9 @@ final class DarkModeTests: MediaPicsUITestCase {
         for chip in ["Portrait", "Landscape", "Square", "Any"] {
             if UI.tapChip(app, chip) { UI.sleep(0.4); ev.shot("dark-orientation-\(UI.slug(chip))", app: app) }
         }
-        UI.setPrompt(app, "30 beach photos from summer 2026")
-        UI.sleep(0.5)
-        ev.shot("dark-prompt-beach", app: app)
         UI.setPrompt(app, "30 photos of my 2026 year")
         UI.sleep(0.5)
+        ev.shot("dark-prompt-ready", app: app)
 
         // Build an album and tour the grid, viewer, rename, remix and delete sheets.
         let build = app.buttons["mediapics.aiAlbum"].firstMatch
