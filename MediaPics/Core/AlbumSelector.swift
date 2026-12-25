@@ -73,21 +73,7 @@ enum AlbumSelector {
     }
 
     static func passesPlace(_ record: AssetRecord, place: String?) -> Bool {
-        guard let place = place?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return true }
-        let needle = place.lowercased()
-        var candidates = [record.placeName, record.country, record.tags?.placeName, record.tags?.country].compactMap { $0?.lowercased() }
-        // Older records may only have the coordinate. Resolve it with the offline gazetteer.
-        if candidates.isEmpty, let coordinate = record.coordinate,
-           let nearest = Gazetteer.nearest(latitude: coordinate.latitude, longitude: coordinate.longitude, maxDistanceKm: 500) {
-            candidates.append(nearest.name.lowercased())
-            candidates.append(nearest.country.lowercased())
-        }
-        for candidate in candidates where !candidate.isEmpty {
-            if candidate == needle || candidate.contains(needle) { return true }
-            // Short country codes or very short words must not match inside a longer word.
-            if candidate.count >= 4 && needle.contains(candidate) { return true }
-        }
-        return false
+        PlaceResolver.matches(record: record, place: place)
     }
 
     static func passesPeople(_ record: AssetRecord, parse: AlbumPromptParse) -> Bool {
@@ -183,10 +169,9 @@ enum AlbumSelector {
         var value = aesthetics * 0.40
         let tags = record.tags
         if let tags, tags.tagVersion >= PhotoTagger.version {
-            if let sharpness = tags.sharpness { value += (sharpness - 0.5) * 0.10 }
-            if tags.quality.contains(.blurry) { value -= 0.08 }
-            if tags.quality.contains(.sharp) { value += 0.04 }
-            if tags.quality.contains(.lowResolution) { value -= 0.05 }
+            // Score every candidate photo for real quality: sharpness, exposure, faces
+            // with eyes open, no motion blur and no heavy text overlay.
+            value += PhotoScorer.qualityScore(record) * 0.22
             if let mood = parse.mood {
                 if tags.mood == mood { value += 0.16 }
                 else if tags.mood == .warm && mood == .calm { value += 0.06 }
@@ -259,16 +244,14 @@ enum AlbumSelector {
 
     // MARK: - Selection
 
-    private static func unique(_ values: [String]) -> [String] {
-        var seen: Set<String> = []
-        var result: [String] = []
-        for value in values where seen.insert(value).inserted { result.append(value) }
-        return result
-    }
-
-    private struct Candidate {
+    struct Candidate {
         var record: AssetRecord
         var score: Double
+    }
+
+    /// Records ranked by the full score (prompt fit plus photo quality), best first.
+    static func rankedCandidates(_ records: [AssetRecord], parse: AlbumPromptParse, groups: [String]) -> [AssetRecord] {
+        ranked(records, parse: parse, groups: groups).map(\.record)
     }
 
     private static func ranked(_ records: [AssetRecord], parse: AlbumPromptParse, groups: [String]) -> [Candidate] {
@@ -282,38 +265,65 @@ enum AlbumSelector {
             }
     }
 
-    private static func isNearDuplicate(_ candidate: AssetRecord, picked: [AssetRecord], vectors: [String: [Float]]) -> Bool {
-        if let a = candidate.tags?.fingerprint, let va = candidate.featureFile, !va.isEmpty {
-            _ = a
-        }
-        if let fingerprint = candidate.tags?.fingerprint {
-            for other in picked {
-                if let otherFingerprint = other.tags?.fingerprint, otherFingerprint != fingerprint {
-                    if let distance = ImageQuality.hamming(fingerprint, otherFingerprint), distance <= 4 { return true }
-                }
+    /// True when two photos are a burst pair or near-identical frames: taken within a few
+    /// seconds with a very similar fingerprint or feature print, or an almost identical
+    /// fingerprint at any time.
+    static func isBurstOrNearDuplicate(_ lhs: AssetRecord, _ rhs: AssetRecord, vectors: [String: [Float]]) -> Bool {
+        let lPrint = lhs.tags?.fingerprint
+        let rPrint = rhs.tags?.fingerprint
+        let printDistance: Int? = {
+            guard let lPrint, let rPrint, lPrint != rPrint else { return nil }
+            return ImageQuality.hamming(lPrint, rPrint)
+        }()
+        if let printDistance, printDistance <= 6 { return true }
+        let lVector = vectors[lhs.id]
+        let rVector = vectors[rhs.id]
+        let vectorDistance: Float? = {
+            guard let lVector, let rVector else { return nil }
+            return PhotoSelectorMath.featureDistance(lVector, rVector)
+        }()
+        if let vectorDistance, vectorDistance < 0.22 { return true }
+        // Burst: close in time and visually close, so different scenes at the same second stay.
+        if let lDate = lhs.creationDate, let rDate = rhs.creationDate, abs(lDate.timeIntervalSince(rDate)) <= 3.0 {
+            if let printDistance, printDistance <= 12 { return true }
+            if let vectorDistance, vectorDistance < 0.40 { return true }
+            if lhs.hasLocation && rhs.hasLocation,
+               let lc = lhs.coordinate, let rc = rhs.coordinate,
+               abs(lc.latitude - rc.latitude) < 0.001, abs(lc.longitude - rc.longitude) < 0.001 {
+                return true
             }
-        }
-        guard let candidateVector = vectors[candidate.id], !candidateVector.isEmpty else { return false }
-        for other in picked {
-            guard let otherVector = vectors[other.id], let distance = PhotoSelectorMath.featureDistance(candidateVector, otherVector) else { continue }
-            if distance < 0.22 { return true }
         }
         return false
     }
 
+    /// Collapses burst and near-identical shots into one, keeping the highest scoring photo.
+    static func collapseBursts(_ sorted: [AssetRecord], existing: [AssetRecord] = [], vectors: [String: [Float]]) -> [AssetRecord] {
+        var kept: [AssetRecord] = []
+        func isDuplicate(_ candidate: AssetRecord) -> Bool {
+            for other in existing where isBurstOrNearDuplicate(candidate, other, vectors: vectors) { return true }
+            for other in kept where isBurstOrNearDuplicate(candidate, other, vectors: vectors) { return true }
+            return false
+        }
+        for candidate in sorted where !isDuplicate(candidate) {
+            kept.append(candidate)
+        }
+        return kept
+    }
+
+    /// Collapses bursts, then keeps the highest scoring photos up to the limit.
+    static func collapseAndPick(_ candidates: [AssetRecord], limit: Int, existing: [AssetRecord] = [], vectors: [String: [Float]]) -> [AssetRecord] {
+        let unique = collapseBursts(candidates, existing: existing, vectors: vectors)
+        return Array(unique.prefix(max(0, limit)))
+    }
+
+    /// Highest scoring photos for a follow-up prompt, excluding the album's current photos.
+    static func extraPhotos(matching records: [AssetRecord], parse: AlbumPromptParse, groups: [String], limit: Int, existing: [AssetRecord], vectors: [String: [Float]]) -> [AssetRecord] {
+        let rankedRecords = ranked(records, parse: parse, groups: groups).map(\.record)
+        return collapseAndPick(rankedRecords, limit: limit, existing: existing, vectors: vectors)
+    }
+
     private static func pick(_ candidates: [Candidate], limit: Int, parse: AlbumPromptParse, vectors: [String: [Float]]) -> [AssetRecord] {
-        var picked: [AssetRecord] = []
-        for candidate in candidates where picked.count < limit {
-            if isNearDuplicate(candidate.record, picked: picked, vectors: vectors) { continue }
-            picked.append(candidate.record)
-        }
-        if picked.count < limit {
-            let pickedIDs = Set(picked.map(\.id))
-            for candidate in candidates where picked.count < limit && !pickedIDs.contains(candidate.record.id) {
-                picked.append(candidate.record)
-            }
-        }
-        return picked
+        collapseAndPick(candidates.map(\.record), limit: limit, vectors: vectors)
     }
 
     /// Runs the rules. Every filter is a hard rule: the album holds only matching photos.
@@ -366,50 +376,50 @@ enum AlbumSelector {
         return "your request (" + parts.joined(separator: " · ") + ")"
     }
 
-    /// Story order: chronologically for date recaps, otherwise an instant-read opener,
-    /// variety between neighbours and a calm or warm closing photo.
-    static func order(_ records: [AssetRecord], parse: AlbumPromptParse) -> [AssetRecord] {
+    /// Day and place key used to group photos in the default order.
+    static func placeKey(_ record: AssetRecord) -> String {
+        let name = (record.placeName ?? record.tags?.placeName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let country = (record.country ?? record.tags?.country ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let combined = [name, country].filter { !$0.isEmpty }.joined(separator: ", ")
+        return combined.isEmpty ? "no place" : combined.lowercased()
+    }
+
+    /// Default order: group photos from the same day and place together. Groups run in
+    /// date order; inside a group the highest scoring photo comes first. The highest
+    /// scoring photo overall is used as the cover.
+    static func order(_ records: [AssetRecord], parse: AlbumPromptParse, calendar: Calendar = .current) -> [AssetRecord] {
         guard records.count > 1 else { return records }
-        if parse.chronological {
-            return records.sorted { lhs, rhs in
-                let l = lhs.creationDate ?? .distantFuture
-                let r = rhs.creationDate ?? .distantFuture
-                if l != r { return l < r }
-                return lhs.id < rhs.id
-            }
-        }
         let scored = ranked(records, parse: parse, groups: parse.subjectGroups)
-        guard let opener = scored.first else { return records }
-        var remaining = Array(scored.dropFirst().map(\.record))
-        var result: [AssetRecord] = [opener.record]
-        // A closing photo that reads warm or calm, when the library has one.
-        var closing: AssetRecord? = nil
-        if remaining.count >= 3 {
-            let index = remaining.lastIndex(where: { candidate in
-                let mood = candidate.tags?.mood
-                return mood == .warm || mood == .romantic
-            }) ?? remaining.lastIndex(where: { candidate in
-                candidate.tags?.mood == .calm
-            })
-            if let index { closing = remaining.remove(at: index) }
+        struct GroupKey: Hashable {
+            var day: Date
+            var place: String
         }
-        var lastSubject = opener.record.tags?.subject
-        while !remaining.isEmpty {
-            var bestIndex = 0
-            if let lastSubject {
-                if let varied = remaining.firstIndex(where: { candidate in
-                    let subject = candidate.tags?.subject
-                    return subject != nil && subject != lastSubject
-                }) {
-                    bestIndex = varied
-                }
+        var groups: [GroupKey: [Candidate]] = [:]
+        for candidate in scored {
+            let day: Date
+            if let date = candidate.record.creationDate {
+                day = calendar.startOfDay(for: date)
+            } else {
+                day = Date.distantFuture
             }
-            let next = remaining.remove(at: bestIndex)
-            result.append(next)
-            lastSubject = next.tags?.subject
+            let key = GroupKey(day: day, place: placeKey(candidate.record))
+            groups[key, default: []].append(candidate)
         }
-        if let closing {
-            result.append(closing)
+        let sortedKeys = groups.keys.sorted { lhs, rhs in
+            if lhs.day != rhs.day { return lhs.day < rhs.day }
+            return lhs.place < rhs.place
+        }
+        var result: [AssetRecord] = []
+        for key in sortedKeys {
+            guard var items = groups[key] else { continue }
+            items.sort { lhs, rhs in
+                if abs(lhs.score - rhs.score) > 0.000_001 { return lhs.score > rhs.score }
+                let lDate = lhs.record.creationDate ?? .distantPast
+                let rDate = rhs.record.creationDate ?? .distantPast
+                if lDate != rDate { return lDate < rDate }
+                return lhs.record.id < rhs.record.id
+            }
+            result.append(contentsOf: items.map(\.record))
         }
         return result
     }

@@ -84,6 +84,11 @@ enum AlbumBuilder {
         if trimmed.isEmpty {
             return .blocked("Type what kind of album you want first.")
         }
+        // A follow-up such as "more sunsets" keeps the album's photos and adds the
+        // highest scoring photos that answer the follow-up.
+        if AlbumEditor.isFollowUp(trimmed), !album.assetIDs.isEmpty {
+            return AlbumEditor.more(album: album, followUp: trimmed, records: records, featureVectors: featureVectors, now: now, calendar: calendar)
+        }
         let parse = AlbumPromptParser.parse(trimmed, now: now, calendar: calendar)
         switch build(prompt: trimmed, parse: parse, quantity: quantity, orientation: orientation, records: records, featureVectors: featureVectors, progress: progress, now: now, calendar: calendar) {
         case .blocked(let reason):
