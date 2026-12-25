@@ -96,7 +96,7 @@ enum AlbumEditor {
             return true
         }
         let sorted = AlbumSelector.rankedCandidates(pool, parse: parse, groups: parse.subjectGroups)
-        return Array(sorted.prefix(max(0, limit)))
+        return Array(sorted.prefix(max(0, limit))).map(\.id)
     }
 
     /// Follow-up remix ("more sunsets"): keeps the album's current photos and adds the
@@ -152,7 +152,7 @@ enum AlbumEditor {
         result = updated(result, assetIDs: ordered, records: records, parse: scoringParse, now: now)
         result.remixCount += 1
         if extras.isEmpty && result.fallbackLine == nil {
-            result.fallbackLine = "No more photos match \"\(followUp.trimmingCharacters(in: .whitespacesAndNewlines))\" yet. Try a different follow-up."
+            result.fallbackLine = "No more photos match “\(followUp.trimmingCharacters(in: .whitespacesAndNewlines))” yet. Try a different follow-up."
         }
         let photos = result.assetIDs.compactMap { id -> AlbumPhoto? in
             guard let record = records[id] else { return nil }

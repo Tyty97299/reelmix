@@ -42,7 +42,7 @@ enum VisionAnalyzer {
         let classify = VNClassifyImageRequest()
         let faces = VNDetectFaceRectanglesRequest()
         let faceLandmarks = VNDetectFaceLandmarksRequest()
-        let faceQuality = VNGenerateFaceCaptureQualityRequest()
+        let faceQuality = VNDetectFaceCaptureQualityRequest()
         let humans = VNDetectHumanRectanglesRequest()
         humans.upperBodyOnly = false
         let animals = VNRecognizeAnimalsRequest()
@@ -106,7 +106,7 @@ enum VisionAnalyzer {
             }
             if closed { closedEyes += 1 }
         }
-        let qualityValues = (faceQuality.results ?? []).compactMap { $0.faceCaptureQuality }.map { Double($0) }
+        let qualityValues = (faceQuality.results ?? []).compactMap { ($0 as? VNFaceObservation)?.faceCaptureQuality }.map { Double($0) }
         let faceCaptureQuality = qualityValues.isEmpty ? 0 : qualityValues.reduce(0, +) / Double(qualityValues.count)
         let isDocument = labels.contains(where: { documentWords.contains($0) })
             || (ocrText.count >= 120 && textObservationCount >= 5)
