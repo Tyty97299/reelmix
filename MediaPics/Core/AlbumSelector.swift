@@ -244,6 +244,13 @@ enum AlbumSelector {
 
     // MARK: - Selection
 
+    private static func unique(_ values: [String]) -> [String] {
+        var seen: Set<String> = []
+        var result: [String] = []
+        for value in values where seen.insert(value).inserted { result.append(value) }
+        return result
+    }
+
     struct Candidate {
         var record: AssetRecord
         var score: Double
@@ -265,9 +272,8 @@ enum AlbumSelector {
             }
     }
 
-    /// True when two photos are a burst pair or near-identical frames: taken within a few
-    /// seconds with a very similar fingerprint or feature print, or an almost identical
-    /// fingerprint at any time.
+    /// True when two photos are a burst pair or near-identical frames: an almost identical
+    /// fingerprint at any time, or close in time with a similar fingerprint or the same spot.
     static func isBurstOrNearDuplicate(_ lhs: AssetRecord, _ rhs: AssetRecord, vectors: [String: [Float]]) -> Bool {
         let lPrint = lhs.tags?.fingerprint
         let rPrint = rhs.tags?.fingerprint
@@ -275,18 +281,20 @@ enum AlbumSelector {
             guard let lPrint, let rPrint, lPrint != rPrint else { return nil }
             return ImageQuality.hamming(lPrint, rPrint)
         }()
-        if let printDistance, printDistance <= 6 { return true }
-        let lVector = vectors[lhs.id]
-        let rVector = vectors[rhs.id]
-        let vectorDistance: Float? = {
-            guard let lVector, let rVector else { return nil }
-            return PhotoSelectorMath.featureDistance(lVector, rVector)
-        }()
-        if let vectorDistance, vectorDistance < 0.22 { return true }
-        // Burst: close in time and visually close, so different scenes at the same second stay.
+        // Near-identical frames: an almost identical 64-bit fingerprint. Distinct scenes,
+        // and photos taken with a fast shutter in the same second, stay separate.
+        if let printDistance, printDistance <= 4 { return true }
+        // Burst: close in time AND visually close (or the same spot), so different scenes
+        // imported at the same moment are never collapsed into one.
         if let lDate = lhs.creationDate, let rDate = rhs.creationDate, abs(lDate.timeIntervalSince(rDate)) <= 3.0 {
-            if let printDistance, printDistance <= 12 { return true }
-            if let vectorDistance, vectorDistance < 0.40 { return true }
+            if let printDistance, printDistance <= 10 { return true }
+            let lVector = vectors[lhs.id]
+            let rVector = vectors[rhs.id]
+            if let lVector, let rVector,
+               let vectorDistance = PhotoSelectorMath.featureDistance(lVector, rVector),
+               let printDistance, printDistance <= 16, vectorDistance < 0.25 {
+                return true
+            }
             if lhs.hasLocation && rhs.hasLocation,
                let lc = lhs.coordinate, let rc = rhs.coordinate,
                abs(lc.latitude - rc.latitude) < 0.001, abs(lc.longitude - rc.longitude) < 0.001 {
