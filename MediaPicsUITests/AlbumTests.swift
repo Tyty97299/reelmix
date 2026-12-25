@@ -150,6 +150,35 @@ final class AlbumTests: MediaPicsUITestCase {
                     UI.sleep(0.9)
                     ev.shot("albums-delete-cancelled", app: app)
                 }
+                // Edit mode: remove one photo, then add more photos from the sheet.
+                UI.toTop(app, passes: 3)
+                if UI.tapAny(app, "Edit", timeout: 4) {
+                    UI.sleep(0.8)
+                    ev.shot("albums-edit-mode", app: app)
+                    if UI.tapAny(app, "Remove photo 1", timeout: 4) {
+                        UI.sleep(0.9)
+                        ev.shot("albums-edit-removed", app: app)
+                    }
+                    if UI.tapAny(app, "Done", timeout: 3) {
+                        UI.sleep(0.7)
+                        ev.shot("albums-edit-done", app: app)
+                    }
+                }
+                if UI.tapAny(app, "Add photos", timeout: 4) {
+                    UI.sleep(1.0)
+                    ev.shot("albums-add-sheet", app: app)
+                    if UI.tapAny(app, "Add photo 1", timeout: 4) {
+                        UI.sleep(0.7)
+                        ev.shot("albums-add-selected", app: app)
+                        if UI.tapAny(app, "Add selected photos", timeout: 4) {
+                            UI.sleep(1.0)
+                            ev.shot("albums-add-finished", app: app)
+                        }
+                    } else {
+                        UI.closeSheet(app)
+                        UI.sleep(0.8)
+                    }
+                }
                 closeAlbum(app, label: "albums-second")
             }
         }

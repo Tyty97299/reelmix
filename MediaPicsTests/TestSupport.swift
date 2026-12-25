@@ -68,7 +68,15 @@ enum TestFixtures {
                      cameraMetadata: Bool? = true,
                      isPNG: Bool? = false,
                      flatColorShare: Double? = 0.12,
-                     isGraphic: Bool? = false) -> PhotoTags {
+                     isGraphic: Bool? = false,
+                     sharpness: Double? = 0.8,
+                     exposure: Double? = nil,
+                     motionBlur: Bool? = nil,
+                     closedEyes: Int? = nil,
+                     faceCaptureQuality: Double? = nil,
+                     textOverlayShare: Double? = nil,
+                     faces: Int? = nil,
+                     fingerprint: String? = nil) -> PhotoTags {
         var tags = PhotoTags()
         tags.subject = subject
         tags.subjects = subjects ?? (subject == .unknown ? [] : [subject])
@@ -77,7 +85,14 @@ enum TestFixtures {
         tags.timeOfDay = timeOfDay
         tags.placeName = place
         tags.tagVersion = tagVersion
-        tags.sharpness = 0.8
+        tags.sharpness = sharpness
+        tags.exposure = exposure
+        tags.motionBlur = motionBlur
+        tags.closedEyes = closedEyes
+        tags.faceCaptureQuality = faceCaptureQuality
+        tags.textOverlayShare = textOverlayShare
+        tags.faces = faces
+        tags.fingerprint = fingerprint
         tags.hasCameraMetadata = cameraMetadata
         tags.isPNG = isPNG
         tags.flatColorShare = flatColorShare

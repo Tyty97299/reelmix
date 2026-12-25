@@ -16,6 +16,8 @@ struct AlbumGridView: View {
     @State private var showRename = false
     @State private var showRemix = false
     @State private var showDelete = false
+    @State private var showAdd = false
+    @State private var isEditing = false
     @State private var viewer: ViewerRoute?
     @State private var remixPrompt = ""
     @State private var remixQuantity: AlbumQuantity = .defaultValue
@@ -72,6 +74,10 @@ struct AlbumGridView: View {
             .sheet(isPresented: $showRemix) {
                 remixSheet
             }
+            .sheet(isPresented: $showAdd) {
+                AddPhotosSheet(albumID: albumID)
+                    .environmentObject(model)
+            }
             .confirmationDialog("Delete this album?", isPresented: $showDelete, titleVisibility: .visible) {
                 Button("Delete album", role: .destructive) {
                     model.deleteAlbum(id: albumID)
@@ -116,12 +122,18 @@ struct AlbumGridView: View {
                     BadgePill(text: "Remixed \(album.remixCount)×", systemImage: "arrow.triangle.2.circlepath")
                 }
             }
-            HStack(spacing: Theme.Space.tight) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: Theme.Space.tight)], spacing: Theme.Space.tight) {
                 albumAction("Remix", symbol: "arrow.triangle.2.circlepath") {
                     remixPrompt = album.prompt
                     remixQuantity = album.quantity
                     remixOrientation = album.orientation
                     showRemix = true
+                }
+                albumAction("Add photos", symbol: "plus") {
+                    showAdd = true
+                }
+                albumAction(isEditing ? "Done" : "Edit", symbol: isEditing ? "checkmark" : "slider.horizontal.3") {
+                    isEditing.toggle()
                 }
                 albumAction("Rename", symbol: "pencil") {
                     remixPrompt = album.name
@@ -177,9 +189,12 @@ struct AlbumGridView: View {
     private var photoGrid: some View {
         let items = photos
         return VStack(alignment: .leading, spacing: Theme.Space.small) {
-            SectionHeader(title: "Story order", subtitle: items.isEmpty ? "No photos in this album yet." : "\(items.count) photos as a story. Tap any photo to open it full screen.")
+            SectionHeader(title: isEditing ? "Remove photos" : "Date and place order",
+                          subtitle: items.isEmpty ? "No photos in this album yet."
+                            : (isEditing ? "Tap the minus button on a photo to remove it from this album."
+                                         : "\(items.count) photos grouped by day and place. Tap any photo to open it full screen."))
             if items.isEmpty {
-                Text("Type a new prompt in Remix, or tag more photos, then try again.")
+                Text("Add photos or type a follow-up in Remix, or tag more photos, then try again.")
                     .font(Theme.TypeScale.secondary)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -189,33 +204,54 @@ struct AlbumGridView: View {
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, photo in
-                        Button {
-                            viewer = ViewerRoute(albumID: albumID, startIndex: index)
-                        } label: {
-                            ZStack(alignment: .topLeading) {
-                                PhotoThumbView(assetID: photo.record.id,
-                                               pixelSize: CGSize(width: 500, height: 500),
-                                               contentMode: .fill)
-                                    .aspectRatio(1, contentMode: .fit)
-                                    .frame(maxWidth: .infinity)
-                                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.thumbnail, style: .continuous))
-                                Text("\(index + 1)")
-                                    .font(Theme.TypeScale.label)
-                                    .foregroundStyle(Theme.photoOverlayText)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(Theme.photoOverlayScrim))
-                                    .padding(5)
+                        if isEditing {
+                            photoCell(photo, index: index)
+                                .overlay(alignment: .topTrailing) {
+                                    Button {
+                                        model.removePhotoFromAlbum(albumID: albumID, photoID: photo.record.id)
+                                    } label: {
+                                        Image(systemName: "minus.circle.fill")
+                                            .font(.system(size: 22, weight: .semibold))
+                                            .foregroundStyle(Theme.danger)
+                                            .background(Circle().fill(Theme.photoOverlayScrim))
+                                            .frame(width: 40, height: 40)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Remove photo \(index + 1)")
+                                }
+                        } else {
+                            Button {
+                                viewer = ViewerRoute(albumID: albumID, startIndex: index)
+                            } label: {
+                                photoCell(photo, index: index)
                             }
+                            .buttonStyle(PressableButtonStyle())
+                            .accessibilityLabel("Photo \(index + 1)")
+                            .accessibilityValue(photo.reason)
                         }
-                        .buttonStyle(PressableButtonStyle())
-                        .accessibilityLabel("Photo \(index + 1)")
-                        .accessibilityValue(photo.reason)
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func photoCell(_ photo: AlbumPhoto, index: Int) -> some View {
+        ZStack(alignment: .topLeading) {
+            PhotoThumbView(assetID: photo.record.id,
+                           pixelSize: CGSize(width: 500, height: 500),
+                           contentMode: .fill)
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.thumbnail, style: .continuous))
+            Text("\(index + 1)")
+                .font(Theme.TypeScale.label)
+                .foregroundStyle(Theme.photoOverlayText)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(Theme.photoOverlayScrim))
+                .padding(5)
+        }
     }
 
     // MARK: - Rename sheet
@@ -264,7 +300,7 @@ struct AlbumGridView: View {
                 Theme.softBackground.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.medium) {
-                        Text("Write a new prompt. Media Pics rebuilds this album from your index as a live view. Your old album is not copied.")
+                        Text("Write a new prompt. Media Pics rebuilds this album from your index as a live view. Your old album is not copied. For a follow-up like “more sunsets”, Media Pics keeps the album's photos and adds more that match.")
                             .font(Theme.TypeScale.secondary)
                             .foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
