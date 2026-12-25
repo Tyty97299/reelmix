@@ -1,0 +1,32 @@
+name: Log CI failure rows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  log:
+    name: Append CI failure rows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Append rows to docs/CI-FAILURES.md
+        run: |
+          set -euo pipefail
+          if [ ! -f Tools/ci_rows_v103.txt ]; then echo "no rows"; exit 0; fi
+          echo 'ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCnAgPSBQYXRoKCJkb2NzL0NJLUZBSUxVUkVTLm1kIikKcm93cyA9IFBhdGgoIlRvb2xzL2NpX3Jvd3NfdjEwMy50eHQiKQppZiByb3dzLmV4aXN0cygpOgogICAgZXh0cmEgPSByb3dzLnJlYWRfdGV4dCgpLnN0cmlwKCJcbiIpCiAgICB0ZXh0ID0gcC5yZWFkX3RleHQoKS5yc3RyaXAoIlxuIikKICAgIG1hcmtlciA9IGV4dHJhLnNwbGl0bGluZXMoKVswXQogICAgaWYgbWFya2VyIG5vdCBpbiB0ZXh0OgogICAgICAgIHAud3JpdGVfdGV4dCh0ZXh0ICsgIlxuXG4iICsgZXh0cmEgKyAiXG4iKQo=' | base64 -d | python3
+          git rm -f Tools/ci_rows_v103.txt
+          git config user.name "Tyty"
+          git config user.email "203925478+Tyty97299@users.noreply.github.com"
+          git add docs/CI-FAILURES.md
+          git commit -m "Log v1.0.3 CI failure rows in docs/CI-FAILURES.md [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main || true
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 4
+          done
+          exit 1

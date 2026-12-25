@@ -1,0 +1,5 @@
+## 2026-12-25 - v1.0.3 compile fix (build 4)
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51728734594 | 05:07 | Build, test and release (main, commit addd067) | Build MediaPics_v1.0.3.ipa | The v1.0.3 build stopped on three Swift compile errors. (1) `MediaPics/Core/AlbumEditor.swift:99`: `candidateIDs` returned `Array(rankedCandidates.prefix(...))` (photos) instead of `[String]`; it now maps the picks to `.id`. (2) `MediaPics/Core/VisionAnalyzer.swift:45`: `VNGenerateFaceCaptureQualityRequest` does not exist; the real Vision request is `VNDetectFaceCaptureQualityRequest`. (3) `VisionAnalyzer.swift:109`: the face capture quality results are now cast to `VNFaceObservation` before reading `faceCaptureQuality`. Fixed in commit 471be1d; the run on 471be1d verified the fix. |
