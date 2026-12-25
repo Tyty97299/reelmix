@@ -2,6 +2,38 @@
 
 All notable changes to Media Pics (and, before it, ReelMix). Builds are unsigned IPAs on the GitHub releases page.
 
+## 1.0.3 (build 4) - 2026-12-25 - Media Pics
+
+Better photo picks, live album edits, on-device place names and tag cache.
+
+### Photo scoring and burst collapse
+
+- **Score every candidate**: new `PhotoScorer` scores each candidate before the pick from real measured tags: sharpness, exposure, faces with eyes open (Vision face landmarks plus face capture quality), no motion blur (directional edge energy in `ImageQuality`), no heavy text overlay (OCR box area), resolution and Vision's aesthetics score. The album selector adds this quality score to the prompt fit, so the highest scoring photos fill the requested count instead of the first matches.
+- **Burst and near-duplicate collapse**: burst pairs (within 3 seconds with a very similar fingerprint or feature print) and near-identical frames (fingerprint Hamming distance up to 6 or feature distance below 0.22) collapse into one photo, keeping the best score.
+- **New tags**: `PhotoTags` now records `motionBlur`, `textOverlayShare`, `closedEyes` and `faceCaptureQuality`; the tag set version is 4, so every photo is re-tagged once on update and then cached.
+
+### Date and place order, cover
+
+- **Default order**: albums group photos from the same day and place together, in date order, best score first inside each group. The highest scoring photo is the cover. The header count, the plain line, the stored count and the photo list always agree.
+
+### Places from GPS
+
+- **On-device reverse geocode**: new `PlaceResolver` resolves photo GPS coordinates with Apple's system reverse geocoder and the bundled offline gazetteer, and caches the result on the device by rounded coordinate. Store the resolved place and country with the tags. A typed place name matches those photos even when no Vision label names the place, including coordinate-only photos.
+
+### Live album editing
+
+- **Remove, add and follow-up remix**: new `AlbumEditor` and UI let the owner remove one photo in Edit mode, add more matching photos from the Add photos sheet, and remix with a follow-up prompt such as "more sunsets" (keeps the album's photos and adds the highest scoring matching photos). Albums stay live views (photo IDs only), never copies, and keep the Liquid Glass look.
+
+### Tag cache and progress
+
+- **Second launch cache**: `TagCacheStore` saves the last tagging snapshot (total, tagged, pending) on device. The app shows the real progress line and time left at once on reopen from the cached snapshot and the saved tagging speed, and does not tag the library again when the tags are current.
+
+### Tests, housekeeping and release
+
+- New `AlbumV103Tests` cover photo scoring, burst collapse, date and place order, place names from coordinates, the place cache, live album edits, follow-up remix and the tag cache. Existing order tests updated to the new date and place rule.
+- UI matrix extended with edit, remove, add and follow-up states; 12 shards stay above 500 screenshots. `docs/CI-FAILURES-2026-12-24.md` and `docs/CI-FAILURES-2026-12-25.md` merged into `docs/CI-FAILURES.md` under their dates and deleted; `Tools/_payload.b64` and `Tools/workflow-new.yml` removed. Only `.github/workflows/build-ipa.yml` remains.
+- Build 1.0.3 (build 4), tag `v1.0.3`, release `MediaPics_v1.0.3.ipa` with UI test report, contact sheets, hero screenshots and evidence archive. Older tags `v1.0.0`, `v1.0.1`, `v1.1.0`, `v1.3.0` and `v1.0.2` and their releases are unchanged.
+
 ## 1.0.2 (build 3) - 2026-12-24 - Media Pics
 
 Selection fix: albums contain real photos only.
