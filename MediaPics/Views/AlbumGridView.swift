@@ -261,11 +261,14 @@ struct AlbumGridView: View {
 
     private func photoCell(_ photo: AlbumPhoto, index: Int, isCover: Bool) -> some View {
         ZStack(alignment: .topLeading) {
-            PhotoThumbView(assetID: photo.record.id,
-                           pixelSize: CGSize(width: 500, height: 500),
-                           contentMode: .fill)
+            Color.clear
                 .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: .infinity)
+                .overlay {
+                    PhotoThumbView(assetID: photo.record.id,
+                                   pixelSize: CGSize(width: 500, height: 500),
+                                   contentMode: .fill)
+                }
+                .clipped()
             HStack(spacing: 4) {
                 Text("\(index + 1)")
                     .font(Theme.TypeScale.label)
@@ -273,7 +276,7 @@ struct AlbumGridView: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Theme.photoOverlayScrim))
-                if isCover {
+                if isCover && !isEditing {
                     HStack(spacing: 2) {
                         Image(systemName: "star.fill")
                             .font(.system(size: 8, weight: .semibold))

@@ -42,11 +42,13 @@ struct AddPhotosSheet: View {
                                         if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
                                     } label: {
                                         ZStack(alignment: .topTrailing) {
-                                            PhotoThumbView(assetID: id,
-                                                           pixelSize: CGSize(width: 400, height: 400),
-                                                           contentMode: .fill)
+                                            Color.clear
                                                 .aspectRatio(1, contentMode: .fit)
-                                                .frame(maxWidth: .infinity)
+                                                .overlay {
+                                                    PhotoThumbView(assetID: id,
+                                                                   pixelSize: CGSize(width: 400, height: 400),
+                                                                   contentMode: .fill)
+                                                }
                                                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.thumbnail, style: .continuous))
                                             Image(systemName: selected.contains(id) ? "checkmark.circle.fill" : "plus.circle")
                                                 .font(.system(size: 22, weight: .semibold))
