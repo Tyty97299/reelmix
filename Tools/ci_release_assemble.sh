@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Media Pics v1.0.7 release assembler.
 # Assembles the release files from downloaded artifacts and enforces the screenshot range.
 # Expects: dist/MediaPics_v1.0.7.ipa, dist/ui/ (ui-test-report), dist/tour/ (ui-evidence-tour),
 # dist/evidence/ (every ui-evidence-* artifact for the archive).
