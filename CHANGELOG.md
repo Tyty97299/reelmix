@@ -33,7 +33,7 @@ Better picking, a caption on every photo, and faster, resumable tagging for larg
 ### Tests and release
 
 - New `AlbumV104Tests` cover a blurry shot next to a sharp one of the same place, a screenshot next to a real photo of the same place, a near-duplicate of a better shot, the caption line, a removed photo staying out after reload and remix, a hand-added photo staying in, removing the chosen cover, and cover and drag order sticking after reload.
-- UI matrix stays at 12 shards with the edit mode now showing the cover star button and captions; the edit shard takes a new `albums-edit-cover` screenshot.
+- UI matrix runs the full Media Pics UI shard set (tour, prompts, albums, viewer, gate, dark, small, large, bigtext, empty, perm, tags) plus agent-device. The tour hero screenshots show the square photo grid and the one-line captions on each photo.
 - `docs/CI-FAILURES.md` now also includes the pending v1.0.3 batch rows (run 51730549641, build 4b).
 - Build 1.0.4 (build 5), tag `v1.0.4`, release `MediaPics_v1.0.4.ipa` with UI test report, contact sheets, hero screenshots and evidence archive. Older tags and releases are unchanged.
 

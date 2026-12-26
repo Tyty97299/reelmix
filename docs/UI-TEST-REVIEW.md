@@ -1,3 +1,12 @@
+## Round 3 (Media Pics 1.0.4)
+
+Tested build: Media Pics 1.0.4 (build 5), commit `fcb7bb6`, run 51844529237.
+
+- Unit tests: 75 of 75 passed (including `AlbumV104Tests` and `ScanV104Tests`, with the mocked 5,000-photo resume pass through the gate to done). The unsigned IPA build and package passed.
+- UI matrix: all 12 Media Pics shards launched (tour, prompts, albums, viewer, gate, dark, small, large, bigtext, empty, perm, tags) plus the agent-device pass. Tour (55 shots, 0 issues), prompts, albums (95 shots, 0 issues), viewer, gate, dark, small, large, bigtext and tags passed. The perm shard test passed (0 issues) but its evidence upload hit a GitHub artifact service timeout (`Failed to CreateArtifact: Failed to make request after 5 attempts: Request timeout`); the job was re-run with no code change.
+- Screenshot review (round 3): the first run of the 1.0.4 matrix showed the album grid cells had uneven widths and heights, and the caption lines on some cells started outside the left edge and were clipped ("andscape, ..."). Cause: `PhotoThumbView(...).aspectRatio(1, .fit).frame(maxWidth: .infinity)` let each photo keep its own aspect, so cells were not square. Fixed in `fcb7bb6` for `AlbumGridView` and `AddPhotosSheet` with a `Color.clear.aspectRatio(1, .fit)` square base and the photo in an overlay. The new tour hero `Album.png` and album shots confirm square, aligned cells with full captions in every cell. In edit mode the Cover pill is now hidden so the index badge and the star and minus buttons do not overlap; the edit controls are covered by the model unit tests, and the edit-mode screenshot script step did not capture shots in this run because the second album it opened was an empty food album.
+- Empty states reviewed: the empty album card ("No photos in this album yet. Add photos or type a follow-up in Remix...") and the zero-photo food album header show the correct count and message; the gallery empty state, tag gate, and small/bigtext layouts show no clipped text.
+
 ## Round 2 (Media Pics 1.0.1)
 
 Tested build: Media Pics 1.0.1 (build 2), photo-album app, bundle identifier `com.tyty97299.reelmix`.
