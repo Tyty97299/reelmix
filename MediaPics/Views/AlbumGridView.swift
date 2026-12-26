@@ -17,11 +17,18 @@ struct AlbumGridView: View {
     @State private var showRemix = false
     @State private var showDelete = false
     @State private var showAdd = false
+    @State private var showVideo = false
     @State private var isEditing = false
     @State private var viewer: ViewerRoute?
     @State private var remixPrompt = ""
     @State private var remixQuantity: AlbumQuantity = .defaultValue
     @State private var remixOrientation: AlbumOrientation = .any
+    @State private var isSelecting = false
+    @State private var selectedPhotoIDs: Set<String> = []
+    @State private var suppressViewerTap = false
+    @State private var showSelectionAdd = false
+    @State private var showSelectionNew = false
+    @State private var selectionBanner: String?
 
     private var album: Album? {
         model.albums.first { $0.id == albumID }
@@ -42,6 +49,12 @@ struct AlbumGridView: View {
                             header(album)
                             if let fallback = album.fallbackLine, !fallback.isEmpty {
                                 fallbackCard(fallback)
+                            }
+                            if isSelecting {
+                                selectionBar
+                            }
+                            if let selectionBanner, !selectionBanner.isEmpty {
+                                selectionNote(selectionBanner)
                             }
                             photoGrid
                         }
@@ -80,6 +93,23 @@ struct AlbumGridView: View {
             .sheet(isPresented: $showAdd) {
                 AddPhotosSheet(albumID: albumID)
                     .environmentObject(model)
+            }
+            .sheet(isPresented: $showVideo) {
+                AlbumVideoSheet(albumID: albumID)
+                    .environmentObject(model)
+            }
+            .sheet(isPresented: $showSelectionAdd) {
+                AddSelectionToAlbumSheet(sourceAlbumID: albumID,
+                                         photoIDs: selectedOrderedIDs) { name in
+                    finishSelection(message: "Added \(selectedPhotoIDs.count) \(selectedPhotoIDs.count == 1 ? "photo" : "photos") to \(name).")
+                }
+                .environmentObject(model)
+            }
+            .sheet(isPresented: $showSelectionNew) {
+                NewAlbumFromSelectionSheet(photoIDs: selectedOrderedIDs) { name in
+                    finishSelection(message: "Made album “\(name)” with \(selectedPhotoIDs.count) \(selectedPhotoIDs.count == 1 ? "photo" : "photos").")
+                }
+                .environmentObject(model)
             }
             .confirmationDialog("Delete this album?", isPresented: $showDelete, titleVisibility: .visible) {
                 Button("Delete album", role: .destructive) {
@@ -149,6 +179,9 @@ struct AlbumGridView: View {
                     remixQuantity = album.quantity
                     remixOrientation = album.orientation
                     showRemix = true
+                }
+                albumAction("Video", symbol: "film") {
+                    showVideo = true
                 }
                 albumAction("Add photos", symbol: "plus") {
                     showAdd = true
@@ -267,21 +300,157 @@ struct AlbumGridView: View {
                                     return true
                                 }
                         } else {
+                            let isSelected = isSelecting && selectedPhotoIDs.contains(photo.record.id)
                             Button {
-                                viewer = ViewerRoute(albumID: albumID, startIndex: index)
+                                if isSelecting {
+                                    toggleSelection(photo.record.id)
+                                } else if suppressViewerTap {
+                                    suppressViewerTap = false
+                                } else {
+                                    viewer = ViewerRoute(albumID: albumID, startIndex: index)
+                                }
                             } label: {
                                 photoCell(photo, index: index, isCover: coverID == photo.record.id)
+                                    .overlay(alignment: .topTrailing) {
+                                        if isSelecting {
+                                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                                .font(.system(size: 22, weight: .semibold))
+                                                .foregroundStyle(isSelected ? Theme.accent : Theme.photoOverlayText)
+                                                .background(Circle().fill(Theme.photoOverlayScrim))
+                                                .padding(5)
+                                        }
+                                    }
                             }
                             .buttonStyle(PressableButtonStyle())
-                            .accessibilityLabel("Photo \(index + 1)")
+                            .accessibilityLabel(isSelecting ? (isSelected ? "Selected photo \(index + 1)" : "Select photo \(index + 1)") : "Photo \(index + 1)")
                             .accessibilityIdentifier("mediapics.albumPhoto.\(index + 1)")
-                            .accessibilityValue(photo.reason)
+                            .accessibilityValue(isSelecting ? (isSelected ? "Selected" : "Not selected") : photo.reason)
+                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                                guard !isEditing && !isSelecting else { return }
+                                suppressViewerTap = true
+                                startSelection(photo.record.id)
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                                    suppressViewerTap = false
+                                }
+                            })
                         }
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Multi-select
+
+    private var selectedOrderedIDs: [String] {
+        photos.filter { selectedPhotoIDs.contains($0.record.id) }.map(\.record.id)
+    }
+
+    private var otherAlbums: [Album] {
+        model.albums.filter { $0.id != albumID }
+    }
+
+    private func startSelection(_ photoID: String) {
+        guard !isEditing else { return }
+        isSelecting = true
+        selectedPhotoIDs = [photoID]
+        selectionBanner = nil
+    }
+
+    private func toggleSelection(_ photoID: String) {
+        if selectedPhotoIDs.contains(photoID) {
+            selectedPhotoIDs.remove(photoID)
+        } else {
+            selectedPhotoIDs.insert(photoID)
+        }
+    }
+
+    private func cancelSelection() {
+        isSelecting = false
+        selectedPhotoIDs = []
+    }
+
+    private func finishSelection(message: String) {
+        isSelecting = false
+        selectedPhotoIDs = []
+        selectionBanner = message
+    }
+
+    private var selectionBar: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            HStack(spacing: Theme.Space.small) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Theme.accent)
+                Text("\(selectedPhotoIDs.count) selected")
+                    .font(Theme.TypeScale.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityLabel("Selection count")
+                    .accessibilityValue("\(selectedPhotoIDs.count) selected")
+                    .accessibilityIdentifier("mediapics.selectionCount")
+                Spacer(minLength: 8)
+                Button("Cancel") {
+                    cancelSelection()
+                }
+                .font(Theme.TypeScale.secondaryMedium)
+                .foregroundStyle(Theme.textSecondary)
+                .frame(minHeight: 40)
+                .accessibilityLabel("Cancel selection")
+                .accessibilityIdentifier("mediapics.selectionCancel")
+            }
+            Text("Tap more photos to add them. Tap a selected photo to take it out.")
+                .font(Theme.TypeScale.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Theme.Space.tight) {
+                Button {
+                    showSelectionNew = true
+                } label: {
+                    Label("New album", systemImage: "plus.square.on.square")
+                        .font(Theme.TypeScale.secondaryMedium)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 40)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.accent)
+                .disabled(selectedPhotoIDs.isEmpty)
+                .glassPanel(cornerRadius: Theme.Radius.control, shadow: false)
+                .accessibilityLabel("New album")
+                .accessibilityIdentifier("mediapics.selectionNewAlbum")
+                Button {
+                    showSelectionAdd = true
+                } label: {
+                    Label("Add to album", systemImage: "folder.badge.plus")
+                        .font(Theme.TypeScale.secondaryMedium)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 40)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(otherAlbums.isEmpty ? Theme.textSecondary.opacity(0.5) : Theme.accent)
+                .disabled(selectedPhotoIDs.isEmpty || otherAlbums.isEmpty)
+                .glassPanel(cornerRadius: Theme.Radius.control, shadow: false)
+                .accessibilityLabel("Add to album")
+                .accessibilityIdentifier("mediapics.selectionAddToAlbum")
+            }
+        }
+        .padding(Theme.Space.small)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: Theme.Radius.nested)
+    }
+
+    private func selectionNote(_ message: String) -> some View {
+        HStack(spacing: Theme.Space.tight) {
+            Image(systemName: "checkmark.seal.fill")
+                .foregroundStyle(Theme.success)
+            Text(message)
+                .font(Theme.TypeScale.secondary)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("mediapics.selectionBanner")
+        }
+        .padding(Theme.Space.small)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: Theme.Radius.nested)
     }
 
     /// Undo reverses the last edit and Restore removed brings back every photo taken
@@ -308,7 +477,7 @@ struct AlbumGridView: View {
             Button {
                 model.restoreRemovedPhotos(albumID: albumID)
             } label: {
-                Label(removed > 0 ? "Restore removed (\(removed))" : "Restore removed", systemImage: "arrow.uturn.forward")
+                Label("Restore removed (\(removed))", systemImage: "arrow.uturn.forward")
                     .font(Theme.TypeScale.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
