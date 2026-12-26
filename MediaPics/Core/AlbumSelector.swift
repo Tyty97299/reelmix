@@ -142,7 +142,7 @@ enum AlbumSelector {
             case "architecture":
                 if LabelCatalog.matches(record, groupID: "architecture") { return true }
             case "sunset":
-                if tags.timeOfDay == .sunset || tags.timeOfDay == .goldenHour || tags.mood == .warm { return true }
+                return tags.timeOfDay == .sunset || tags.timeOfDay == .goldenHour || tags.mood == .warm
             case "mountains":
                 if LabelCatalog.matches(record, groupID: "mountains") { return true }
             case "minimal":
