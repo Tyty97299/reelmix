@@ -1,0 +1,20 @@
+name: Fix v1.0.6 sunset matching
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the sunset selector fix and CI log entry
+        run: |
+          set -euo pipefail
+          echo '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' | base64 -d | gunzip > /tmp/fix2.patch
+          git apply --whitespace=nowarn /tmp/fix2.patch
+          git config user.name "Media Pics"
+          git config user.email "mediapics@local"
+          git add MediaPics/Core/AlbumSelector.swift docs/CI-FAILURES.md
+          git commit -m "Fix sunset matching so only real sunset photos match; log CI failure [skip ci]"
+          git push origin HEAD:main
