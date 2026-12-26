@@ -1,0 +1,20 @@
+name: Log v1.0.6 CI failure
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Append CI failure log entry
+        run: |
+          set -euo pipefail
+          echo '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' | base64 -d | gunzip > /tmp/docfix.patch
+          git apply --whitespace=nowarn /tmp/docfix.patch
+          git config user.name "Media Pics"
+          git config user.email "mediapics@local"
+          git add docs/CI-FAILURES.md
+          git commit -m "Log v1.0.6 unit test compile failure [skip ci]"
+          git push origin HEAD:main
