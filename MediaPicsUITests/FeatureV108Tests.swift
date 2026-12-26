@@ -194,9 +194,17 @@ final class FeatureV108Tests: MediaPicsUITestCase {
         }
 
         // 5. Open the new selection album and add a selected photo to the existing album.
-        UI.toTop(app, passes: 3)
+        UI.toTop(app, passes: 6)
         UI.sleep(0.6)
         let pickedCard = app.buttons.matching(NSPredicate(format: "label MATCHES[c] 'Picked Two, [0-9]+ photos'")).firstMatch
+        // The album grid is lazy and sits below the Make card. Scroll down until the
+        // new selection album card is on screen and hittable, then open it.
+        for _ in 0..<10 {
+            if pickedCard.exists && pickedCard.isHittable { break }
+            UI.dragUp(app, fraction: 0.4)
+            UI.sleep(0.4)
+        }
+        if pickedCard.exists && !pickedCard.isHittable { _ = UI.scrollIntoView(app, pickedCard) }
         if pickedCard.waitForExistence(timeout: 8) {
             if !pickedCard.isHittable { _ = UI.scrollIntoView(app, pickedCard) }
             pickedCard.tap()
