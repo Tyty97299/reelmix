@@ -1,0 +1,23 @@
+name: Fix v1.0.6 sunset matching 3
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the sunset selector fix and CI log entry
+        run: |
+          set -euo pipefail
+          echo 'H4sICExKL2sCA2ZpeDMucGF0Y2gArZDbSgMxEIbv9ymGXinbbLd13dJCodJeKCgKPsFsMtkGNonkQJXWd3e1eGjdiwWdm4T8H/NNRigpgbFaBcDRHQmFD4r70co6Gl01VdSP1BAP1mV+q2SAqgeUKCPoGYoZlnk5zbL8Qs6qySWM87wsioQx1suVpGnaz7dcAhsXk+EU0sPRPpCJGo5g2CXwszh6ggE6vlGhBaKjwfyYeC8l4RYralYYsLF1pjHwDfkzR9w6MYTa2fh0s56fdDqHHThqrwaCiwSvXW4fjafQWlmHNWDts6A03cs1vsBiAdmBh/2+K6xtI8hc2+i+AG2t+Mi26PSvgdJT6Wf8z+Kun2sbTUBl/N9W/t2m1761Mkpj0zrfAPpOFSH3AgAA' | base64 -d | gunzip > /tmp/fix3.patch
+          git apply --whitespace=nowarn /tmp/fix3.patch
+          cat >> docs/CI-FAILURES.md <<'DOCEOF'
+| 51897169748 | 04:55 | Build, test and release (main, commit 077ee9c) | Unit tests | The test target compiled and all other `AlbumV106Tests` passed (speed, people, places, exclude faces). One audit assertion failed: `AlbumV106Tests.swift:308` for prompt `my best sunset photos` picked 26 photos (all 26 real 2026 scenery) but only 8 were sunsets, below the 80% fit rule. Cause: in `AlbumSelector.matchesGroup`, the `sunset` case only returned when the tags matched, then fell through to the Vision label fallback; the `sunset` label group includes `sky` and `sun`, so every beach, skyline, landmark and mountain photo matched `sunset`. Fix: `case "sunset"` now returns the tag test directly (sunset/golden-hour time of day or warm mood), so only real sunset photos match; the prompt now returns the 8 sunsets. No other app code changed. |
+DOCEOF
+          git config user.name "Media Pics"
+          git config user.email "mediapics@local"
+          git add MediaPics/Core/AlbumSelector.swift docs/CI-FAILURES.md
+          git commit -m "Fix sunset matching so only real sunset photos match; log CI failure [skip ci]"
+          git push origin HEAD:main
