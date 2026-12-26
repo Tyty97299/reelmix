@@ -25,6 +25,7 @@ final class AppModel: ObservableObject {
     @Published var records: [String: AssetRecord] = [:]
     @Published var albums: [Album] = []
     @Published var personNames: [String: String] = [:]
+    @Published var personMerges: [String: String] = [:]
     @Published var scanUpdate: ScanUpdate?
     @Published var isScanning = false
     @Published var lastScanDate: Date?
@@ -345,28 +346,64 @@ final class AppModel: ObservableObject {
     /// on-device face feature prints. Photos with no face vector keep their tags unchanged.
     private func applyPersonGroups(to map: [String: AssetRecord]) async -> [String: AssetRecord] {
         let faceIDs = map.values.filter { $0.hasFace && $0.faceCount > 0 }.map(\.id)
-        guard !faceIDs.isEmpty else { return PersonNameBook.applying(names: personNames, to: map) }
+        guard !faceIDs.isEmpty else { return PersonNameBook.applying(names: personNames, merges: personMerges, to: map) }
         let vectors = await store.faceVectors(for: faceIDs)
-        guard !vectors.isEmpty else { return PersonNameBook.applying(names: personNames, to: map) }
+        guard !vectors.isEmpty else { return PersonNameBook.applying(names: personNames, merges: personMerges, to: map) }
         let grouped = PersonClusterer.groupedRecords(Array(map.values), faceVectors: vectors)
         var result = map
         for record in grouped { result[record.id] = record }
-        return PersonNameBook.applying(names: personNames, to: result)
+        return PersonNameBook.applying(names: personNames, merges: personMerges, to: result)
     }
 
     // MARK: - People (local names)
 
-    /// Face groups the app already made, with local names and photo counts.
+    /// UI tests that pass `-mediapics.peopleFixture` get two local demo face groups so
+    /// the merge sheet can be exercised on the synthetic sample library. Normal runs
+    /// always use the real clustered face groups only.
+    private var usesPeopleFixture: Bool {
+        ProcessInfo.processInfo.arguments.contains("-mediapics.peopleFixture")
+    }
+
+    private var fixturePeopleRecords: [AssetRecord] {
+        func make(_ id: String, people: [String]) -> AssetRecord {
+            var tags = PhotoTags()
+            tags.subject = .selfie
+            tags.subjects = [.selfie, .person]
+            tags.peopleCount = 1
+            tags.knownPeople = people
+            tags.faces = 1
+            return AssetRecord(id: id,
+                               labels: ["selfie", "portrait", "person"],
+                               hasFace: true,
+                               hasPerson: true,
+                               faceCount: 1,
+                               tags: tags)
+        }
+        return [
+            make("fixture-person-1-a", people: ["Person 1"]),
+            make("fixture-person-1-b", people: ["Person 1"]),
+            make("fixture-person-2-a", people: ["Person 2"]),
+            make("fixture-person-2-b", people: ["Person 2"]),
+            make("fixture-person-2-c", people: ["Person 2"])
+        ]
+    }
+
+    /// Face groups the app already made, with local names, merges and photo counts.
     var personGroups: [PersonGroup] {
-        PersonNameBook.groups(records: Array(records.values), names: personNames)
+        if usesPeopleFixture {
+            let prepared = PersonNameBook.applying(names: personNames, merges: personMerges, to: fixturePeopleRecords)
+            return PersonNameBook.groups(records: prepared, names: personNames, merges: personMerges)
+        }
+        return PersonNameBook.groups(records: Array(records.values), names: personNames, merges: personMerges)
     }
 
     private func loadPersonNames() async {
         personNames = await personNameStore.names()
+        personMerges = await personNameStore.merges()
     }
 
     private func applyPersonNamesToRecords() {
-        records = PersonNameBook.applying(names: personNames, to: records)
+        records = PersonNameBook.applying(names: personNames, merges: personMerges, to: records)
         albumOpenCache.invalidate()
     }
 
@@ -388,6 +425,21 @@ final class AppModel: ObservableObject {
         personNames.removeValue(forKey: personID)
         applyPersonNamesToRecords()
         Task { await personNameStore.removeName(for: personID) }
+    }
+
+    /// Joins two face groups that are the same person into one group with one name.
+    /// The merge and name are saved on this iPhone in MediaPics/people.json, so the
+    /// merged photos keep their name in prompts and reason lines after a relaunch.
+    func mergePersonGroups(primaryID: String, secondaryID: String, name: String) {
+        let updated = PersonNameBook.merged(names: personNames,
+                                            merges: personMerges,
+                                            primaryID: primaryID,
+                                            secondaryID: secondaryID,
+                                            name: name)
+        personNames = updated.names
+        personMerges = updated.merges
+        applyPersonNamesToRecords()
+        Task { await personNameStore.merge(primaryID: primaryID, secondaryID: secondaryID, name: name) }
     }
 
     /// Live view: resolves the album's photo IDs against the current index, in the
@@ -564,6 +616,42 @@ final class AppModel: ObservableObject {
         albums[index].name = trimmed
         albums[index].updatedAt = Date()
         persistAlbums()
+    }
+
+    /// Makes a new album from photos selected in the gallery. Every photo is pinned,
+    /// so a later remix never drops a hand-picked photo.
+    @discardableResult
+    func createAlbumFromSelection(photoIDs: [String], name: String, now: Date = Date()) -> String? {
+        var unique: [String] = []
+        for id in photoIDs {
+            guard !unique.contains(id), let record = records[id], AlbumSelector.isPhotoOnly(record) else { continue }
+            unique.append(id)
+        }
+        guard !unique.isEmpty else {
+            alertMessage = "Choose at least one photo first."
+            return nil
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = trimmed.isEmpty ? "My picked photos" : trimmed
+        var album = Album(id: UUID().uuidString,
+                          name: title,
+                          prompt: title,
+                          quantityLower: unique.count,
+                          quantityUpper: unique.count,
+                          orientation: .any,
+                          assetIDs: unique,
+                          coverID: unique.first,
+                          targetCount: unique.count,
+                          fallbackLine: nil,
+                          understoodLine: "\(unique.count) hand-picked photos",
+                          createdAt: now,
+                          updatedAt: now,
+                          remixCount: 0)
+        album.pinnedIDs = unique
+        albums.insert(album, at: 0)
+        persistAlbums()
+        albumOpenCache.invalidate(albumID: album.id)
+        return album.id
     }
 
     func deleteAlbum(id: String) {
