@@ -1,0 +1,23 @@
+name: Apply v1.0.6 source changes
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply the compressed patch
+        run: |
+          set -euo pipefail
+          cat v106chunk* | base64 -d | unxz > /tmp/v106.patch
+          git apply --whitespace=nowarn /tmp/v106.patch
+          rm -f v106chunk*
+          git config user.name "Media Pics"
+          git config user.email "mediapics@local"
+          git add -A
+          git commit -m "Media Pics v1.0.6 source changes [skip ci]"
+          git push origin HEAD:main
