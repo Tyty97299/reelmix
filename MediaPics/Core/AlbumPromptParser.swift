@@ -94,6 +94,27 @@ enum AlbumPromptParser {
             && (contains("\\bgroup photos?\\b", in: lowered) || contains("\\bphotos? with (friends|family|everyone)\\b", in: lowered)
                 || contains("\\b(family|friends)\\b", in: lowered))
 
+        // People words: "me", "my family", "my friends" or a named person. They rank
+        // real photos of people above empty scenery; they never make a graphic eligible.
+        var namedPerson: String? = nil
+        if let raw = capture("\\b(?:photos?|pictures?|pics?|album|shots?)\\s+of\\s+(person\\s*\\d+)\\b", in: lowered) {
+            namedPerson = raw.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+        } else if let raw = capture("\\b(?:photos?|pictures?|pics?|album|shots?)\\s+of\\s+([a-z][a-z' -]{1,24}?)(?=$|\\s+(?:in|from|at|during|with|and|of)\\b|[,.]|\\d)", in: lowered) {
+            let genericNames: Set<String> = ["me", "us", "you", "my", "our", "the", "a", "an", "people", "person", "someone", "family", "friends", "everyone", "everybody", "them", "him", "her", "my family", "my friends", "my dog", "my cat"]
+            let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleaned.isEmpty && !genericNames.contains(cleaned) && !cleaned.hasPrefix("my ") && !cleaned.hasPrefix("the ") && !cleaned.hasPrefix("our ") {
+                namedPerson = cleaned.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+            }
+        }
+        let mentionsPeople = namedPerson != nil
+            || contains("\\b(me|us|my family|my friends|family|friends)\\b", in: lowered)
+        result.personQuery = namedPerson
+        result.peopleFocus = !result.noPeople && !result.noFaces && mentionsPeople
+        if result.onlyGroup && result.peopleFocus && contains("\\b(me|us)\\b", in: lowered) && !contains("\\bgroup photos?\\b", in: lowered) {
+            // "photos of me and my family" includes a selfie of me as well as family group shots.
+            result.onlyGroup = false
+        }
+
         // 6. Subjects: map plain words to real scene groups in the index.
         let subjectTable: [(String, String, String)] = [
             ("\\bbeach(es)?|ocean|seaside|coast|shore|sea\\b", "beach", "beach"),

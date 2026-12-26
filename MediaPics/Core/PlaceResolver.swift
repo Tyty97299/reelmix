@@ -6,6 +6,10 @@ struct ResolvedPlace: Codable, Hashable, Sendable {
     var name: String
     var country: String
     var countryCode: String
+    /// County, district or neighbourhood, when the geocoder knows one.
+    var area: String? = nil
+    /// State, province or region, when the geocoder knows one.
+    var region: String? = nil
 }
 
 /// On-device place names: Apple's reverse geocoder plus the bundled offline gazetteer.
@@ -26,13 +30,13 @@ enum PlaceResolver {
         if let cached = await cache.value(for: key, directory: cacheDirectory) { return cached }
         var resolved: ResolvedPlace? = nil
         if let near = Gazetteer.nearest(latitude: latitude, longitude: longitude, maxDistanceKm: 18) {
-            resolved = ResolvedPlace(name: near.name, country: near.country, countryCode: near.countryCode)
+            resolved = ResolvedPlace(name: near.name, country: near.country, countryCode: near.countryCode, area: near.area.isEmpty ? nil : near.area, region: near.region.isEmpty ? nil : near.region)
         }
         if resolved == nil {
             resolved = await reverseGeocode(latitude: latitude, longitude: longitude)
         }
         if resolved == nil, let far = Gazetteer.nearest(latitude: latitude, longitude: longitude, maxDistanceKm: 600) {
-            resolved = ResolvedPlace(name: far.name, country: far.country, countryCode: far.countryCode)
+            resolved = ResolvedPlace(name: far.name, country: far.country, countryCode: far.countryCode, area: far.area.isEmpty ? nil : far.area, region: far.region.isEmpty ? nil : far.region)
         }
         if let resolved {
             await cache.set(resolved, for: key, directory: cacheDirectory)
@@ -49,10 +53,16 @@ enum PlaceResolver {
             }
         }
         guard let mark = placemarks.first else { return nil }
-        let name = mark.locality ?? mark.subAdministrativeArea ?? mark.administrativeArea ?? mark.name ?? ""
+        let city = mark.locality ?? mark.subAdministrativeArea ?? mark.administrativeArea ?? mark.name ?? ""
         let country = mark.country ?? ""
-        guard !name.isEmpty || !country.isEmpty else { return nil }
-        return ResolvedPlace(name: name.isEmpty ? country : name, country: country, countryCode: mark.isoCountryCode ?? "")
+        guard !city.isEmpty || !country.isEmpty else { return nil }
+        let area = (mark.subAdministrativeArea ?? mark.subLocality ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let region = (mark.administrativeArea ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return ResolvedPlace(name: city.isEmpty ? country : city,
+                             country: country,
+                             countryCode: mark.isoCountryCode ?? "",
+                             area: area.isEmpty ? nil : area,
+                             region: region.isEmpty ? nil : region)
     }
 
     /// True when the photo matches a typed place name. It checks the stored place and
@@ -62,11 +72,14 @@ enum PlaceResolver {
         guard let place = place?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return true }
         let needle = Gazetteer.canonical(place)
         guard !needle.isEmpty else { return true }
-        var candidates = [record.placeName, record.country, record.countryCode, record.tags?.placeName, record.tags?.country]
+        var candidates = [record.placeName, record.area, record.region, record.country, record.countryCode,
+                          record.tags?.placeName, record.tags?.area, record.tags?.region, record.tags?.country]
             .compactMap { $0?.lowercased() }
         if candidates.isEmpty, let coordinate = record.coordinate,
            let nearest = Gazetteer.nearest(latitude: coordinate.latitude, longitude: coordinate.longitude, maxDistanceKm: 500) {
             candidates.append(nearest.name.lowercased())
+            candidates.append(nearest.area.lowercased())
+            candidates.append(nearest.region.lowercased())
             candidates.append(nearest.country.lowercased())
         }
         for candidate in candidates where !candidate.isEmpty {
@@ -77,8 +90,13 @@ enum PlaceResolver {
         if let coordinate = record.coordinate {
             if let nearest = Gazetteer.nearest(latitude: coordinate.latitude, longitude: coordinate.longitude, maxDistanceKm: 120) {
                 let name = Gazetteer.canonical(nearest.name)
+                let area = Gazetteer.canonical(nearest.area)
+                let region = Gazetteer.canonical(nearest.region)
                 let country = Gazetteer.canonical(nearest.country)
-                if name == needle || country == needle || needle.contains(name) { return true }
+                let known = [name, area, region, country].filter { !$0.isEmpty }
+                if known.contains(needle) || needle.contains(name) { return true }
+                if area.count >= 4 && needle.contains(area) { return true }
+                if region.count >= 4 && needle.contains(region) { return true }
                 if country.count >= 4 && needle.contains(country) { return true }
             }
             if let target = Gazetteer.place(matching: place) {

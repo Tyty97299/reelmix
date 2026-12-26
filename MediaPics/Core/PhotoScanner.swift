@@ -184,9 +184,9 @@ actor ScanEngine {
             if !result.featureVector.isEmpty {
                 featureFile = await store.saveFeatureVector(result.featureVector, for: id)
                 featureCount = featureFile == nil ? 0 : result.featureVector.count
-                if !result.faceVector.isEmpty {
-                    _ = await store.saveFaceVector(result.faceVector, for: id)
-                }
+            }
+            if !result.faceVector.isEmpty {
+                _ = await store.saveFaceVector(result.faceVector, for: id)
             }
         } else {
             // Unreadable or iCloud-only photo with network access off. Keep real metadata so progress finishes.
@@ -214,6 +214,8 @@ actor ScanEngine {
         evidence.pixelHeight = asset.pixelHeight
         evidence.creationDate = asset.creationDate
         evidence.placeName = place?.name
+        evidence.area = place?.area
+        evidence.region = place?.region
         evidence.country = place?.country
         evidence.averageColor = result.averageColor
         evidence.dominantColor = result.dominantColor
@@ -249,6 +251,8 @@ actor ScanEngine {
                            latitude: coordinate?.latitude,
                            longitude: coordinate?.longitude,
                            placeName: place?.name,
+                           area: place?.area,
+                           region: place?.region,
                            country: place?.country,
                            countryCode: place?.countryCode,
                            focusX: result.focusX,

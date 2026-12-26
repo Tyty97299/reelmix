@@ -146,6 +146,10 @@ struct AlbumPromptParse: Equatable, Sendable {
     var onlyPeople: Bool = false
     var onlyGroup: Bool = false
     var onlySelfie: Bool = false
+    /// True when the prompt mentions me, my family or my friends, or names a person.
+    var peopleFocus: Bool = false
+    /// A named person from the prompt, for example "Person 1" or a known name.
+    var personQuery: String? = nil
     var noPeople: Bool = false
     var noFaces: Bool = false
     var subjectGroups: [String] = []
@@ -167,6 +171,8 @@ struct AlbumPromptParse: Equatable, Sendable {
         if onlySelfie { parts.append("selfies only") }
         else if onlyGroup { parts.append("group photos") }
         else if onlyPeople { parts.append("people only") }
+        else if let personQuery, !personQuery.isEmpty { parts.append(personQuery) }
+        else if peopleFocus { parts.append("people") }
         if noPeople { parts.append("no people") }
         else if noFaces { parts.append("no faces") }
         if !excludedGroups.isEmpty { parts.append("no " + excludedGroups.joined(separator: ", ")) }

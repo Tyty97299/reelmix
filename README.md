@@ -24,7 +24,7 @@ python3 Tools/make_icon.py
 xcodebuild test -project MediaPics.xcodeproj -scheme MediaPics -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-GitHub Actions builds an unsigned archive on every push and attaches `MediaPics_v1.0.5.ipa` to the `v1.0.5` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
+GitHub Actions builds an unsigned archive on every push and attaches `MediaPics_v1.0.6.ipa` to the `v1.0.5` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
 
 ## Deep UI test
 
@@ -37,6 +37,16 @@ Every push runs 12 XCUITest shards on iPhone simulators (small, regular and larg
 - Vision tagging and an end-to-end run on a real photo library need a real iPhone. CI compiles every target, runs the pure unit tests and drives the app in the iPhone simulator.
 - Media Pics is portrait-only on iPhone.
 
+## Version 1.0.6 (build 7)
+
+Selection audit, people and faces, wider place names and faster album open and scroll.
+
+- **Selection audit**: a fixed library of 64 image fixtures covers real camera travel photos (beach, sunset over water, skyline, landmark, mountain, family dinner and selfie portrait) plus 12 saved graphics that must never be picked (app icon on a gradient, bull mascot logo, illustration of girls on a scooter, night mountain wallpaper, abstract green art, meme with text and a settings-list screenshot). Five fixed prompts run in `AlbumV106Tests`: "make an album of 30-50 pictures of my 2026 year", "best places i've been in 2026", "photos of me and my family", "beach photos" and "my best sunset photos". Every result has zero graphics, at least 80% real camera photos that fit the prompt, and the count line always equals the photos shown. The result table is added to `UI-TEST-REPORT.md`.
+- **People and faces**: face feature prints are clustered on device so photos of the same person share the same person id (`Person 1`, `Person 2`...). Prompts mentioning me, my family, my friends or a named person rank real photos of people above empty scenery and never pick a graphic of a person. The exclude faces filter behaves as before.
+- **Wider place names**: on-device reverse geocoding now stores city, area, region and country (with region and area in the offline gazetteer, plus Boca Raton). A place filter matches the city, the area, the region or the country, never a guessed name, so "beach in Boca Raton", "photos from Florida" and "my trip to New York" match.
+- **Speed**: an `AlbumOpenCache` keeps a 50-photo album's resolved photo list in memory, so reopening it is a cache hit under 1 second with no re-tagging (signpost-measured in unit tests). A 5,000-photo library scroll plan builds only the visible window; a signpost check keeps every scroll frame inside a 16 ms budget. Measured times are in `UI-TEST-REPORT.md`. Bounded tag concurrency and resume after a kill stay.
+- **Release**: `MediaPics_v1.0.6.ipa` (build 7), tag `v1.0.6`, with hero screenshots, contact sheets, `UI-TEST-REPORT.md`, `UI-TEST-SUMMARY.json` and `UI-Test-Evidence.zip`. Liquid Glass stays, all 12 UI shards stay, and older tags and releases are unchanged.
+
 ## Version 1.0.5 (build 6)
 
 Undo for every album edit, a human why-this-photo line, a faster bounded-concurrency tag pass and steadier CI.
@@ -47,7 +57,7 @@ Undo for every album edit, a human why-this-photo line, a faster bounded-concurr
 - **CI stability**: every UI evidence upload retries on artifact-service timeouts instead of failing a shard; the viewer test waits for the album grid, finds photo tiles by accessibility identifier and closes the viewer with the Close button. The 12 UI shards, contact sheets and UI test report stay.
 - **Docs**: all dated `CI-FAILURES-*.md` notes are merged into `docs/CI-FAILURES.md` in date order and de-duplicated; only that file remains.
 - **Tests**: new `AlbumV105Tests` and `ScanV105Tests` cover every undo, restore, relaunch/remix/fresh-tag-pass persistence, caption wording rules, bounded concurrency and the 5,000-photo budget.
-- **Release**: `MediaPics_v1.0.5.ipa`, tag `v1.0.5`, with the UI test report, contact sheets, hero screenshots, `UI-TEST-SUMMARY.json` and evidence archive. Liquid Glass stays, and older tags and releases are unchanged.
+- **Release**: `MediaPics_v1.0.6.ipa`, tag `v1.0.5`, with the UI test report, contact sheets, hero screenshots, `UI-TEST-SUMMARY.json` and evidence archive. Liquid Glass stays, and older tags and releases are unchanged.
 
 ## Version 1.0.4 (build 5)
 

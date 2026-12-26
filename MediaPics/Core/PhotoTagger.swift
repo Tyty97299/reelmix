@@ -21,6 +21,8 @@ struct TagEvidence: Sendable {
     var pixelHeight: Int = 0
     var creationDate: Date? = nil
     var placeName: String? = nil
+    var area: String? = nil
+    var region: String? = nil
     var country: String? = nil
     var averageColor: RGBAColor? = nil
     var dominantColor: RGBAColor? = nil
@@ -82,6 +84,8 @@ enum PhotoTagger {
         tags.isScreenRecording = evidence.isVideo && evidence.isScreenRecording
         tags.dominantHex = evidence.dominantColor?.hexString
         tags.placeName = evidence.placeName
+        tags.area = evidence.area
+        tags.region = evidence.region
         tags.country = evidence.country
         tags.faces = evidence.hasFace ? evidence.faceCount : nil
         tags.orientation = orientationWord(width: evidence.pixelWidth, height: evidence.pixelHeight)

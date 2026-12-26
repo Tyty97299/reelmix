@@ -43,6 +43,7 @@ final class AppModel: ObservableObject {
     private var libraryObserver: LibraryChangeObserver?
     private var isObservingLibrary = false
     private var autoResumeAfterMemoryWarning = false
+    private let albumOpenCache = AlbumOpenCache()
 
     init(store: AssetIndexStore, albumStore: AlbumStore = AlbumStore()) {
         self.store = store
@@ -171,6 +172,7 @@ final class AppModel: ObservableObject {
         let all = await store.allRecords()
         var map: [String: AssetRecord] = [:]
         for record in all { map[record.id] = record }
+        map = await applyPersonGroups(to: map)
         records = map
         taggedRecordCount = IndexGate.taggedCount(records: map,
                                                   photoIDs: fetched.map(\.localIdentifier),
@@ -239,6 +241,7 @@ final class AppModel: ObservableObject {
         let all = await store.allRecords()
         var map: [String: AssetRecord] = [:]
         for record in all { map[record.id] = record }
+        map = await applyPersonGroups(to: map)
         records = map
         recomputeTaggedCount()
         indexSizeBytes = await store.indexSizeBytes()
@@ -334,19 +337,25 @@ final class AppModel: ObservableObject {
         Task { await albumStore.save(snapshot) }
     }
 
+    /// Gives recurring faces the same stable person id ("Person 1", "Person 2"...) from the
+    /// on-device face feature prints. Photos with no face vector keep their tags unchanged.
+    private func applyPersonGroups(to map: [String: AssetRecord]) async -> [String: AssetRecord] {
+        let faceIDs = map.values.filter { $0.hasFace && $0.faceCount > 0 }.map(\.id)
+        guard !faceIDs.isEmpty else { return map }
+        let vectors = await store.faceVectors(for: faceIDs)
+        guard !vectors.isEmpty else { return map }
+        let grouped = PersonClusterer.groupedRecords(Array(map.values), faceVectors: vectors)
+        var result = map
+        for record in grouped { result[record.id] = record }
+        return result
+    }
+
     /// Live view: resolves the album's photo IDs against the current index, in the
     /// owner's drag order, with the short tag line that says why each photo is here.
+    /// The resolved list is cached, so reopening the same album is instant and never
+    /// triggers a tag pass.
     func albumPhotos(_ album: Album) -> [AlbumPhoto] {
-        let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
-        let ordered = album.assetIDs.compactMap { records[$0] }
-        var result: [AlbumPhoto] = []
-        for (index, record) in ordered.enumerated() {
-            result.append(AlbumPhoto(record: record,
-                                     reason: AlbumSelector.reason(for: record, parse: parse),
-                                     score: 0,
-                                     caption: AlbumSelector.captionLine(for: record, parse: parse, albumRecords: ordered, index: index, calendar: .current)))
-        }
-        return result
+        albumOpenCache.photos(for: album, records: records, calendar: .current).photos
     }
 
     func albumCoverID(_ album: Album) -> String? {

@@ -33,7 +33,10 @@ enum TestFixtures {
                        width: Int = 3024,
                        height: Int = 4032,
                        placeName: String? = nil,
+                       area: String? = nil,
+                       region: String? = nil,
                        country: String? = nil,
+                       countryCode: String? = nil,
                        tags: PhotoTags? = nil,
                        modificationDate: Date? = nil) -> AssetRecord {
         AssetRecord(id: id,
@@ -54,7 +57,10 @@ enum TestFixtures {
                     latitude: latitude,
                     longitude: longitude,
                     placeName: placeName,
+                    area: area,
+                    region: region,
                     country: country,
+                    countryCode: countryCode,
                     tags: tags)
     }
 
@@ -64,6 +70,9 @@ enum TestFixtures {
                      peopleCount: Int? = 0,
                      timeOfDay: TimeOfDay = .midday,
                      place: String? = nil,
+                     area: String? = nil,
+                     region: String? = nil,
+                     knownPeople: [String] = [],
                      tagVersion: Int = PhotoTagger.version,
                      cameraMetadata: Bool? = true,
                      isPNG: Bool? = false,
@@ -84,6 +93,9 @@ enum TestFixtures {
         tags.peopleCount = peopleCount
         tags.timeOfDay = timeOfDay
         tags.placeName = place
+        tags.area = area
+        tags.region = region
+        tags.knownPeople = knownPeople
         tags.tagVersion = tagVersion
         tags.sharpness = sharpness
         tags.exposure = exposure

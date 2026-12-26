@@ -8,6 +8,8 @@ struct Place: Hashable, Sendable {
     let latitude: Double
     let longitude: Double
     let aliases: [String]
+    let region: String
+    let area: String
 }
 
 /// A small offline gazetteer. No CLGeocoder, no network: nearest-city matching from bundled data.
@@ -32,7 +34,9 @@ enum Gazetteer {
             let parts = row.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count >= 5, let lat = Double(parts[3]), let lon = Double(parts[4]) else { continue }
             let aliases = parts.count > 5 ? parts[5].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } : []
-            result.append(Place(name: parts[0], country: parts[1], countryCode: parts[2], latitude: lat, longitude: lon, aliases: aliases))
+            let region = parts.count > 6 ? parts[6] : ""
+            let area = parts.count > 7 ? parts[7] : ""
+            result.append(Place(name: parts[0], country: parts[1], countryCode: parts[2], latitude: lat, longitude: lon, aliases: aliases, region: region, area: area))
         }
         return result
     }
@@ -74,6 +78,8 @@ enum Gazetteer {
         add(place.name)
         add(place.country)
         add(place.countryCode)
+        add(place.region)
+        add(place.area)
         for alias in place.aliases { add(alias) }
         return result
     }

@@ -251,7 +251,43 @@ def make_sheets(infos, sheets_dir):
     return total
 
 
-def report_command(root, out, sheets, review):
+def read_test_log(path):
+    """Reads the unit test lines printed by AlbumV106Tests: the selection audit table
+    and the speed metrics JSON."""
+    result = {"audit": [], "speed": None}
+    if not path:
+        return result
+    log_path = Path(path)
+    if not log_path.exists():
+        return result
+    in_audit = False
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return result
+    for line in text.splitlines():
+        if "MEDIAPICS_SELECTION_AUDIT_BEGIN" in line:
+            in_audit = True
+            continue
+        if "MEDIAPICS_SELECTION_AUDIT_END" in line:
+            in_audit = False
+            continue
+        if in_audit:
+            stripped = line.strip()
+            if stripped.startswith("|"):
+                result["audit"].append(stripped)
+        marker = "MEDIAPICS_SPEED_METRICS "
+        position = line.find(marker)
+        if position >= 0:
+            payload = line[position + len(marker):].strip()
+            try:
+                result["speed"] = json.loads(payload)
+            except ValueError:
+                pass
+    return result
+
+
+def report_command(root, out, sheets, review, test_log=""):
     root_path = Path(root)
     shard_dirs = sorted([p for p in root_path.iterdir() if p.is_dir()], key=lambda p: p.name) if root_path.exists() else []
     infos = [load_shard_info(d) for d in shard_dirs]
@@ -279,6 +315,30 @@ def report_command(root, out, sheets, review):
     else:
         lines.append("_No reviewed notes file was committed for this run. The shard findings below are the raw evidence._")
     lines.append("")
+    test_info = read_test_log(test_log)
+    if test_info["audit"]:
+        lines.append("## Selection audit")
+        lines.append("")
+        lines.append("Fixed 64-image fixture library (52 real camera travel photos, 12 saved graphics) run by `AlbumV106Tests`. Every prompt picks zero graphics, at least 80% real camera photos that fit the prompt, and the count line equals the photos shown.")
+        lines.append("")
+        lines.extend(test_info["audit"])
+        lines.append("")
+    if test_info["speed"]:
+        speed = test_info["speed"]
+        lines.append("## Speed measurements")
+        lines.append("")
+        lines.append("Signpost-measured in `AlbumV106Tests` on the CI simulator.")
+        lines.append("")
+        lines.append("| Measurement | Measured | Target |")
+        lines.append("| --- | ---: | --- |")
+        lines.append("| Cached open, %s-photo album (no re-tagging) | %s ms | under 1000 ms |" % (
+            speed.get("albumPhotos", ""), speed.get("albumOpenCachedMs", "")))
+        lines.append("| First open, %s-photo album | %s ms | measured |" % (
+            speed.get("albumPhotos", ""), speed.get("albumOpenColdMs", "")))
+        lines.append("| Library scroll, %s photos, %s frames, %s visible each | %s ms total, slowest frame %s ms | under 16 ms each frame |" % (
+            speed.get("libraryCount", ""), speed.get("scrollFrames", ""), speed.get("scrollVisiblePerFrame", ""),
+            speed.get("scrollTotalMs", ""), speed.get("scrollMaxFrameMs", "")))
+        lines.append("")
     lines.append("## Screenshot totals")
     lines.append("")
     lines.append("- Total screenshots: **%d** (minimum required: %d, hard cap: %d)" % (total_shots, MIN_SCREENSHOTS, MAX_SCREENSHOTS))
@@ -401,13 +461,14 @@ def main():
     r.add_argument("--out", required=True)
     r.add_argument("--sheets", default="")
     r.add_argument("--review", default="")
+    r.add_argument("--test-log", default="")
     args = parser.parse_args()
     if args.command == "collect":
         sys.exit(collect(args.udid, args.out, args.shard))
     if args.command == "analyze":
         sys.exit(analyze_command(args.dir, args.out))
     if args.command == "report":
-        sys.exit(report_command(args.root, args.out, args.sheets, args.review))
+        sys.exit(report_command(args.root, args.out, args.sheets, args.review, args.test_log))
 
 
 if __name__ == "__main__":

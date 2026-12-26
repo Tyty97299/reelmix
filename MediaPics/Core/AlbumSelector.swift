@@ -132,7 +132,7 @@ enum AlbumSelector {
                 // real camera photo whose tags show a place to be: city, beach, landscape,
                 // nature, mountains or a known building. Vision's "city" or "landscape" label
                 // on its own is not enough without camera metadata.
-                let knownPlace = tags.placeName?.isEmpty == false || tags.country?.isEmpty == false || record.hasLocation
+                let knownPlace = tags.placeName?.isEmpty == false || tags.area?.isEmpty == false || tags.region?.isEmpty == false || tags.country?.isEmpty == false || record.placeName?.isEmpty == false || record.area?.isEmpty == false || record.region?.isEmpty == false || record.hasLocation
                 let placeScene = tags.subjects.contains(.city) || tags.subjects.contains(.beach) || tags.subjects.contains(.landscape)
                     || tags.subjects.contains(.nature) || tags.subjects.contains(.night)
                 let landmark = LabelCatalog.matches(record, groupID: "architecture")
@@ -186,6 +186,21 @@ enum AlbumSelector {
             var hits = 0
             for group in groups where matchesGroup(record, group: group) { hits += 1 }
             if !groups.isEmpty { value += 0.22 * Double(hits) / Double(groups.count) }
+        }
+        // A prompt about me, my family, my friends or a named person ranks real photos of
+        // people above empty scenery. A named person whose id is known ranks highest.
+        let peoplePrompt = parse.peopleFocus || parse.personQuery != nil || parse.onlyPeople || parse.onlySelfie || parse.onlyGroup
+        if peoplePrompt {
+            let tags = record.tags
+            let personSubject = tags?.subject == .person || tags?.subject == .group || tags?.subject == .selfie
+                || tags?.subjects.contains(.person) == true || tags?.subjects.contains(.group) == true || tags?.subjects.contains(.selfie) == true
+            let realPerson = !isSyntheticGraphic(record) && (record.hasFace || record.hasPerson || personSubject || (tags?.peopleCount ?? 0) > 0)
+            if realPerson { value += 0.55 } else { value -= 0.15 }
+            if let query = parse.personQuery?.trimmingCharacters(in: .whitespacesAndNewlines), !query.isEmpty {
+                let needle = query.lowercased()
+                let names = (tags?.knownPeople ?? []).map { $0.lowercased() }
+                if names.contains(where: { $0 == needle || $0.contains(needle) || needle.contains($0) }) { value += 0.25 }
+            }
         }
         // A places or travel prompt ranks outdoor scenes, sunlight, water and skylines high
         // and portraits, people and baby photos lower.

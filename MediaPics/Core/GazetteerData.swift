@@ -1,6 +1,7 @@
 import Foundation
 
-/// Bundled offline gazetteer data: name | country | code | latitude | longitude | aliases.
+/// Bundled offline gazetteer data: name | country | code | latitude | longitude | aliases | region | area.
+/// The region and area columns are optional at the end of a row.
 /// Part one covers the Americas and Europe. Part two covers Africa, the Middle East, Asia and Oceania.
 enum GazetteerData {
     static let table: String = rawA + "\n" + GazetteerDataB.raw
@@ -22,10 +23,11 @@ Ajaccio|France|FR|41.919|8.739|Corsica,Corse
 Montréal|Canada|CA|45.502|-73.567|Montreal,Quebec,Québec
 Toronto|Canada|CA|43.653|-79.383|Ontario
 Vancouver|Canada|CA|49.283|-123.121|British Columbia
-New York|United States|US|40.713|-74.006|NYC,New York City,Manhattan,New York State
+New York|United States|US|40.713|-74.006|NYC,New York City,Manhattan,New York State|New York|New York City
 Los Angeles|United States|US|34.052|-118.244|LA,California,SoCal
 San Francisco|United States|US|37.775|-122.419|San Francisco Bay
-Miami|United States|US|25.762|-80.192|Florida,South Beach
+Miami|United States|US|25.762|-80.192|Florida,South Beach|Florida|Miami-Dade County
+Boca Raton|United States|US|26.368|-80.128|Boca Raton,FL|Florida|Palm Beach County
 Orlando|United States|US|28.538|-81.379|Walt Disney World
 Chicago|United States|US|41.878|-87.630|Illinois
 Boston|United States|US|42.360|-71.058|Massachusetts

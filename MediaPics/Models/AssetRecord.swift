@@ -54,6 +54,10 @@ struct AssetRecord: Codable, Hashable, Identifiable, Sendable {
     var latitude: Double?
     var longitude: Double?
     var placeName: String?
+    /// County, district or neighbourhood from on-device reverse geocoding, when known.
+    var area: String? = nil
+    /// State, province or region from on-device reverse geocoding, when known.
+    var region: String? = nil
     var country: String?
     var countryCode: String?
 
@@ -89,6 +93,8 @@ struct AssetRecord: Codable, Hashable, Identifiable, Sendable {
          latitude: Double? = nil,
          longitude: Double? = nil,
          placeName: String? = nil,
+         area: String? = nil,
+         region: String? = nil,
          country: String? = nil,
          countryCode: String? = nil,
          focusX: Double = 0.5,
@@ -120,6 +126,8 @@ struct AssetRecord: Codable, Hashable, Identifiable, Sendable {
         self.latitude = latitude
         self.longitude = longitude
         self.placeName = placeName
+        self.area = area
+        self.region = region
         self.country = country
         self.countryCode = countryCode
         self.focusX = focusX

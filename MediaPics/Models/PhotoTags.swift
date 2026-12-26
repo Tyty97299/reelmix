@@ -139,6 +139,8 @@ struct PhotoTags: Codable, Hashable, Sendable {
     var peopleCount: Int? = nil
     var knownPeople: [String] = []
     var placeName: String? = nil
+    var area: String? = nil
+    var region: String? = nil
     var country: String? = nil
     var timeOfDay: TimeOfDay = .unknown
     var season: SeasonTag = .unknown
@@ -207,10 +209,16 @@ struct PhotoTags: Codable, Hashable, Sendable {
         }
         for person in knownPeople { words.append(person.lowercased()) }
         if let placeName, !placeName.isEmpty {
-            if let country, !country.isEmpty, country.caseInsensitiveCompare(placeName) != .orderedSame {
-                words.append("\(placeName), \(country)")
+            var placeParts = [placeName]
+            if let area, !area.isEmpty, area.caseInsensitiveCompare(placeName) != .orderedSame { placeParts.append(area) }
+            if let region, !region.isEmpty, region.caseInsensitiveCompare(placeName) != .orderedSame, region.caseInsensitiveCompare(area ?? "") != .orderedSame { placeParts.append(region) }
+            if let country, !country.isEmpty, country.caseInsensitiveCompare(placeName) != .orderedSame { placeParts.append(country) }
+            words.append(placeParts.joined(separator: ", "))
+        } else if let region, !region.isEmpty {
+            if let country, !country.isEmpty, country.caseInsensitiveCompare(region) != .orderedSame {
+                words.append("\(region), \(country)")
             } else {
-                words.append(placeName)
+                words.append(region)
             }
         }
         if timeOfDay != .unknown { words.append(timeOfDay.label) }
@@ -269,5 +277,20 @@ enum PersonClusterer {
             }
         }
         return result
+    }
+
+    /// Returns copies of the records with the stable person ids written into `tags.knownPeople`.
+    /// Photos of the same face share the same id, for example "Person 1".
+    static func groupedRecords(_ records: [AssetRecord], faceVectors: [String: [Float]], maxDistance: Float = PersonClusterer.maxDistance) -> [AssetRecord] {
+        let groups = assign(records: records, faceVectors: faceVectors, maxDistance: maxDistance)
+        guard !groups.isEmpty else { return records }
+        return records.map { record in
+            guard let people = groups[record.id], !people.isEmpty else { return record }
+            var copy = record
+            var tags = copy.tags ?? PhotoTags()
+            tags.knownPeople = people
+            copy.tags = tags
+            return copy
+        }
     }
 }

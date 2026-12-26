@@ -2,6 +2,35 @@
 
 All notable changes to Media Pics (and, before it, ReelMix). Builds are unsigned IPAs on the GitHub releases page.
 
+## 1.0.6 (build 7) - 2026-12-26 - Media Pics
+
+Selection audit, people and faces grouping, wider place names and faster album open and scroll.
+
+### Selection audit without a phone
+
+- **64-image fixture library**: 52 real camera travel photos (beach, sunset over water, skyline, landmark, mountain, family dinner, selfie portrait) and 12 saved graphics that must never be picked (app icon on a gradient, bull mascot logo, illustration of girls on a scooter, night mountain wallpaper, abstract green art, meme with text, settings-list screenshot) in `AlbumV106Tests`.
+- **Five fixed prompts**: "make an album of 30-50 pictures of my 2026 year", "best places i've been in 2026", "photos of me and my family", "beach photos", "my best sunset photos". Assertions: zero graphics, logos, wallpapers, illustrations, memes or screenshots in any result; at least 80% of each result is a real camera photo that fits the prompt; the count line always equals the photos shown. The result table (prompt, photos picked, reason line) is printed by the test and added to `UI-TEST-REPORT.md` by the report job.
+
+### People and faces
+
+- **Same person, same id**: face feature prints are clustered with `PersonClusterer.groupedRecords` when the index loads (and face vectors are now saved even when no scene vector exists), so photos of the same person share the same person id (`Person 1`, `Person 2`...). `PhotoTags.knownPeople` holds the id.
+- **People prompts**: prompts mentioning me, my family, my friends or a named person (`Person 1`, or a name) set `peopleFocus`/`personQuery`; real photos of people rank above empty scenery, and the named person's known id ranks highest. Saved graphics of people never enter an album. The exclude faces filter (`noFaces`) is unchanged.
+
+### Wider place names
+
+- **City, area, region, country**: `ResolvedPlace`, `PhotoTags` and `AssetRecord` now store area and region next to city and country. On-device reverse geocoding fills city, area (county, district or neighbourhood), region (state or province) and country; the offline gazetteer gains region and area columns and a Boca Raton entry.
+- **Place filter matches all four levels**: `PlaceResolver.matches` checks city, area, region and country from stored names, tags and the gazetteer, and never turns a Vision label into a guessed place name. "beach in Boca Raton", "photos from Florida" and "my trip to New York" all match, fully on device.
+
+### Speed
+
+- **Cached album open**: new `AlbumOpenCache` keeps a resolved album photo list in memory keyed by album state and its photo tags. Reopening a 50-photo album is a cache hit in well under 1 second with no prompt parsing, no re-tagging and no tag pass; any edit or fresh tag invalidates it. Signposted with `OSSignposter` (`AlbumOpen`).
+- **5,000-photo scroll**: new `AlbumScrollPlan` holds sorted photo IDs and returns only the visible window for each frame; `AlbumPerformance.measureScroll` measures 240 frames over 5,000 photos with signposts (`LibraryScroll`). The unit test asserts the slowest frame stays under 16 ms and all 240 frames finish inside 1 second. Measured times are added to `UI-TEST-REPORT.md`.
+- **Kept**: bounded tag concurrency and resume after a kill are unchanged.
+
+### Release
+
+- Build 1.0.6 (build 7), tag `v1.0.6`, release `MediaPics_v1.0.6.ipa` with hero screenshots, contact sheets, UI-TEST-REPORT.md, UI-TEST-SUMMARY.json and UI-Test-Evidence.zip. Liquid Glass stays, all 12 UI shards stay, evidence upload retries stay, and older tags and releases are untouched.
+
 ## 1.0.5 (build 6) - 2026-12-26 - Media Pics
 
 Undo for every album edit, a human why-this-photo line, a faster bounded-concurrency tag pass and steadier CI.
