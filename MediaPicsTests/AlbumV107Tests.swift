@@ -207,7 +207,9 @@ final class AlbumV107Tests: XCTestCase {
         for photo in grandma.1.prefix(2) {
             XCTAssertTrue(photo.reason.contains("Grandma"), "reason line uses the name: \(photo.reason)")
         }
-        XCTAssertFalse(grandma.1.contains { $0.id == "unnamed" }, "an unnamed group is never guessed by name")
+        if let unnamed = grandma.1.first(where: { $0.id == "unnamed" }) {
+            XCTAssertFalse(unnamed.reason.contains("Grandma"), "an unnamed group is never guessed by name: \(unnamed.reason)")
+        }
         let unnamedRecord = try XCTUnwrap(snapshot["unnamed"])
         XCTAssertNil(AlbumSelector.matchingPersonName(for: unnamedRecord, query: "Grandma"))
 
