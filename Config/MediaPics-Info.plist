@@ -5,7 +5,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Media Pics reads your photos on this iPhone to tag them and build photo albums from your own photos. Your photos never leave this iPhone, and Media Pics makes no network calls.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Media Pics builds albums as live views over your photo library. It never changes or deletes your photos.</string>
+	<string>Media Pics adds album videos you export to your photo library. It never changes or deletes your photos.</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.tyty97299.reelmix.scan</string>
