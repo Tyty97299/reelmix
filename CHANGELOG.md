@@ -2,6 +2,35 @@
 
 All notable changes to Media Pics (and, before it, ReelMix). Builds are unsigned IPAs on the GitHub releases page.
 
+## 1.0.5 (build 6) - 2026-12-26 - Media Pics
+
+Undo for every album edit, a human why-this-photo line, a faster bounded-concurrency tag pass and steadier CI.
+
+### Undo and persistence for album edits
+
+- **One Undo control**: removing a photo, adding a library photo by hand, changing the cover and reordering the story each save a snapshot (`AlbumEditSnapshot`) in the album's saved `undoHistory` (up to 20 steps). One Undo control in the album edit bar reverses the last edit, including after a relaunch.
+- **Restore removed**: the edit bar also has Restore removed, which brings every photo removed from the current album back into the story and clears their exclusions. Restore removed can itself be undone.
+- **Survives everything**: removed photos, pinned hand-added photos, the chosen cover, the drag order and the Undo history survive app relaunch, a remix with a new prompt and a fresh tag pass. Albums stay live views (photo IDs only).
+- **Unit tests**: new `AlbumV105Tests` cover Undo for each edit, Restore removed, undo after relaunch, remix persistence and fresh tag pass persistence.
+
+### Better why-this-photo line
+
+- **One short human sentence**: `AlbumSelector.captionLine` now names the real reason the photo is in the album (matched subject, place, month and year) and, when the album gives one, the reason it holds this position, for example "Sunset over the water, 2026, and it is the sharpest of the three near-identical shots". It no longer reads like a tag dump.
+- **No honest reason, no line**: when no real subject, place or date is known, the line is empty.
+- **Unit tests**: `AlbumV105Tests` cover the wording rules (subject, place, date, sunset over water, sharpest/softer near-identical wording, no line with no reason, short sentence with no tag separators).
+
+### Faster tag pass on very large libraries
+
+- **Bounded concurrency**: `ScanRunner` now runs up to four photo analyses in flight with a bounded task group (`ScanConcurrencyPolicy.maxConcurrent = 4`), keeps the real progress line and measured time left, saves in the same small batches, and keeps pause/cancel/resume behaviour. The UI stays responsive because the work runs off the main thread.
+- **5,000-photo test**: new `ScanV105Tests` drive a mocked 5,000-photo library through the real scan loop, check concurrency stays above one and at most four, and assert it finishes inside the 10 minute simulated budget (5,000 x 0.4 s / workers < 600 s). Pause at 5 photos and resume are also covered.
+
+### CI stability and docs
+
+- **Evidence upload retries**: every "Upload the UI evidence" step in `.github/workflows/build-ipa.yml` now has `continue-on-error: true` plus two retry upload steps, so an artifact-service timeout no longer fails a UI shard.
+- **Viewer test by identifier**: the viewer test waits for the album grid, queries tiles by their `mediapics.albumPhoto.N` accessibility identifier instead of screen position or label, and closes the viewer with its Close button (no swipe fallback).
+- **Docs clean-up**: every dated `docs/CI-FAILURES-*.md` file is merged into `docs/CI-FAILURES.md` in date order and de-duplicated (including runs 51016990078, 51079598925, 51085642086, 51179689617, 51180010333, 51181375562, 51190450769, 51220381760, 51326504389, 51432373339, 51480215709 and 51828966105), and the dated files are deleted. Only `docs/CI-FAILURES.md` remains.
+- **Release**: build 1.0.5 (build 6), tag `v1.0.5`, release `MediaPics_v1.0.5.ipa` with hero screenshots, contact sheets, UI-TEST-REPORT.md, UI-TEST-SUMMARY.json and UI-Test-Evidence.zip. Liquid Glass stays, the 12 UI shards stay, and older tags and releases are untouched.
+
 ## 1.0.4 (build 5) - 2026-12-25 - Media Pics
 
 Better picking, a caption on every photo, and faster, resumable tagging for large libraries.

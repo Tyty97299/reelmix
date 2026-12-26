@@ -68,6 +68,20 @@ struct AlbumQuantity: Hashable, Sendable {
     static let defaultValue = AlbumQuantity(lower: 30, upper: 30)
 }
 
+/// One saved state of the editable parts of an album. The owner can undo the last
+/// edit (remove, add, cover, reorder, restore removed) even after a relaunch.
+struct AlbumEditSnapshot: Codable, Hashable, Sendable {
+    var assetIDs: [String]
+    var coverID: String?
+    var targetCount: Int
+    var fallbackLine: String?
+    var excludedIDs: [String]?
+    var pinnedIDs: [String]?
+    var manualOrder: [String]?
+    var manualCoverID: String?
+    var updatedAt: Date
+}
+
 /// A saved album. It stores only references into the photo index (asset IDs) and the
 /// prompt that made it, so an album is a live view over the index and never a copy of photos.
 struct Album: Codable, Hashable, Identifiable, Sendable {
@@ -95,6 +109,8 @@ struct Album: Codable, Hashable, Identifiable, Sendable {
     var manualOrder: [String]? = nil
     /// Cover chosen by the owner. nil uses the highest scoring photo.
     var manualCoverID: String? = nil
+    /// Saved states for Undo, oldest first. Capped at 20 so the album file stays small.
+    var undoHistory: [AlbumEditSnapshot]? = nil
 
     var quantity: AlbumQuantity {
         get { AlbumQuantity(lower: quantityLower, upper: quantityUpper) }

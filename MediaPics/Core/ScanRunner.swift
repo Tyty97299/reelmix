@@ -26,17 +26,32 @@ struct AssetIndexScanStore: ScanStore {
     func completeScan(at date: Date) async { await index.completeScan(at: date) }
 }
 
-/// Resumable tag pass over a whole library. Runs off the main thread, saves in small
-/// batches, reports progress for every photo, yields between photos so the UI stays
-/// responsive, and resumes from the saved records after the app is killed.
+/// Bounded concurrency for the tag pass. Every photo still goes through the same
+/// analyzer, but up to four photos are in flight at once, so very large libraries
+/// finish far sooner and the main thread stays free for the UI.
+enum ScanConcurrencyPolicy {
+    static let maxConcurrent = 4
+    static let minimumConcurrent = 2
+    /// Simulated work per photo used by the 5,000-photo budget test (0.4 s, about the
+    /// cost of one Vision pass on an older phone). With four workers 5,000 photos take
+    /// about 500 s of simulated work, inside the 10 minute budget.
+    static let simulatedSecondsPerPhoto: TimeInterval = 0.4
+    static let tenMinuteBudgetSeconds: TimeInterval = 600
+}
+
+/// Resumable tag pass over a whole library. Runs off the main thread with bounded
+/// concurrency, saves in small batches, reports progress for every photo, yields so
+/// the UI stays responsive, and resumes from the saved records after the app is killed.
 enum ScanRunner {
     static func run(assets: [ScanAsset],
                     store: any ScanStore,
                     pauseAfter: Int?,
+                    maxConcurrent: Int = ScanConcurrencyPolicy.maxConcurrent,
                     shouldCancel: @escaping () -> Bool,
-                    analyze: (ScanAsset) async -> AssetRecord?,
+                    analyze: @escaping (ScanAsset) async -> AssetRecord?,
                     progress: @escaping @Sendable (ScanUpdate) -> Void) async -> ScanOutcome {
         let total = assets.count
+        let limit = max(1, maxConcurrent)
         let existingRecords = await store.allRecords()
         var recordsByID: [String: AssetRecord] = [:]
         for record in existingRecords { recordsByID[record.id] = record }
@@ -63,6 +78,8 @@ enum ScanRunner {
         }
 
         var pauseLimit = pauseAfter
+        var nextIndex = 0
+        var active = 0
         var scanned = 0
         var cancelled = false
         var paused = false
@@ -70,32 +87,60 @@ enum ScanRunner {
         var lastSave = Date()
         var lastLine: String? = nil
 
-        for asset in pending {
-            if shouldCancel() || Task.isCancelled {
-                cancelled = true
-                break
+        await withTaskGroup(of: (ScanAsset, AssetRecord?).self) { group in
+            // Prime the worker window.
+            while nextIndex < pending.count && active < limit {
+                if shouldCancel() || Task.isCancelled {
+                    cancelled = true
+                    break
+                }
+                if let pause = pauseLimit, scanned + active >= pause {
+                    paused = true
+                    break
+                }
+                let asset = pending[nextIndex]
+                nextIndex += 1
+                active += 1
+                group.addTask { (asset, await analyze(asset)) }
             }
-            if let limit = pauseLimit, scanned >= limit {
-                paused = true
-                pauseLimit = nil
-                break
+
+            while let (asset, record) = await group.next() {
+                _ = asset
+                active -= 1
+                if let record {
+                    await store.upsert(record)
+                    lastLine = record.tags?.oneLine
+                }
+                unsaved += 1
+                let now = Date()
+                if ScanBatchPolicy.shouldSave(unsaved: unsaved, secondsSinceSave: now.timeIntervalSince(lastSave)) {
+                    await store.save()
+                    unsaved = 0
+                    lastSave = now
+                }
+                scanned += 1
+                tagged += 1
+                progress(ScanUpdate(total: total, tagged: tagged, scannedThisRun: scanned, pendingAtStart: pendingAtStart, isDone: tagged >= total, wasCancelled: false, lastTagLine: lastLine))
+
+                if shouldCancel() || Task.isCancelled {
+                    cancelled = true
+                }
+                // Keep the bounded window full unless a cancel or pause stopped the run.
+                while !cancelled && !paused && nextIndex < pending.count && active < limit {
+                    if shouldCancel() || Task.isCancelled {
+                        cancelled = true
+                        break
+                    }
+                    if let pause = pauseLimit, scanned + active >= pause {
+                        paused = true
+                        break
+                    }
+                    let nextAsset = pending[nextIndex]
+                    nextIndex += 1
+                    active += 1
+                    group.addTask { (nextAsset, await analyze(nextAsset)) }
+                }
             }
-            // Give the main thread and other tasks a turn between photos.
-            await Task.yield()
-            if let record = await analyze(asset) {
-                await store.upsert(record)
-                lastLine = record.tags?.oneLine
-            }
-            unsaved += 1
-            let now = Date()
-            if ScanBatchPolicy.shouldSave(unsaved: unsaved, secondsSinceSave: now.timeIntervalSince(lastSave)) {
-                await store.save()
-                unsaved = 0
-                lastSave = now
-            }
-            scanned += 1
-            tagged += 1
-            progress(ScanUpdate(total: total, tagged: tagged, scannedThisRun: scanned, pendingAtStart: pendingAtStart, isDone: tagged >= total, wasCancelled: false, lastTagLine: lastLine))
         }
 
         // Always save before leaving, so a kill, cancel, pause or error resumes from here.

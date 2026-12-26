@@ -338,13 +338,13 @@ final class AppModel: ObservableObject {
     /// owner's drag order, with the short tag line that says why each photo is here.
     func albumPhotos(_ album: Album) -> [AlbumPhoto] {
         let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
+        let ordered = album.assetIDs.compactMap { records[$0] }
         var result: [AlbumPhoto] = []
-        for id in album.assetIDs {
-            guard let record = records[id] else { continue }
+        for (index, record) in ordered.enumerated() {
             result.append(AlbumPhoto(record: record,
                                      reason: AlbumSelector.reason(for: record, parse: parse),
                                      score: 0,
-                                     caption: AlbumSelector.captionLine(for: record, parse: parse)))
+                                     caption: AlbumSelector.captionLine(for: record, parse: parse, albumRecords: ordered, index: index, calendar: .current)))
         }
         return result
     }
@@ -476,6 +476,30 @@ final class AppModel: ObservableObject {
     func movePhotoInAlbum(albumID: String, photoID: String, toIndex: Int) {
         guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
         albums[index] = AlbumEditor.moving(album: albums[index], photoID: photoID, toIndex: toIndex, records: records)
+        persistAlbums()
+    }
+
+    /// True when the owner can undo the last edit of this album.
+    func canUndoAlbumEdit(_ albumID: String) -> Bool {
+        albums.first(where: { $0.id == albumID })?.canUndoEdit ?? false
+    }
+
+    /// How many removed photos can be restored in this album.
+    func removedPhotoCount(_ albumID: String) -> Int {
+        albums.first(where: { $0.id == albumID })?.removedCount ?? 0
+    }
+
+    /// Reverses the last album edit (remove, add, cover, reorder or restore removed).
+    func undoAlbumEdit(albumID: String) {
+        guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
+        albums[index] = AlbumEditor.undoing(album: albums[index])
+        persistAlbums()
+    }
+
+    /// Brings every removed photo back into the current album.
+    func restoreRemovedPhotos(albumID: String) {
+        guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
+        albums[index] = AlbumEditor.restoringRemoved(album: albums[index], records: records)
         persistAlbums()
     }
 

@@ -108,14 +108,23 @@ final class ScanV104Tests: XCTestCase {
         let store = MemoryScanStore()
         let cancelFlag = FlagBox()
 
-        var analyzed = 0
+        final class CounterBox: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = 0
+            func increment() -> Int {
+                lock.lock()
+                defer { lock.unlock() }
+                value += 1
+                return value
+            }
+        }
+        let counter = CounterBox()
         let first = await ScanRunner.run(assets: assets,
                                          store: store,
                                          pauseAfter: nil,
                                          shouldCancel: { cancelFlag.isSet },
                                          analyze: { [self] asset in
-                                             analyzed += 1
-                                             if analyzed >= 120 { cancelFlag.set() }
+                                             if counter.increment() >= 120 { cancelFlag.set() }
                                              return self.makeRecord(asset)
                                          },
                                          progress: { _ in })

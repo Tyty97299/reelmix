@@ -128,12 +128,12 @@ enum AlbumBuilder {
             updated.understoodLine = fresh.understoodLine
             updated.updatedAt = now
             updated.remixCount += 1
-            return .built(album: updated, photos: ordered.compactMap { id -> AlbumPhoto? in
-                guard let record = records[id] else { return nil }
-                return AlbumPhoto(record: record,
-                                  reason: AlbumSelector.reason(for: record, parse: parse),
-                                  score: AlbumSelector.score(record, parse: parse, groups: parse.subjectGroups),
-                                  caption: AlbumSelector.captionLine(for: record, parse: parse))
+            let orderedRecords = ordered.compactMap { records[$0] }
+            return .built(album: updated, photos: orderedRecords.enumerated().map { offset, record in
+                AlbumPhoto(record: record,
+                           reason: AlbumSelector.reason(for: record, parse: parse),
+                           score: AlbumSelector.score(record, parse: parse, groups: parse.subjectGroups),
+                           caption: AlbumSelector.captionLine(for: record, parse: parse, albumRecords: orderedRecords, index: offset))
             })
         }
     }

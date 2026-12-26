@@ -195,6 +195,9 @@ struct AlbumGridView: View {
                           subtitle: items.isEmpty ? "No photos in this album yet."
                             : (isEditing ? "Drag a photo to reorder the story. Tap the star to change the cover. Tap minus to remove a photo."
                                          : "\(items.count) photos grouped by day and place. Tap any photo to open it full screen."))
+            if isEditing || model.canUndoAlbumEdit(albumID) || model.removedPhotoCount(albumID) > 0 {
+                editBar
+            }
             if items.isEmpty {
                 Text("Add photos or type a follow-up in Remix, or tag more photos, then try again.")
                     .font(Theme.TypeScale.secondary)
@@ -250,6 +253,7 @@ struct AlbumGridView: View {
                             }
                             .buttonStyle(PressableButtonStyle())
                             .accessibilityLabel("Photo \(index + 1)")
+                            .accessibilityIdentifier("mediapics.albumPhoto.\(index + 1)")
                             .accessibilityValue(photo.reason)
                         }
                     }
@@ -257,6 +261,46 @@ struct AlbumGridView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Undo reverses the last edit and Restore removed brings back every photo taken
+    /// out of this album. Both stay available after a relaunch because the album file
+    /// stores the edit history and the exclusion list.
+    private var editBar: some View {
+        HStack(spacing: Theme.Space.tight) {
+            let canUndo = model.canUndoAlbumEdit(albumID)
+            let removed = model.removedPhotoCount(albumID)
+            Button {
+                model.undoAlbumEdit(albumID: albumID)
+            } label: {
+                Label("Undo", systemImage: "arrow.uturn.backward")
+                    .font(Theme.TypeScale.secondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 40)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(canUndo ? Theme.textPrimary : Theme.textSecondary.opacity(0.5))
+            .disabled(!canUndo)
+            .glassPanel(cornerRadius: Theme.Radius.control, shadow: false)
+            .accessibilityLabel("Undo")
+            .accessibilityIdentifier("mediapics.albumUndo")
+            Button {
+                model.restoreRemovedPhotos(albumID: albumID)
+            } label: {
+                Label(removed > 0 ? "Restore removed (\(removed))" : "Restore removed", systemImage: "arrow.uturn.forward")
+                    .font(Theme.TypeScale.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 40)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(removed > 0 ? Theme.accent : Theme.textSecondary.opacity(0.5))
+            .disabled(removed == 0)
+            .glassPanel(cornerRadius: Theme.Radius.control, shadow: false)
+            .accessibilityLabel("Restore removed")
+            .accessibilityIdentifier("mediapics.albumRestoreRemoved")
+        }
     }
 
     private func photoCell(_ photo: AlbumPhoto, index: Int, isCover: Bool) -> some View {

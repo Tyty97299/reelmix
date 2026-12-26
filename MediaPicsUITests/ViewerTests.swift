@@ -13,6 +13,8 @@ final class ViewerTests: MediaPicsUITestCase {
         }
         ev.shot("viewer-album-open", app: app)
         UI.toTop(app, passes: 4)
+        _ = waitForAlbumGrid(app)
+        ev.shot("viewer-grid-ready", app: app)
 
         if openPhoto(app, number: 1, label: "viewer") {
             ev.shot("viewer-photo-1", app: app)
@@ -47,13 +49,14 @@ final class ViewerTests: MediaPicsUITestCase {
         UI.dragUp(app, fraction: 0.5)
         UI.sleep(0.5)
         ev.shot("viewer-grid-scrolled", app: app)
-        // Pick a photo that is well inside the grid, away from the header and the tab bar,
-        // and tap its center. A photo at the screen edge can be hidden under the header.
+        // Pick a photo tile by accessibility identifier (never by screen position) that is
+        // visible inside the grid, away from the header and the tab bar.
         let screen = app.frame
-        let later = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo '")).allElementsBoundByIndex
+        let tileQuery = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mediapics.albumPhoto.'"))
+        let later = tileQuery.allElementsBoundByIndex
             .filter { $0.exists && $0.isHittable && $0.frame.minY > 170 && $0.frame.maxY < screen.height - 150 }
         if let hit = later.first {
-            hit.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            hit.tap()
             let close = app.buttons["Close viewer"].firstMatch
             if close.waitForExistence(timeout: 15) {
                 UI.sleep(1.1)

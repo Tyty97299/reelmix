@@ -113,10 +113,10 @@ final class AlbumV104Tests: XCTestCase {
     func testCaptionLineComesFromTagsAndIsNilWhenNothingApplies() {
         let beachAugust = record(id: "aug", date: TestCalendar.date(2026, 8, 15), subject: .beach)
         let parse = AlbumPromptParser.parse("10 beach photos", now: now, calendar: calendar)
-        XCTAssertEqual(AlbumSelector.captionLine(for: beachAugust, parse: parse, calendar: calendar), "beach, August, 2026")
+        XCTAssertEqual(AlbumSelector.captionLine(for: beachAugust, parse: parse, calendar: calendar), "Beach photo from August 2026")
 
         let result = AlbumSelector.select(records: [beachAugust], rules: rules("10 beach photos"))
-        XCTAssertEqual(result.photos.first?.caption, "beach, August, 2026")
+        XCTAssertEqual(result.photos.first?.caption, "Beach photo from August 2026")
 
         var emptyTags = PhotoTags()
         emptyTags.subject = .unknown

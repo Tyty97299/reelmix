@@ -13,7 +13,7 @@ Media Pics replaces ReelMix in this repository. The bundle identifier stays `com
 - **Real photos only**: a saved graphic never enters an album and is never tagged as a place. An image with no camera metadata (no EXIF make, model, lens, shutter or focal length) that also looks synthetic (PNG, big flat colour areas, illustration, logo, wallpaper, cartoon or game art, meme, screenshot-like) is dropped. A landscape, city, beach or travel tag needs real camera evidence, so Vision calling a logo "city" does not make it travel. With a 2026 filter, real 2026 camera photos match a places prompt with a known place, coordinates only, or no place at all. Outdoor sunset, water, beach, skyline, landmark and city photos rank high; portraits, people and baby photos rank lower. The album holds only photos that pass the filters, and the header count, the photo list and the fallback line always state the same number.
 - **Deterministic selection**: the same prompt and the same library always give the same album, with the same photos, order, name and cover, whatever order the index is read in. Photos are scored for quality and bursts collapse into one best shot.
 - **Date and place order**: albums group photos from the same day and place together by default, with the highest scoring photo as the cover. Place names come from the photo GPS on the device, so typed place names match even without a Vision label.
-- **Albums are live views**: an album stores only the prompt, photo IDs and small per-album lists from the index. Media Pics names the album, chooses the highest scoring cover and orders the photos by date and place. Rename, delete, remove one photo, add any photo from the library by hand, change the cover, drag to reorder the story and remix with a new prompt or a follow-up such as "more sunsets"; your photos are never copied. A removed photo stays out across launches and remixes (per-album exclusion), and a hand-added photo stays in even when it scores low (pinned). Every photo shows one short line from the tags that picked it, for example "beach, August, 2026".
+- **Albums are live views**: an album stores only the prompt, photo IDs and small per-album lists from the index. Media Pics names the album, chooses the highest scoring cover and orders the photos by date and place. Rename, delete, remove one photo, add any photo from the library by hand, change the cover, drag to reorder the story and remix with a new prompt or a follow-up such as "more sunsets"; your photos are never copied. A removed photo stays out across launches, remixes and fresh tag passes (per-album exclusion), and a hand-added photo stays in even when it scores low (pinned). One Undo control reverses the last edit (remove, add, cover or reorder) and Restore removed brings back every removed photo; the edit history is saved with the album, so Undo works after a relaunch. Every photo shows one short human sentence that names the real reason it is here and in this position, for example "Sunset over the water, 2026, and it is the sharpest of the three near-identical shots"; no line shows when there is no honest reason.
 - **Screens**: albums gallery, album grid, full-screen viewer, rename, delete and remix, all in Apple's Liquid Glass style.
 - **Works on iOS 18 and later.** Apple Intelligence (iOS 26, iPhone 15 Pro and later) reads prompts more richly. The on-device rules always work.
 
@@ -24,7 +24,7 @@ python3 Tools/make_icon.py
 xcodebuild test -project MediaPics.xcodeproj -scheme MediaPics -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-GitHub Actions builds an unsigned archive on every push and attaches `MediaPics_v1.0.4.ipa` to the `v1.0.4` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
+GitHub Actions builds an unsigned archive on every push and attaches `MediaPics_v1.0.5.ipa` to the `v1.0.5` release from `main`. Install it with Sideloadly or AltStore using your own Apple ID, then re-sign every 7 days.
 
 ## Deep UI test
 
@@ -36,6 +36,18 @@ Every push runs 12 XCUITest shards on iPhone simulators (small, regular and larg
 - Apple's key-free cloud model (Foundation Models with Private Cloud Compute) needs iOS 27 and the newer Xcode SDK. This build targets iOS 18 and ships with Xcode 26.6, so prompt reading uses the on-device model when it is available and on-device rules otherwise. Media Pics makes no network calls of its own.
 - Vision tagging and an end-to-end run on a real photo library need a real iPhone. CI compiles every target, runs the pure unit tests and drives the app in the iPhone simulator.
 - Media Pics is portrait-only on iPhone.
+
+## Version 1.0.5 (build 6)
+
+Undo for every album edit, a human why-this-photo line, a faster bounded-concurrency tag pass and steadier CI.
+
+- **Undo and Restore removed**: remove, add by hand, cover and reorder each save an undo snapshot in the album. One Undo control reverses the last edit and Restore removed brings back every removed photo in the current album. Removed photos, hand-added photos, the cover, the drag order and the undo history all survive app relaunch, a remix with a new prompt and a fresh tag pass.
+- **Why this photo**: each album photo shows one short human sentence naming the real reason it is in the album and in this position, for example "Sunset over the water, 2026, and it is the sharpest of the three near-identical shots". No line shows when there is no honest reason.
+- **Faster large-library tagging**: tagging runs with bounded concurrency (up to four photos in flight) while keeping the progress line, measured time left and resume after a kill. A mocked 5,000-photo unit test must finish inside the 10 minute simulated budget.
+- **CI stability**: every UI evidence upload retries on artifact-service timeouts instead of failing a shard; the viewer test waits for the album grid, finds photo tiles by accessibility identifier and closes the viewer with the Close button. The 12 UI shards, contact sheets and UI test report stay.
+- **Docs**: all dated `CI-FAILURES-*.md` notes are merged into `docs/CI-FAILURES.md` in date order and de-duplicated; only that file remains.
+- **Tests**: new `AlbumV105Tests` and `ScanV105Tests` cover every undo, restore, relaunch/remix/fresh-tag-pass persistence, caption wording rules, bounded concurrency and the 5,000-photo budget.
+- **Release**: `MediaPics_v1.0.5.ipa`, tag `v1.0.5`, with the UI test report, contact sheets, hero screenshots, `UI-TEST-SUMMARY.json` and evidence archive. Liquid Glass stays, and older tags and releases are unchanged.
 
 ## Version 1.0.4 (build 5)
 

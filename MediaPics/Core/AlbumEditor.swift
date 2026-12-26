@@ -90,9 +90,11 @@ enum AlbumEditor {
     /// Removes one photo from the album and stores it as a per-album exclusion, so it
     /// stays out after reload and after a remix. Counts, cover and fallback line update together.
     static func removing(album: Album, photoID: String, records: [String: AssetRecord], now: Date = Date()) -> Album {
+        guard album.assetIDs.contains(photoID) else { return album }
         let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
         let kept = album.assetIDs.filter { $0 != photoID }
         var result = album
+        result.undoHistory = album.pushedUndoSnapshot()
         if !result.excludedPhotoIDs.contains(photoID) {
             result.excludedIDs = result.excludedPhotoIDs + [photoID]
         }
@@ -115,16 +117,26 @@ enum AlbumEditor {
         var ids = album.assetIDs
         var pinned = album.pinnedPhotoIDs
         var excluded = album.excludedPhotoIDs
+        var changed = false
         for id in photoIDs {
             guard let record = records[id], AlbumSelector.isPhotoOnly(record) else { continue }
             if !ids.contains(id) {
                 ids.append(id)
+                changed = true
                 if ids.count >= 500 { break }
             }
-            excluded.removeAll { $0 == id }
-            if !pinned.contains(id) { pinned.append(id) }
+            if excluded.contains(id) {
+                excluded.removeAll { $0 == id }
+                changed = true
+            }
+            if !pinned.contains(id) {
+                pinned.append(id)
+                changed = true
+            }
         }
+        guard changed else { return album }
         var result = album
+        result.undoHistory = album.pushedUndoSnapshot()
         result.pinnedIDs = pinned.isEmpty ? nil : pinned
         result.excludedIDs = excluded.isEmpty ? nil : excluded
         return updated(result, assetIDs: ids, records: records, parse: parse, now: now)
@@ -133,7 +145,9 @@ enum AlbumEditor {
     /// Sets the cover chosen by the owner. The choice sticks across reload and remix.
     static func settingCover(album: Album, photoID: String, records: [String: AssetRecord], now: Date = Date()) -> Album {
         guard album.assetIDs.contains(photoID), records[photoID] != nil else { return album }
+        guard album.manualCoverID != photoID || album.coverID != photoID else { return album }
         var result = album
+        result.undoHistory = album.pushedUndoSnapshot()
         result.manualCoverID = photoID
         result.coverID = photoID
         result.updatedAt = now
@@ -148,10 +162,55 @@ enum AlbumEditor {
         reordered.remove(at: from)
         let target = max(0, min(reordered.count, toIndex))
         reordered.insert(photoID, at: target)
+        guard reordered != current else { return album }
         var result = album
+        result.undoHistory = album.pushedUndoSnapshot()
         result.manualOrder = reordered
         let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
         return updated(result, assetIDs: reordered, records: records, parse: parse, now: now)
+    }
+
+    /// Undoes the last album edit (remove, add, cover, reorder or restore removed).
+    /// The history is saved in the album, so Undo still works after a relaunch.
+    static func undoing(album: Album, now: Date = Date()) -> Album {
+        guard var history = album.undoHistory, let last = history.popLast() else { return album }
+        var result = album
+        result.assetIDs = last.assetIDs
+        result.coverID = last.coverID
+        result.targetCount = last.targetCount
+        result.fallbackLine = last.fallbackLine
+        result.excludedIDs = last.excludedIDs
+        result.pinnedIDs = last.pinnedIDs
+        result.manualOrder = last.manualOrder
+        result.manualCoverID = last.manualCoverID
+        result.updatedAt = now
+        result.undoHistory = history.isEmpty ? nil : history
+        return result
+    }
+
+    /// Brings every photo removed from this album back into the story. The removed
+    /// IDs leave the exclusion list, so they stay in the album across reload and remix.
+    static func restoringRemoved(album: Album, records: [String: AssetRecord], now: Date = Date()) -> Album {
+        let parse = AlbumPromptParser.parse(album.prompt, now: album.createdAt, calendar: .current)
+        let removed = album.excludedPhotoIDs.filter { id in
+            guard let record = records[id] else { return false }
+            return AlbumSelector.isPhotoOnly(record)
+        }
+        guard !removed.isEmpty else { return album }
+        var ids = orderedIDs(album.assetIDs, album: album)
+        let sorted = removed.sorted { lhs, rhs in
+            let l = records[lhs]?.creationDate ?? .distantPast
+            let r = records[rhs]?.creationDate ?? .distantPast
+            if l != r { return l < r }
+            return lhs < rhs
+        }
+        for id in sorted where !ids.contains(id) { ids.append(id) }
+        let restored = Set(sorted)
+        let left = album.excludedPhotoIDs.filter { !restored.contains($0) }
+        var result = album
+        result.undoHistory = album.pushedUndoSnapshot()
+        result.excludedIDs = left.isEmpty ? nil : left
+        return updated(result, assetIDs: ids, records: records, parse: parse, now: now)
     }
 
     /// Every photo in the library that is not in the album yet, so the owner can add any
@@ -236,13 +295,39 @@ enum AlbumEditor {
         if extras.isEmpty && result.fallbackLine == nil {
             result.fallbackLine = "No more photos match “\(followUp.trimmingCharacters(in: .whitespacesAndNewlines))” yet. Try a different follow-up."
         }
-        let photos = result.assetIDs.compactMap { id -> AlbumPhoto? in
-            guard let record = records[id] else { return nil }
-            return AlbumPhoto(record: record,
-                              reason: AlbumSelector.reason(for: record, parse: scoringParse),
-                              score: AlbumSelector.score(record, parse: scoringParse, groups: groups),
-                              caption: AlbumSelector.captionLine(for: record, parse: scoringParse))
+        let resultRecords = result.assetIDs.compactMap { records[$0] }
+        let photos = resultRecords.enumerated().map { offset, record in
+            AlbumPhoto(record: record,
+                       reason: AlbumSelector.reason(for: record, parse: scoringParse),
+                       score: AlbumSelector.score(record, parse: scoringParse, groups: groups),
+                       caption: AlbumSelector.captionLine(for: record, parse: scoringParse, albumRecords: resultRecords, index: offset))
         }
         return .built(album: result, photos: photos)
     }
+}
+
+extension Album {
+    fileprivate func editSnapshot() -> AlbumEditSnapshot {
+        AlbumEditSnapshot(assetIDs: assetIDs,
+                          coverID: coverID,
+                          targetCount: targetCount,
+                          fallbackLine: fallbackLine,
+                          excludedIDs: excludedIDs,
+                          pinnedIDs: pinnedIDs,
+                          manualOrder: manualOrder,
+                          manualCoverID: manualCoverID,
+                          updatedAt: updatedAt)
+    }
+
+    fileprivate func pushedUndoSnapshot(limit: Int = 20) -> [AlbumEditSnapshot] {
+        var list = undoHistory ?? []
+        list.append(editSnapshot())
+        if list.count > limit { list.removeFirst(list.count - limit) }
+        return list
+    }
+
+    /// True when the owner can undo an edit in this album.
+    var canUndoEdit: Bool { !(undoHistory ?? []).isEmpty }
+    /// How many removed photos can be restored in this album.
+    var removedCount: Int { excludedPhotoIDs.count }
 }

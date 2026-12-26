@@ -76,12 +76,23 @@ class MediaPicsUITestCase: XCTestCase {
         ev.shot("\(label)-after-close-album", app: app)
     }
 
+    /// Waits for the album grid to be on screen before any tile is queried.
+    @discardableResult
+    func waitForAlbumGrid(_ app: XCUIApplication, timeout: TimeInterval = 20) -> Bool {
+        let firstTile = app.buttons["mediapics.albumPhoto.1"].firstMatch
+        if firstTile.waitForExistence(timeout: timeout) { return true }
+        let gridTitle = app.staticTexts["Date and place order"].firstMatch
+        return gridTitle.waitForExistence(timeout: 5)
+    }
+
+    /// Opens a photo tile by its accessibility identifier, never by screen position.
     @discardableResult
     func openPhoto(_ app: XCUIApplication, number: Int, label: String) -> Bool {
-        let button = app.buttons["Photo \(number)"].firstMatch
-        guard button.waitForExistence(timeout: 8) else {
+        _ = waitForAlbumGrid(app)
+        let button = app.buttons["mediapics.albumPhoto.\(number)"].firstMatch
+        guard button.waitForExistence(timeout: 10) else {
             ev.shot("\(label)-photo-\(number)-missing", app: app)
-            ev.issue("\(label): photo \(number) button not found")
+            ev.issue("\(label): photo tile \(number) not found by accessibility identifier")
             return false
         }
         if !button.isHittable { _ = UI.scrollIntoView(app, button) }
@@ -91,7 +102,7 @@ class MediaPicsUITestCase: XCTestCase {
             _ = UI.tapInView(app, button)
         }
         let close = app.buttons["Close viewer"].firstMatch
-        if close.waitForExistence(timeout: 15) {
+        if close.waitForExistence(timeout: 20) {
             UI.sleep(1.2)
             ev.shot("\(label)-viewer-open", app: app)
             return true
@@ -101,14 +112,21 @@ class MediaPicsUITestCase: XCTestCase {
         return false
     }
 
+    /// Closes the full-screen viewer with its Close button. No swipe fallback.
     func closeViewer(_ app: XCUIApplication, label: String) {
         let close = app.buttons["Close viewer"].firstMatch
+        if !close.waitForExistence(timeout: 10) {
+            ev.shot("\(label)-viewer-close-missing", app: app)
+            ev.issue("\(label): the viewer Close button was not found")
+            return
+        }
+        if !close.isHittable { _ = UI.scrollIntoView(app, close) }
         if close.exists && close.isHittable {
             close.tap()
             UI.sleep(0.9)
         } else {
-            UI.dragDown(app, fraction: 0.7)
-            UI.sleep(0.7)
+            ev.shot("\(label)-viewer-close-not-hittable", app: app)
+            ev.issue("\(label): the viewer Close button was not tappable")
         }
         ev.shot("\(label)-viewer-closed", app: app)
     }
