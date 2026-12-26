@@ -1,0 +1,25 @@
+name: Apply v1.0.5 source patch
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch and push source and docs
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f /tmp/p.b64 /tmp/v105.patch
+          for f in v105.b64.part1 v105.b64.part2 v105.b64.part3 v105.b64.part4; do
+            tr -d '\r\n' < "$f" >> /tmp/p.b64
+          done
+          base64 -d /tmp/p.b64 | gunzip > /tmp/v105.patch
+          git apply --index /tmp/v105.patch
+          git rm -f v105.b64.part1 v105.b64.part2 v105.b64.part3 v105.b64.part4
+          git commit -m "Apply v1.0.5 source, tests and docs [skip ci]"
+          git push origin main
