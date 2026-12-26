@@ -544,3 +544,39 @@ Started 2026-12-24 01:12 UTC. Unit tests, agent-device drive, the IPA build and 
 | --- | --- | --- | --- | --- |
 | 51894663174 | 04:27 | Build, test and release (main, commit c63db01) | Unit tests | The app IPA build succeeded; the unit test target did not compile (exit code 65). `MediaPicsTests/AlbumV106Tests.swift:542:23`: "the compiler is unable to type-check this expression in reasonable time; try breaking up the expression into distinct sub-expressions", with follow-on "cannot infer key path type from context" at lines 556 and 579. Cause: the 50-photo speed fixture was one large `map` closure calling `TestFixtures.record(...)` with nested `TestCalendar.date(...)` and `TestFixtures.tags(...)` calls. Fix: split the closure into typed `[AssetRecord]` maps with local `id`, `date`, coordinates and `tags` constants, use explicit `(index: Int) -> AssetRecord` closures for the 50-photo album and the 5,000-photo library, and rerun CI. No app code change. |
 | 51897169748 | 04:55 | Build, test and release (main, commit 077ee9c) | Unit tests | The test target compiled and all other `AlbumV106Tests` passed (speed, people, places, exclude faces). One audit assertion failed: `AlbumV106Tests.swift:308` for prompt `my best sunset photos` picked 26 photos (all 26 real 2026 scenery) but only 8 were sunsets, below the 80% fit rule. Cause: in `AlbumSelector.matchesGroup`, the `sunset` case only returned when the tags matched, then fell through to the Vision label fallback; the `sunset` label group includes `sky` and `sun`, so every beach, skyline, landmark and mountain photo matched `sunset`. Fix: `case "sunset"` now returns the tag test directly (sunset/golden-hour time of day or warm mood), so only real sunset photos match; the prompt now returns the 8 sunsets. No other app code changed. |
+
+## 2026-12-26 - v1.0.6 sunset patch helper
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51900073268 | 05:00 | Fix v1.0.6 sunset matching (main, commit fbfa84d) | apply | The one-off helper workflow applied a base64+gzip patch with `git apply --whitespace=nowarn`, then committed MediaPics/Core/AlbumSelector.swift and docs/CI-FAILURES.md and pushed to main. `git apply` failed: `error: patch failed: docs/CI-FAILURES.md:537` / `patch does not apply`, exit code 1. The docs file had just been rewritten by the v1.0.5 pass (all dated CI files merged, now ~138 KB), so the patch hunk no longer matched. Nothing landed on main. How to fix: do not patch docs/CI-FAILURES.md from a helper workflow. Apply the Swift change from the agent's own checkout, append the CI row to the end of docs/CI-FAILURES.md, then push. Never generate a patch against a file that another pass is rewriting. |
+
+## 2026-12-26 - v1.0.7 apply helper push rejected
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51921446110 | 08:24 | Apply v1.0.7 code (temp) (main, commit d517808) | apply | The first temporary v1.0.7 apply helper applied the code patch and committed, then `git push origin HEAD:main` was rejected: the workflow's GITHUB_TOKEN does not have the `workflows` permission, and the patch included `.github/workflows/build-ipa.yml`. Nothing landed on main. How to fix: split the change. Let the helper commit only files outside `.github/workflows/` (code, tests, docs, Tools) and update `.github/workflows/build-ipa.yml` separately through an integration file update, which is allowed to change workflow files. |
+
+## 2026-12-26 - v1.0.7 unit tests named people assertion
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51921837584 | 08:28 | Build, test and release (main, commit f1c0b80) | Unit tests | Unit tests failed: 99 tests, 1 failure. `AlbumV107Tests.testNamedPersonPhotosRankFirstAndReasonUsesName` asserted that the unnamed face group was absent from a 3-photo "photos with Grandma" album, but the prompt ranks every real person above scenery, so the unnamed group can legitimately fill the third slot; it was never guessed by name and its reason line did not contain "Grandma". Fix: assert the unnamed group's reason line never contains "Grandma" instead of requiring it to be absent. The build job and unsigned IPA package passed; the in-progress UI matrix was cancelled by the next push. |
+
+## 2026-12-26 - v1.0.7 test fix helper empty patch
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51924482130 | 08:53 | Fix v1.0.7 test (temp) (main, commit 3d50c6e) | apply | The helper downloaded the base64+gzip patch and ran `git apply --whitespace=nowarn /tmp/fix.diff`, which failed with `error: No valid patches in input (allow with "--allow-empty")`, exit code 128. The patch was generated against the local checkout where `AlbumV107Tests.swift` is still an untracked new file, so `git diff -- path` produced an empty patch. Nothing landed on main; the temporary workflow file stayed until the retry deleted it. How to fix: apply the test change directly in the helper with a Python string replacement instead of a patch. |
+
+## 2026-12-26 - v1.0.7 CI runner lost communication in dark shard
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51924693782 (attempt 1) | 08:55 | Build, test and release (main, commit 0a975a8) | Deep UI test (dark) | The build, unit tests, agent-device and 11 of 12 Deep UI shards passed (tour, viewer, gate, prompts, albums, small, large, bigtext, empty, perm, tags); UI test report passed, and Publish v1.0.7 was skipped. The dark job stopped in `Boot the simulator and prepare the photo library` after 45 minutes; the only check annotation is the GitHub Actions infrastructure message "The hosted runner lost communication with the server. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or blocks its network access can cause this error." No app or test assertion failed. How to fix: re-run failed jobs on run 51924693782; no code change. Attempt 2 passed dark, regenerated the full 12-shard UI test report (536 screenshots, 0 issues), and Publish v1.0.7 succeeded. |
+
+## 2026-12-26 - v1.0.7 log helper skipped rows
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51946664502 | 12:18 | Log v1.0.7 CI rows (temp) (main, commit 7484ad1) | append | The helper finished green but committed only the removal of `.github/workflows/v107-log.yml`; the five rows did not reach docs/CI-FAILURES.md. Cause: the de-duplication marker took table row index 2 of each block, which is the header `| Run | ... |`, so the marker string was `Run`; that word already exists in the file, so every append was skipped. How to fix: use the unique `##` heading of each block as the marker and rerun the append helper. |
