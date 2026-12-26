@@ -1,17 +1,12 @@
 name: Build, test and release
-# Media Pics 1.0.4 (build 5): photo-album app, release v1.0.4 with MediaPics_v1.0.4.ipa
-
 on:
   push:
   workflow_dispatch:
-
 permissions:
   contents: write
-
 concurrency:
   group: build-ipa-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   test:
     name: Unit tests
@@ -60,9 +55,6 @@ jobs:
           status=0
           run_tests || status=$?
           if [ "$status" -eq 0 ]; then exit 0; fi
-          # A loaded runner can time out while booting the simulator before any test runs.
-          # When the log shows that, shut the simulator down, erase it, boot it again and
-          # run the unit tests one more time. A real test failure fails both attempts.
           if grep -qE "Timed out trying to boot simulator|Unable to boot|Failed to boot|The test runner failed to initialize" /tmp/xcodebuild-test.log; then
             echo "::notice title=Simulator boot timeout::Unit tests hit a simulator boot timeout; erasing the simulator and retrying once."
             xcrun simctl shutdown "$UDID" || true
@@ -87,9 +79,8 @@ jobs:
           path: /tmp/xcodebuild-test.log
           if-no-files-found: ignore
           retention-days: 14
-
   build:
-    name: Build MediaPics_v1.0.4.ipa
+    name: Build MediaPics_v1.0.5.ipa
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -116,7 +107,7 @@ jobs:
           xcodebuild -project MediaPics.xcodeproj -scheme MediaPics -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=1.0.4 CURRENT_PROJECT_VERSION=5 build 2>&1 | tee /tmp/xcodebuild.log
+            MARKETING_VERSION=1.0.5 CURRENT_PROJECT_VERSION=6 build 2>&1 | tee /tmp/xcodebuild.log
       - name: Report build errors
         if: failure()
         run: bash Tools/ci_errors.sh /tmp/xcodebuild.log Build
@@ -135,12 +126,12 @@ jobs:
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
           DISPLAY=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
-          test "$VERSION" = "1.0.4" && test "$BUILD" = "5" && test "$BUNDLE" = "com.tyty97299.reelmix" && test "$DISPLAY" = "Media Pics"
-          rm -rf Payload MediaPics_v1.0.4.ipa
+          test "$VERSION" = "1.0.5" && test "$BUILD" = "6" && test "$BUNDLE" = "com.tyty97299.reelmix" && test "$DISPLAY" = "Media Pics"
+          rm -rf Payload MediaPics_v1.0.5.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload MediaPics_v1.0.4.ipa
-          SIZE=$(stat -f%z MediaPics_v1.0.4.ipa)
+          ditto -c -k --sequesterRsrc --keepParent Payload MediaPics_v1.0.5.ipa
+          SIZE=$(stat -f%z MediaPics_v1.0.5.ipa)
           echo "IPA size in bytes: $SIZE"
           test "$SIZE" -gt 100000
           echo "ipa_bytes=$SIZE" >> "$GITHUB_OUTPUT"
@@ -148,7 +139,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MediaPics-unsigned-ipa
-          path: MediaPics_v1.0.4.ipa
+          path: MediaPics_v1.0.5.ipa
           if-no-files-found: error
           retention-days: 90
       - name: Upload the build log
@@ -160,7 +151,6 @@ jobs:
           path: /tmp/xcodebuild.log
           if-no-files-found: ignore
           retention-days: 14
-
   ui-test:
     name: Deep UI test (${{ matrix.shard }})
     runs-on: macos-26-intel
@@ -235,16 +225,6 @@ jobs:
           status=0
           run_shard || status=$?
           if [ "$status" -eq 0 ]; then exit 0; fi
-          # A loaded CI runner can stall the simulator: XCUITest then loses the app with
-          # "Timed out while evaluating UI query", "Failed to get matching snapshot" or
-          # "App event loop idle notification not received", or a screenshot request times out.
-          # A system permission alert that shows up minutes late (because the simulator was
-          # stalled) is dismissed with "Don't Allow" by XCUITest's default handler and also
-          # counts as a simulator stall. When the log shows one of these, shut the simulator
-          # down, erase it, prepare it again from scratch and run the whole shard again, up to
-          # three retries. Typing before the software keyboard shows on a stalled simulator fails
-          # with "Neither element nor any descendant has keyboard focus", so that counts too.
-          # A real app problem fails every attempt.
           for attempt in 1 2 3; do
             if [ "$status" -eq 0 ]; then break; fi
             if ! grep -qE "Timed out while evaluating UI query|Failed to get matching snapshot|Failed to resolve query|idle notification not received|Failed to determine hittability|Timed out waiting for app to idle|Timed out while requesting screenshot|Timed out while getting screenshot|Default interruption handler attempting to dismiss alert|Neither element nor any descendant has keyboard focus|Timed out while synthesizing event|Timed out trying to boot simulator|Failed to prepare device|Unable to boot device|IDELaunchReport|Exiting due to IDE disconnection|exited with code 74|Restarting after unexpected exit|main thread busy for|exceeded the maximum allowable time|exceeded timeout" "$LOG"; then
@@ -272,12 +252,36 @@ jobs:
         if: always()
         run: bash Tools/ci_ui_collect.sh "${{ steps.sim.outputs.udid }}" "${{ matrix.shard }}" "${{ steps.test.outcome }}"
       - name: Upload the UI evidence ${{ matrix.shard }}
+        id: upload_evidence
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ui-evidence-${{ matrix.shard }}
           path: ui-evidence/${{ matrix.shard }}
           if-no-files-found: warn
+          retention-days: 30
+      - name: Upload the UI evidence ${{ matrix.shard }} retry 1
+        id: upload_evidence_retry1
+        if: always() && steps.upload_evidence.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-evidence-${{ matrix.shard }}
+          path: ui-evidence/${{ matrix.shard }}
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 30
+      - name: Upload the UI evidence ${{ matrix.shard }} retry 2
+        id: upload_evidence_retry2
+        if: always() && steps.upload_evidence.outcome == 'failure' && steps.upload_evidence_retry1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-evidence-${{ matrix.shard }}
+          path: ui-evidence/${{ matrix.shard }}
+          if-no-files-found: warn
+          overwrite: true
           retention-days: 30
       - name: Upload the UI logs
         if: always()
@@ -290,7 +294,6 @@ jobs:
             /tmp/xcodebuild-ui-${{ matrix.shard }}.log
           if-no-files-found: ignore
           retention-days: 14
-
   ui-agent:
     name: agent-device drive
     runs-on: macos-26-intel
@@ -359,7 +362,6 @@ jobs:
             ui-evidence/agent/agent.log
           if-no-files-found: ignore
           retention-days: 14
-
   ui-report:
     name: UI test report
     runs-on: ubuntu-latest
@@ -403,9 +405,8 @@ jobs:
             contact-sheets/
           if-no-files-found: error
           retention-days: 90
-
   release:
-    name: Publish v1.0.4
+    name: Publish v1.0.5
     runs-on: ubuntu-latest
     needs: [test, build, ui-test, ui-report]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -433,41 +434,21 @@ jobs:
           path: dist/evidence
       - name: Assemble and check the release files
         run: bash Tools/ci_release_assemble.sh
-      - name: Attach the IPA, screenshots and report to the v1.0.4 release
+      - name: Attach the IPA, screenshots and report to the v1.0.5 release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.4' }}
-          name: Media Pics 1.0.4 (unsigned)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.5' }}
+          name: Media Pics 1.0.5 (unsigned)
           body: |
-            Unsigned Media Pics 1.0.4 build, made by GitHub Actions on a macOS runner.
-
-            Media Pics is a photos-only app. Type a prompt, and it builds a real photo album from your own photos.
-            - Photo-only index: every photo is tagged on this iPhone with Vision (subject, people, place, date, time of day, season, weather look, colours, mood, sharpness, exposure, orientation, duplicate fingerprint). Videos and screen recordings are skipped.
-            - Indexing gate: the AI album button stays disabled until every photo is tagged. The app shows "1,204 of 3,500 photos tagged" and the time left from the measured tagging speed. The gate is enforced in the album builder too, not only in the UI. The gate count follows the current photo list and the photo modification date: a changed or new photo keeps the gate closed until it is tagged again. Tagging resumes by itself after a restart or a memory warning.
-            - Indexing speed: the index saves in small batches (up to 20 photos or 2 seconds), and photos decode at 2048 px for Vision instead of the full size.
-            - Real photos only (1.0.2): a saved graphic is never tagged as a place. An image with no camera metadata that looks synthetic (PNG, big flat colour areas, illustration, logo, wallpaper, cartoon or game art, meme or screenshot-like) is dropped from albums. A landscape, city, beach or travel match needs real camera evidence, so Vision calling a logo "city" no longer makes it travel. The album holds only photos that pass the filters, and the header count, the photo list and the fallback line always state the same number. Real 2026 camera photos match a places prompt with a known place, coordinates only, or no place at all. Outdoor sunset, water, beach, skyline, landmark and city photos rank high; portraits, people and baby photos rank lower.
-            - Prompt parsing: the app reads the count or count range, dates, places, people, subjects and mood from your words. Month and season words no longer become place names. Any selfie word means selfies. Several subject words ("beach and food") match any of those scenes. It picks exactly that many real photos with on-device rules plus Apple Intelligence when it is available, never pads the album with photos that do not match, and gives the closest matching set with a one-line reason when there are not enough matches. The same prompt and the same library always give the same album.
-            - Album controls next to the prompt box: QUANTITY (30, 40, 50 photos, or 30-50) and ORIENTATION (any, portrait, landscape, square). Tap them or type them. The picks follow each photo's stored orientation and the count. Chips wrap to a new line so no chip is cut off.
-            - Liquid Glass polish: the full-screen viewer uses a black backdrop, and the albums gallery and Settings leave room for the floating tab bar.
-            - Album name, cover photo and story order are chosen for you. Albums are live views over the index: rename, delete and remix with a new prompt; photos are never copied.
-            - Screens: albums gallery, album grid, full-screen viewer, rename, delete and remix. Every screen uses Apple's Liquid Glass style.
-            - Version 1.0.4, build 5. Bundle identifier stays com.tyty97299.reelmix, so this build replaces ReelMix on your iPhone. Requires iOS 18.0 or later.
-            - Better picks (1.0.3): every candidate photo is scored for sharpness, exposure, faces with eyes open, no motion blur and no heavy text overlay. Burst and near-identical shots collapse into one, keeping the best. Albums are ordered by date and place by default, grouped by day and place, with the highest scoring photo as the cover. Place names are read from the photo GPS on the device (Apple reverse geocoding plus the offline gazetteer), so a typed place matches even when no Vision label says it. Tags are cached on the device so a second launch does not tag the library again, and the progress line and time left stay correct after reopening.
-            - Whole album editing (1.0.4): inside an album, tap Edit to remove a photo, tap the star to change the cover and drag photos to reorder the story. Tap Add photos to pick any photo from your library. A removed photo is stored as a per-album exclusion, so it stays out across app launches and remixes. A hand-added photo is pinned, so it always stays even if it does not score high on its own. Albums stay live views (photo IDs only), never copies.
-            - Why this photo (1.0.4): every photo in the album view shows one short line from the tags that picked it, for example "beach, August, 2026". No line shows when no tag applies.
-            - Wider selection quality (1.0.4): blurry shots, very dark shots, heavy screen or document looks and near-duplicates of a better shot rank below good photos of the same subject. A real photo of a requested subject is never dropped for a screenshot of that subject. Every v1.0.2 and v1.0.3 rule stays in place.
-            - Large library speed and resume (1.0.4): the first full tag pass on 5,000+ photos runs off the main thread, keeps the real progress line and measured time left, yields between photos, and resumes from the saved photos after the app is killed mid-pass. A unit test drives a mocked 5,000-photo library through the real scan loop and gate to done.
-
-            This release comes with the deep UI test evidence: UI-TEST-REPORT.md, the
-            contact sheets, the hero screenshots and UI-Test-Evidence.zip. The
-            review notes are at the top of UI-TEST-REPORT.md.
-
-            Install with Sideloadly or AltStore using your own Apple ID. The app is not
-            signed by Apple, so it cannot go on the App Store, and it must be re-signed
-            every 7 days with a free Apple ID. Apple Intelligence features need iOS 26,
-            Apple Intelligence turned on, and an iPhone 15 Pro or later.
+            Unsigned Media Pics 1.0.5 (build 6), made by GitHub Actions on a macOS runner. Bundle id com.tyty97299.reelmix; replaces ReelMix. Requires iOS 18.0 or later.
+            - Undo and Restore removed (1.0.5): one Undo reverses the last album edit (remove, add by hand, cover, reorder); Restore removed brings back removed photos. Edits and Undo history survive relaunch, remix with a new prompt and a fresh tag pass.
+            - Better why-this-photo line (1.0.5): one short human sentence names the real reason a photo is in the album and in this position, for example "Sunset over the water, 2026, and it is the sharpest of the three near-identical shots". No line when no honest reason.
+            - Faster tag pass (1.0.5): bounded concurrency (up to four photos in flight), real progress and time left, resume after a kill, mocked 5,000-photo budget test inside 10 minutes of simulated work.
+            - CI stability (1.0.5): UI evidence upload retries on artifact-service timeouts; the viewer test waits for the grid, finds tiles by accessibility identifier and closes the viewer with the Close button.
+            - Earlier features stay: photo-only Vision tagging, indexing gate, real photos only, quality picks, date and place order, live album editing, Liquid Glass UI, 12 UI shards, contact sheets and UI test report.
+            This release includes MediaPics_v1.0.5.ipa, hero screenshots, contact sheets, UI-TEST-REPORT.md, UI-TEST-SUMMARY.json and UI-Test-Evidence.zip. Install with Sideloadly or AltStore using your own Apple ID; re-sign every 7 days.
           files: |
-            dist/MediaPics_v1.0.4.ipa
+            dist/MediaPics_v1.0.5.ipa
             dist/screenshots/*.png
             dist/UI-TEST-REPORT.md
             dist/UI-TEST-SUMMARY.json
