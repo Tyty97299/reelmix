@@ -477,7 +477,7 @@ struct AlbumGridView: View {
             Button {
                 model.restoreRemovedPhotos(albumID: albumID)
             } label: {
-                Label("Restore removed (\(removed))", systemImage: "arrow.uturn.forward")
+                Label(removed > 0 ? "Restore removed (\(removed))" : "Restore removed", systemImage: "arrow.uturn.forward")
                     .font(Theme.TypeScale.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
