@@ -80,7 +80,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
   build:
-    name: Build MediaPics_v1.0.5.ipa
+    name: Build MediaPics_v1.0.6.ipa
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -107,7 +107,7 @@ jobs:
           xcodebuild -project MediaPics.xcodeproj -scheme MediaPics -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=1.0.5 CURRENT_PROJECT_VERSION=6 build 2>&1 | tee /tmp/xcodebuild.log
+            MARKETING_VERSION=1.0.6 CURRENT_PROJECT_VERSION=7 build 2>&1 | tee /tmp/xcodebuild.log
       - name: Report build errors
         if: failure()
         run: bash Tools/ci_errors.sh /tmp/xcodebuild.log Build
@@ -126,12 +126,12 @@ jobs:
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
           DISPLAY=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
-          test "$VERSION" = "1.0.5" && test "$BUILD" = "6" && test "$BUNDLE" = "com.tyty97299.reelmix" && test "$DISPLAY" = "Media Pics"
-          rm -rf Payload MediaPics_v1.0.5.ipa
+          test "$VERSION" = "1.0.6" && test "$BUILD" = "7" && test "$BUNDLE" = "com.tyty97299.reelmix" && test "$DISPLAY" = "Media Pics"
+          rm -rf Payload MediaPics_v1.0.6.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload MediaPics_v1.0.5.ipa
-          SIZE=$(stat -f%z MediaPics_v1.0.5.ipa)
+          ditto -c -k --sequesterRsrc --keepParent Payload MediaPics_v1.0.6.ipa
+          SIZE=$(stat -f%z MediaPics_v1.0.6.ipa)
           echo "IPA size in bytes: $SIZE"
           test "$SIZE" -gt 100000
           echo "ipa_bytes=$SIZE" >> "$GITHUB_OUTPUT"
@@ -139,7 +139,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MediaPics-unsigned-ipa
-          path: MediaPics_v1.0.5.ipa
+          path: MediaPics_v1.0.6.ipa
           if-no-files-found: error
           retention-days: 90
       - name: Upload the build log
@@ -365,7 +365,7 @@ jobs:
   ui-report:
     name: UI test report
     runs-on: ubuntu-latest
-    needs: [ui-test]
+    needs: [ui-test, test]
     if: always()
     steps:
       - uses: actions/checkout@v4
@@ -379,6 +379,12 @@ jobs:
         with:
           pattern: ui-evidence-*
           path: all
+      - name: Download the unit test log for the selection audit and speed measurements
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: xcodebuild-test-log
+          path: test-log
       - name: Build the report and contact sheets
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -392,7 +398,9 @@ jobs:
             echo "docs present"
           fi
           if [ -f docs/UI-TEST-REVIEW.md ]; then REVIEW="docs/UI-TEST-REVIEW.md"; fi
-          python3 Tools/ui_evidence.py report --root all --out UI-TEST-REPORT.md --sheets contact-sheets --review "$REVIEW"
+          TEST_LOG=""
+          if [ -f test-log/xcodebuild-test.log ]; then TEST_LOG="test-log/xcodebuild-test.log"; fi
+          python3 Tools/ui_evidence.py report --root all --out UI-TEST-REPORT.md --sheets contact-sheets --review "$REVIEW" --test-log "$TEST_LOG"
           echo "Contact sheets: $(ls contact-sheets | wc -l | tr -d ' ')"
           sed -n '1,45p' UI-TEST-REPORT.md
       - name: Upload the UI test report
@@ -406,7 +414,7 @@ jobs:
           if-no-files-found: error
           retention-days: 90
   release:
-    name: Publish v1.0.5
+    name: Publish v1.0.6
     runs-on: ubuntu-latest
     needs: [test, build, ui-test, ui-report]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -434,21 +442,21 @@ jobs:
           path: dist/evidence
       - name: Assemble and check the release files
         run: bash Tools/ci_release_assemble.sh
-      - name: Attach the IPA, screenshots and report to the v1.0.5 release
+      - name: Attach the IPA, screenshots and report to the v1.0.6 release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.5' }}
-          name: Media Pics 1.0.5 (unsigned)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.6' }}
+          name: Media Pics 1.0.6 (unsigned)
           body: |
-            Unsigned Media Pics 1.0.5 (build 6), made by GitHub Actions on a macOS runner. Bundle id com.tyty97299.reelmix; replaces ReelMix. Requires iOS 18.0 or later.
-            - Undo and Restore removed (1.0.5): one Undo reverses the last album edit (remove, add by hand, cover, reorder); Restore removed brings back removed photos. Edits and Undo history survive relaunch, remix with a new prompt and a fresh tag pass.
-            - Better why-this-photo line (1.0.5): one short human sentence names the real reason a photo is in the album and in this position, for example "Sunset over the water, 2026, and it is the sharpest of the three near-identical shots". No line when no honest reason.
-            - Faster tag pass (1.0.5): bounded concurrency (up to four photos in flight), real progress and time left, resume after a kill, mocked 5,000-photo budget test inside 10 minutes of simulated work.
-            - CI stability (1.0.5): UI evidence upload retries on artifact-service timeouts; the viewer test waits for the grid, finds tiles by accessibility identifier and closes the viewer with the Close button.
-            - Earlier features stay: photo-only Vision tagging, indexing gate, real photos only, quality picks, date and place order, live album editing, Liquid Glass UI, 12 UI shards, contact sheets and UI test report.
-            This release includes MediaPics_v1.0.5.ipa, hero screenshots, contact sheets, UI-TEST-REPORT.md, UI-TEST-SUMMARY.json and UI-Test-Evidence.zip. Install with Sideloadly or AltStore using your own Apple ID; re-sign every 7 days.
+            Unsigned Media Pics 1.0.6 (build 7), made by GitHub Actions on a macOS runner. Bundle id com.tyty97299.reelmix; replaces ReelMix. Requires iOS 18.0 or later.
+            - Selection audit (1.0.6): a fixed library of 64 image fixtures (52 real camera travel photos and 12 saved graphics: app icon, bull mascot logo, scooter illustration, night wallpaper, abstract art, meme and settings screenshot) runs five fixed prompts in unit tests. Every result has zero graphics and at least 80% real camera photos that fit the prompt, and the count line always equals the photos shown. The result table is in UI-TEST-REPORT.md.
+            - People and faces (1.0.6): recurring faces are grouped on device from face feature prints, so photos of the same person share the same person id (Person 1, Person 2...). Prompts about me, my family, my friends or a named person rank real photos of people above empty scenery and never pick a graphic of a person. The exclude faces filter is unchanged.
+            - Wider place names (1.0.6): reverse geocoding now stores city, area, region and country, and the place filter matches all four on device. "beach in Boca Raton", "photos from Florida" and "my trip to New York" all match.
+            - Speed (1.0.6): a 50-photo album opens from cache in under 1 second with no re-tagging (signpost check), and a 5,000-photo library scrolls inside a 16 ms frame budget. Measured times are in UI-TEST-REPORT.md. Bounded tag concurrency and resume after a kill stay.
+            - Earlier features stay: photo-only Vision tagging, indexing gate, real photos only, quality picks, date and place order, live album editing, Undo and Restore removed, human photo captions, Liquid Glass UI, 12 UI shards, contact sheets and UI test report.
+            This release includes MediaPics_v1.0.6.ipa, hero screenshots, contact sheets, UI-TEST-REPORT.md, UI-TEST-SUMMARY.json and UI-Test-Evidence.zip. Install with Sideloadly or AltStore using your own Apple ID; re-sign every 7 days.
           files: |
-            dist/MediaPics_v1.0.5.ipa
+            dist/MediaPics_v1.0.6.ipa
             dist/screenshots/*.png
             dist/UI-TEST-REPORT.md
             dist/UI-TEST-SUMMARY.json
