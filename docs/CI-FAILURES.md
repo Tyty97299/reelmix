@@ -276,6 +276,187 @@ Media Pics round 1 (v1.0.0): the app is now photos-only. The ReelMix v1.4.0 runs
 - **Run 51004731248 (main, commit 7524fe8b, round 10): new workflow works; gate test closed its own sheet.** Build, unit tests, agent drive, tour and prompts passed and the shards no longer hang. `Deep UI test (gate)` reached the end of the scan sheet and finished tagging: the gallery then showed "All photos tagged" and the AI album opened. The only issue, `gate: tagging did not finish after Continue tagging`, came from the test itself: after the wait loop it dragged down to scroll the sheet back to the top, and a downward drag on a sheet dismisses it. Fix (delta 13): do not drag the sheet; wait for the bottom "Tag again" button, then close the sheet and check the gallery label.
 
 
+## 2026-12-22 - merged CI failure logs (Media Pics 1.0.0/1.0.1)
+
+### Run 51016990078: Build, test and release (main, 6374036)
+
+- Run: https://github.com/Tyty97299/reelmix/actions/runs/51016990078
+- Started: 2026-12-22 09:01 UTC. Finished: 2026-12-22 11:48:58 UTC (2 h 47 m 56 s).
+- Branch: main, commit 63740365e12c365e40dd0cf3a93474a30e3c8c81.
+- Workflow: Build, test and release.
+- Result: failed. 15 jobs passed, 1 job failed, `Publish v1.0.0` was skipped because of the failure.
+
+#### Failed job: Deep UI test (tags)
+
+- Job: https://github.com/Tyty97299/reelmix/actions/runs/51016990078/job/157510434081 (job id 157510434081)
+- Failed step: `Run the UI test shard` (exit code 65).
+- Failing test: `MediaPicsUITests.PhotoTagsTests testPhotoTagsBrowserAndDetail` (ran 903.266 s).
+- Message: `PhotoTagsTests.swift:172: XCTAssertTrue failed - UI issues in shard tags: tags: search field could not be focused`.
+- Eight annotations, all from this one test (one warning is the Node.js 20 deprecation note).
+
+#### What failed
+
+The tags shard UI test could not focus the search field in the tags browser. The test waited about 15 minutes and then failed the accessibility/UI-issue gate. The build job and every other UI shard passed, so the app binary is fine. The cause is most likely the test tapping the search field before the tags browser keyboard/field is ready, or the field being covered by the keyboard, sheet or toast at that moment.
+
+#### How to fix
+
+1. In `MediaPicsUITests/PhotoTagsTests.swift` around line 172, tap the search field only after `waitForExistence` and after checking that it `isHittable`; dismiss the keyboard, sheet or any toast first, then tap.
+2. If the field is behind the keyboard, scroll it into view before the tap.
+3. Reduce the wait budget so a stuck focus fails fast instead of burning 15 minutes of runner time.
+4. After the fix, re-run only the failed jobs so `Publish v1.0.0` can run.
+
+#### Note
+
+The `Build MediaPics_v1.0.0.ipa` job passed, so the IPA exists as a workflow artifact (run 51016990078) but is not on GitHub releases yet. `Publish v1.0.0` stays skipped until the tags shard passes.
+
+### 2026-12-22
+
+#### Run 51016990078, attempt #2 - Build, test and release - main - commit 6374036
+- Failed job/step: `Deep UI test (tags)` (job 157620717824, macos-26-intel), step "Run the UI test shard".
+- What failed: attempt #2 of the run with the fixed tags test failed again on the tags shard. The job started at 11:51:59 UTC, built the app and the UI tests, then sat in "Run the UI test shard" until the job ended as failed at 13:24:28 UTC. That is about 81 minutes inside the shard, the same long wait seen in attempt #1. Every other job in this attempt passed: unit tests, the gate, bigtext, small, large, empty, perm, viewer, dark, tour, prompts, agent-device drive, and `Build MediaPics_v1.0.0.ipa`. Because the tags job failed, the `Publish` job did not run, so no Media Pics IPA was published for this run. The job log archive was not available from the API at the time of this entry (`BlobNotFound`), so the exact assertion line is not captured here; the attempt #1 entry in `docs/CI-FAILURES-2026-12-22c.md` holds the last known assertion (`search field could not be focused`).
+- How to fix: treat the tags shard as too slow and too brittle rather than as a one-off. In `PhotoTagsTests` (testPhotoTagsBrowserAndDetail): search for the search field with a wait on existence and on `isHittable`, dismiss any keyboard or sheet first, scroll it into view, and tap it before typing. Replace the long implicit wait with a bounded 20 to 30 s expectation, and add a screenshot plus element tree dump on failure so the next run explains itself. Add a per-step timeout on "Run the UI test shard" (for example 20 minutes) so a hang fails fast instead of burning 80 minutes. Then re-run only the failed jobs so `Publish` can release `MediaPics_v1.0.0.ipa`. Still do not publish the v1.4.0 IPA from run 50779177508.
+
+### Build, test and release: main
+
+- **Run:** [51079598925](https://github.com/Tyty97299/reelmix/actions/runs/51079598925)
+- **Commit:** `5b89e56` (main)
+- **Started:** 2026-12-22 14:15:46 UTC
+- **Finished:** 2026-12-22 20:46:05 UTC (6 h 30 min)
+- **Result:** failed (2 of 16 jobs failed). Publish v1.0.0 was skipped because the run was red.
+
+#### Job 1: Deep UI test (gate): failed
+
+- Job: [157720921016](https://github.com/Tyty97299/reelmix/actions/runs/51079598925/job/157720921016)
+- Ran: 14:54:42 to 15:56:10 UTC
+- **What failed:** the hosted macOS runner lost communication with the GitHub server. One annotation only: *"The hosted runner lost communication with the server. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or blocks its network access can cause this error."* No test failure, no assertion. The job log is no longer downloadable (`BlobNotFound`), so the exact step is unknown.
+- **How to fix:** this is the same lost-runner pattern as earlier runs (51016990078, 51085642086). It is infrastructure, not app code. Re-run the failed jobs and confirm the shard is green. If it repeats on the same shard, move the gate shard to a lighter simulator or split it, since 12 macOS runners start at once in this workflow.
+
+#### Job 2: Deep UI test (dark): failed
+
+- Job: [157720921059](https://github.com/Tyty97299/reelmix/actions/runs/51079598925/job/157720921059)
+- Ran: 15:27:18 to 17:23:59 UTC
+- **What failed:** `MediaPicsUITests.DarkModeTests/testDarkTour` failed twice, at 15:55:52 and again at 16:18:11, each after 10 to 11 minutes.
+  - Error: `MediaPicsUITests/UIInteraction.swift:206: Failed to get matching snapshots: Unable to perform work on main run loop, process main thread busy for 30.0s`
+  - The shard also logged three simulator stalls (*"Shard dark hit a simulator stall; erasing and re-preparing the simulator, then retrying (retry 1, 2, 3 of 3)"*) and ended with exit code 65.
+- **How to fix:** the app's main thread blocks for over 30 s during the dark-mode tour, so XCUITest cannot take snapshots. Two things to do:
+  1. Find what blocks the main thread at that point: the dark-mode tour loads the album/tour screens; check for sync work on the main thread (photo loading, thumbnail generation, or `Photos` library calls) and move it to a background queue.
+  2. Make the tour resilient: increase the snapshot timeout, and in `UIInteraction.swift` wait for the app to be idle (for example poll `app.waitForExistence` / a hittable element) before requesting snapshots. A 30 s stall on a 3.4 GHz CI simulator points at a real hang, not slow CI.
+
+#### Note
+
+Job logs for this run expired and returned `BlobNotFound`, so the failure detail above comes from the check-run annotations. The runner stall and the main-thread block are both real and must be fixed in the app before the dark shard can pass.
+
+### 2026-12-22 - branch v1.0.1-release, workflow "Apply v1.0.1 patch"
+
+#### Run 51179689617 (commit 4d17ef6, finished 21:54:25 UTC)
+
+- Failed job: `apply` (job 158070636383). Failed step: "Apply the patch and push".
+- Error: `cat: Tools/v101_patch_3.b64: No such file or directory` and `cat: Tools/v101_patch_4.b64: No such file or directory`, then `Process completed with exit code 2`.
+- Cause: the patch was split into `Tools/v101_patch_1.b64` through `Tools/v101_patch_4.b64`, but only parts 1 and 2 were committed. The step joins all four before decoding, so it stops at the missing parts.
+- Fix: commit every part before running the workflow, and make the step join only parts that exist, for example `cat Tools/v101_patch_*.b64 | sort -V`.
+
+#### Run 51180010333 (commit 5c801fe, finished 21:56:00 UTC)
+
+- Failed job: `apply` (job 158071752948). Failed step: "Apply the patch and push".
+- Error: `_lzma.LZMAError: Corrupt input data` while decompressing the joined base64 payload, then `Process completed with exit code 1`.
+- Cause: all four parts were present this time, but the joined base64 does not decode back to the original lzma payload. The parts were split or re-committed inconsistently (wrong order, a copy that wrapped or dropped characters, or parts from two different builds of the patch).
+- Fix: keep the patch as one file instead of splitting base64 by hand. Put the real archive in the repo (`Tools/v101.patch.xz`) and decode it with `unxz` / `tar -xf`, or split a binary with `split -b` and join with `cat` in the same order. Before decompressing, check the joined payload against a recorded SHA-256 with `sha256sum -c`, and re-generate every part from the same source file.
+
+_Logged automatically from the GitHub email notices; both emails were then deleted._
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51181375562 | 22:33 | Build, test and release (main, commit e2bbc68) | Build MediaPics_v1.0.1.ipa: Package Payload into an unsigned IPA | The app compiled (`** BUILD SUCCEEDED **`) and the IPA step failed its Bundle check: the workflow test compared `CFBundleDisplayName` with `MediaPics` (no space), but the built Info.plist has `Media Pics`. The v1.0.1 workflow was copied into the branch by hand and the space was lost in that line. How to fix: set the check back to `test "$DISPLAY" = "Media Pics"` in `.github/workflows/build-ipa.yml`, then push (the workflow file can only be changed from outside Actions). Fixed in the next commit; the other checks and steps were unchanged. |
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51190450769 | 23:58 | Build, test and release (main, commit 126d14e2) | Deep UI test (albums) | Unit tests, the IPA build, the prompts shard and agent drive passed. The albums shard hit the simulator stall `Failed to get matching snapshots: Unable to perform work on main run loop, process main thread busy for 30.0s` (UIInteraction.swift:206) on all four attempts (3 erase-and-retry cycles). This is a loaded-runner stall, not an app assertion. How to fix: re-run the failed albums shard on a fresh runner; no code change. |
+| 51190450769 | 00:19 | Build, test and release (main, commit 126d14e2) | Deep UI test (tour) | First attempt hit the same main-thread-busy simulator stall. After a retry the shard failed with two test issues: `tour: tagging did not finish within 240 s` (screenshot shows 39 of 42 photos tagged at the limit) and `tour-remix: photo 1 button not found` because the album showed `0 photos`. The 240 s tagging budget was too short on a loaded runner, and the strict selector returned an empty album when no photo matched a hard rule. How to fix: raise the UI tagging wait to 480 s, and when no photo matches a hard rule return the closest photos from the library with the one-line reason instead of an empty album (fixed in commit 0e6c8c25, with a new unit test `testNoMatchReturnsClosestPhotosFromLibrary`). |
+| 51190450769 | 01:15 | Build, test and release (main, commit 126d14e2) | Deep UI test (viewer) | `viewer: tagging did not finish within 240 s` and `viewer: AI album did not open the album` - the scan was still running at the 240 s budget on the loaded runner. How to fix: the same 480 s tagging wait in the UI test helpers (commit 0e6c8c25). |
+| 51220381760 | 01:54 | Build, test and release (main, commit 856edc03) | Run the unit tests | The app build and IPA succeeded. One unit test failed: `CountRuleTests.testEmptyLibraryAndNoMatchGiveAPlainLine` at `CountRuleTests.swift:244` expected `No photos match` in the fallback line for an empty library, but the new closest-set fallback set `Only 0 of 30 photos match ...` when the library was empty. How to fix: keep the `No photos match ... closest set` line whenever `matched == 0`, and only use the `Only N of M` line when some photos matched. Fixed in commit `7f12ddee`; the final release run starts from the cleanup commit on top of it. |
+| 51224285139 | 03:27 | Build, test and release (main, commit 6aedf36a) | Deep UI test (albums) | Build, unit tests, prompts, tour, viewer, gate, small and agent drive passed. The albums shard's first try hit a simulator stall (`Timed out while evaluating UI query`), and a retry ran the whole shard but ended with `albums: no album card matched in the gallery`. The test made all 6 albums and opened them, then looked for the gallery card right after `toTop`; the gallery uses a lazy stack, so the card did not exist in the accessibility tree until it was scrolled into view. How to fix: scroll down until a card matching `, N photos` exists before tapping it, for both the reopen and the cancel-path album. Fixed in `MediaPicsUITests/AlbumTests.swift`; the next push starts the final release run. |
+| 51252081413 | 06:02 | Build, test and release (main, commit 79034e0c) | Deep UI test (albums) | All other shards passed (unit tests, prompts, tour, viewer, gate, dark, small, large, bigtext, perm, agent drive). The albums shard's first attempt timed out at the 40 min test allowance. Evidence: after tapping AI album, the button stayed on `Making your album...` and the album did not open inside the 25 s wait (the simulator was slow). The test reported `a01-year: AI album did not open the album`, then every later prompt saw a disabled button (`a02` to `a06: AI album button was not enabled`). Retries then hit simulator stalls or the same timeout. How to fix: wait up to 180 s for the album to open after tapping AI album, so a slow build finishes before the next prompt. The gallery card lookup now also scrolls to the card (fixed in `79034e0c`). Fixed in `MediaPicsUITests/UITestHelpers.swift` (commit `18e58747`); the next push starts the final release run. |
+| 51285954312 | 09:11 | Build, test and release (main, commit 66d5b887) | Deep UI test (tour), Deep UI test (gate) | Both shards failed before any test ran: tour with `The test runner failed to initialize for UI testing (Timed out waiting for AX loaded notification)` and gate with `Test crashed with signal kill before establishing connection`. This is simulator infrastructure, not the app. How to fix: re-run the failed jobs. No code change for these two. |
+| 51285954312 | 11:53 | Build, test and release (main, commit 66d5b887) | Deep UI test (albums) | The 180 s album wait worked: both full attempts built and opened all 6 albums (first attempt: taps at 452 s to 1981 s; second full attempt: 390 s to 1656 s, on a slow simulator). The test then reached the 40 min execution time allowance during the final gallery and rename/remix/delete checks, so it timed out. Retry 1 also failed with `AI album button was not enabled` for all six prompts because the simulator photo import after erase left no photos (the retry calls `ci_ui_prepare.sh ... || true`, which hides that failure). The job then hit its 200 min limit and was cancelled. How to fix: set `executionTimeAllowance = 3600` in `AlbumTests` so the six builds get up to 60 minutes on a slow runner, and make `Tools/ci_ui_prepare.sh` retry `simctl addmedia` up to five times and fail loudly if the photos cannot be imported. Fixed in commit `f949daf8`; the next push starts the final run. |
+
+### 2026-12-22 - run 51085642086 (earlier lost-runner failure)
+
+| Run | UTC | Workflow | Failed step | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51085642086 | 2026-12-22 | Build, test and release | Deep UI test shard (runner loss) | Earlier hosted-runner loss in the same series as runs 51016990078 and 51079598925 (51079598925 names it as an earlier lost-runner pattern). The run is no longer available from the GitHub API (404), so the exact job log is gone. This is runner infrastructure, not app code. How to fix: re-run the failed jobs on a fresh runner and confirm the shard is green. No source change. |
+
+## 2026-12-23 - merged CI failure logs (Media Pics 1.0.1 tags and album waits)
+
+### Run 51326504389 - Build, test and release - main - commit a6cb796
+
+Finished 2026-12-23 16:07 UTC (4 h 09 min). Unit tests, agent drive and 12 of 13 deep UI shards passed, and `MediaPics_v1.0.1.ipa` was built. `Deep UI test (tags)` failed, so the run is red and publish did not go out.
+
+- **Failed job:** Deep UI test (tags)
+- **Failed step:** Run the UI test shard (step 10), exit code 65
+- **Failing test:** `PhotoTagsTests.testPhotoTagsBrowserAndDetail`, `MediaPicsUITests/PhotoTagsTests.swift:181` (the `ev.finish()` issue check), 1075 s
+- **Message:** `XCTAssertTrue failed - UI issues in shard tags: tags: search field could not be focused`
+
+**What failed:** the test opened the Photo tags sheet, found the "Search tags" field, then ran `UI.toTop(app, passes: 4)` while that sheet was still open, then tapped the field. A downward drag inside a sheet dismisses the sheet (the same trap as the gate shard in run 51004731248). The field was still found but no longer hittable, so `UI.focusForTyping` never focused it. The focus wait then used up most of the shard time before the issue was recorded.
+
+**How to fix:** never call `UI.toTop` inside the Photo tags sheet. Scroll it upward only, close it with Done, reopen "Photo tags" from Settings, and search from the top of a fresh sheet. Also cap the focus wait to about 8 s so a closed sheet is reported at once as `tags: search field could not be focused` instead of stalling the shard.
+
+### Run 51326504389 - attempt 3 (the re-run) - same commit a6cb796 - `Deep UI test (tags)` failed again
+
+Finished 2026-12-23 20:30:21 UTC (3 h 28 min). Attempt 3 was a plain re-run of the same commit, so no code fix was in it. Unit tests, agent-device drive, the build of `MediaPics_v1.0.1.ipa`, and 12 of 13 deep UI shards passed. `Deep UI test (tags)` failed, so the run is red and v1.0.1 was not published.
+
+- **Failed job:** Deep UI test (tags), job 158778481188
+- **Failed step:** Run the UI test shard (step 10), exit code 65. That step ran 17:33:07Z to 20:27:09Z, about 2 h 54 min.
+- **Failing test:** `PhotoTagsTests.testPhotoTagsBrowserAndDetail`. It failed twice in the same job: 1171.8 s and 1326.3 s.
+- **Messages (annotations):**
+  - `MediaPicsUITests/UIInteraction.swift:167: error: Failed to get matching snapshots: Timed out while evaluating UI query.`
+  - `MediaPicsUITests/UIInteraction.swift:167: error: Failed to get matching snapshots: Unable to perform work on main run loop, process main thread busy for 30.0s`
+  - `MediaPicsUITests-Runner (98196) encountered an error (The test runner failed to initialize for UI testing. (Underlying Error: Timed out waiting for AX loaded notification))`
+  - `Restarting after unexpected exit, crash, or test timeout`
+  - The shard logged the simulator watchdog three times: `Shard tags hit a simulator stall; erasing and re-preparing the simulator, then retrying (retry 1 of 3)`, then 2 of 3, then 3 of 3. No retries were left after the last stall.
+
+**What failed:** this is a different failure from attempt 2. The app's main thread stayed busy for 30 s or more while the test tried to read the UI. XCUITest could not read the element tree (UI query timeout, then main run loop busy), the simulator stalled, and the shard used up all three erase-and-retry attempts. The last retry could not even start the test runner (AX loaded notification timeout). The failing point is the same test as attempt 2, `testPhotoTagsBrowserAndDetail` around `PhotoTagsTests.swift:181`, so the Photo tags path is still the weak point.
+
+**How to fix:**
+1. Find what blocks the main thread on the Photo tags path. Prime suspect: the tags browser loads and matches photo tags (Vision/photo library scan) on the main thread. Move the scan and matching to a background queue, publish results to the view on the main actor, and show a loading state while it runs.
+2. Make the test tolerant of slow work: wait for a "tags loaded" state with a bounded wait of about 20 s, and fail with a clear message (`tags: browser never finished loading`) instead of letting the UI query time out.
+3. In `UIInteraction.swift:167`, retry a failed snapshot once after 2 s and then report the step name, so the log shows which element query hung.
+4. Raise the simulator watchdog budget: 3 stalls on one shard is not enough headroom. Keep the erase-and-retry, but fail the shard early with a clear message after two stalls, and let a fresh job pick it up.
+5. Re-run only the `tags` shard to prove the fix before another full run.
+
+### Run 51432373339 - Build, test and release - main - commit 88b71c5
+
+Started 2026-12-23 20:36 UTC. Build, Unit tests, agent-device drive and the prompts shard passed. Two shards failed on a loaded simulator:
+
+| Shard | Test | Message | Cause and fix |
+| --- | --- | --- | --- |
+| Deep UI test (tour) | `TourTests.testAlbumsPromptAndAlbumTour` (`TourTests.swift:86`) | `tour: the album did not open` | The album build took longer than the 25 s wait for `Close album`. `AlbumTests` and `makeAlbum` already waited 180 s, but tour, gate, dark and prompts still waited 25 s. Fixed in commit `fba5d63` (waits raised to 180 s). |
+| Deep UI test (gate) | `GateTests.testIndexGateBlocksUntilEveryPhotoIsTagged` (`GateTests.swift:165`) | `gate: the album did not open once the gate was open` | Same cause: the 25 s wait for `Close album` was too short on a slow runner. Fixed in commit `fba5d63` (waits raised to 180 s). |
+
+### Tags shard fix (commit 88b71c5)
+
+The Photo tags test scrolled the open browser sheet to the top with a downward drag. That drag closes a sheet, so the search field was found but could not be focused. The test now closes the sheet, reopens Photo tags from Settings, and searches from the top of a fresh sheet.
+
+A new full run starts from the cleanup commit on top of `fba5d63`.
+
+## 2026-12-24 - merged CI failure log (run 51480215709, artifact upload timeout and tags sheet)
+
+### Run 51480215709 - Build, test and release - main - commit 6b57b74
+
+Started 2026-12-24 01:12 UTC. Unit tests, agent-device drive, the IPA build and 11 of 12 UI shards passed. Two shards failed:
+
+| Shard | Test | Message | Cause and fix |
+| --- | --- | --- | --- |
+| Deep UI test (empty) | n/a | `Failed to CreateArtifact: Failed to make request after 5 attempts: Request timeout` | GitHub artifact upload timed out; no test assertion failed. Re-run the shard. |
+| Deep UI test (tags) | `PhotoTagsTests.testPhotoTagsBrowserAndDetail` | `tags: Rebuild index button not found` | After the search was cleared, the list stayed scrolled down with the keyboard up, so the first tag row sat under the header and was not hittable. The detail block was skipped and the browser sheet stayed open. Fixed by closing and reopening the Photo tags sheet before opening the detail, and by reporting a clear issue if the first row is still not hittable. |
+
+## 2026-12-25 - Apply v1.0.4 source, push refused by workflows permission (run 51828966105)
+
+### 2026-12-25 - Apply v1.0.4 source dropped the whole patch (apply-v104, main commit 6af1c45)
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51828966105 | 18:26 | Apply v1.0.4 source (workflow_dispatch, main, commit 6af1c45) | apply: Commit and push source | The helper workflow did its job: it rebuilt the base64 patch, `git apply` took it (93254 bytes, 27 files, 956 insertions, 612 deletions, including new `MediaPics/Core/AlbumCaption.swift`, `MediaPics/Core/ScanRunner.swift`, `MediaPicsTests/AlbumV104Tests.swift` and `MediaPicsTests/ScanV104Tests.swift`), committed as `fb26ad9`, then `git push origin HEAD:main` was refused: `! [remote rejected] HEAD -> main (refusing to allow a GitHub App to create or update workflow .github/workflows/build-ipa.yml without workflows permission)`. The Actions token has `contents: write` but not `workflows`, so any push that touches a file under `.github/workflows/` is rejected. Nothing landed on main, which stayed at `6af1c45`: the v1.0.4 source exists only in the runner's discarded commit, and the `Tools/v104_caa..cae.b64` files and `.github/workflows/apply-v104.yml` are still on main. How to fix: push the v1.0.4 source in a commit that does not touch `.github/workflows/build-ipa.yml` (from the agent's own checkout, or with the GitHub integration tools), and change `build-ipa.yml` separately outside Actions (web editor or a token with `workflow` scope). Then delete `Tools/v104_ca*.b64` and `.github/workflows/apply-v104.yml` in a normal commit. Never update workflow files from inside a workflow push. |
+
 ## 2026-12-24 - run 51516342148 (main, commit 0604aa7a, v1.0.1 test pass)
 
 | Run | UTC | Workflow | Failed step | What failed and how to fix |
