@@ -1,3 +1,11 @@
+## Round 4 (Media Pics 1.0.8)
+
+Tested build: Media Pics 1.0.8 (build 1), photo-album app, bundle identifier `com.tyty97299.reelmix`.
+
+- Unit tests cover people merge with fixture faces, merge name preservation and relaunch, multi-select add surviving a remix, per-photo length clamping (1.5 s to 5 s, default 3 s), export sizes (1080 x 1920 and 1080 x 1080) and the album video timeline for 1, 20 and 200 photos.
+- The UI screenshot matrix adds a `features` shard: People merge with the fixture face groups, long-press multi-select, selection count, Cancel, new album from the selection, adding a selection to an existing album, the album video look sheet, the per-photo length slider, export progress and export done. The existing 12 shards stay, for 13 shards total.
+- The v1.0.6 speed guard stays in the unit tests and the measured numbers stay in `UI-TEST-REPORT.md`; the 80-image selection audit table stays there too. The report keeps only Media Pics rounds and the current pass, with no old video-editor or reels rounds.
+
 ## Round 3 (Media Pics 1.0.4)
 
 Tested build: Media Pics 1.0.4 (build 5), commit `fcb7bb6`, run 51844529237.

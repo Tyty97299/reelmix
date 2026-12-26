@@ -264,11 +264,13 @@ def media_pics_review(text):
     return "\n".join(kept).strip()
 
 
-CURRENT_PASS_HEADING = "## This pass (Media Pics 1.0.7)"
+CURRENT_PASS_HEADING = "## This pass (Media Pics 1.0.8)"
 CURRENT_PASS_NOTES = [
-    "- Hard negative and numeric filters: prompts like \"photos of me and my family, no selfies\", \"beach photos without screenshots\", \"only photos with people\", \"night photos, no blurry\", \"night photos, no duplicates\" and \"fewer than 20, just the best\" apply as hard filters. An excluded kind can never appear in the result, and the count line states what was left out in plain words (for example \"14 photos, selfies left out\").",
-    "- Name a person once: the People section on the library screen names, renames and forgets recurring face groups. Names are stored only on the device in MediaPics/people.json, never uploaded. Prompts like \"photos with Grandma\" and \"me and Leo at the beach\" match the named person's photos, rank them above scenery, and use the name in the album reason line. An unnamed group is never guessed by name.",
-    "- Albums stay live: when new matching photos arrive in Photos after an album was built, the album adds them on the next open without a manual rebuild and shows a small dismissible \"N new\" chip. Dismissing the chip restores the album and remembers the dismissed photos.",
+    "- Merge people: the People section can join two face groups that are the same person into one group with one name. The merge and name are stored only on the device in MediaPics/people.json. The merged group's photos stay in named prompts, the reason line uses the merged name, the merge survives a relaunch, and a merge never loses an existing name.",
+    "- Multi-select in the gallery: long press a photo to start selecting, tap more photos to add them, then add the selection to an existing album or make a new album from it. The count shows while selecting, Cancel clears it, and a normal tap still opens the photo viewer. Hand-picked photos are pinned and are never dropped by a later remix.",
+    "- Album video looks: slow zoom (default), soft crossfade and hard cut, with a per-photo length slider from 1.5 s to 5 s (default 3 s). The video is silent, starts and ends cleanly, and the timeline works for 1, 20 and 200 photos.",
+    "- Export sizes and states: export to Photos at 1080 x 1920 or 1080 x 1080 with a progress state and a done state. A denied photo permission shows a clear message and an Open Settings button. The export stays on the device.",
+    "- Speed guard: the cached 50-photo album still opens under 1 second with no re-tagging, and the 5,000-photo library still scrolls inside a 16 ms frame budget. Measured numbers are in the Speed measurements table below.",
     "- Selection audit library: 80 fixed fixture images (67 real camera photos across travel, people, night, panorama and scenery, plus 13 saved graphics including a screenshot). Every prompt picks zero graphics, at least 80% real camera photos that fit, and the count line equals the photos shown.",
 ]
 
