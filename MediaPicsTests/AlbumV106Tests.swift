@@ -539,18 +539,23 @@ final class AlbumV106Tests: XCTestCase {
     // MARK: - 4. Speed
 
     func testCachedAlbumOpenAndFiveThousandPhotoScrollSignposts() {
-        let records = (0..<50).map { index in
-            TestFixtures.record(id: String(format: "speed-%02d", index),
-                                labels: ["beach", "ocean", "sky"],
-                                aesthetics: Float(index % 5) / 10.0,
-                                date: TestCalendar.date(2026, 1 + (index % 11), 1 + (index % 27), hour: 12),
-                                latitude: 26.368 + Double(index) * 0.01,
-                                longitude: -80.128 + Double(index) * 0.01,
-                                placeName: "Boca Raton",
-                                area: "Palm Beach County",
-                                region: "Florida",
-                                country: "United States",
-                                tags: TestFixtures.tags(subject: .beach, peopleCount: 0, place: "Boca Raton", area: "Palm Beach County", region: "Florida"))
+        let records: [AssetRecord] = (0..<50).map { (index: Int) -> AssetRecord in
+            let id = String(format: "speed-%02d", index)
+            let date = TestCalendar.date(2026, 1 + (index % 11), 1 + (index % 27), hour: 12)
+            let latitude = 26.368 + Double(index) * 0.01
+            let longitude = -80.128 + Double(index) * 0.01
+            let tags = TestFixtures.tags(subject: .beach, peopleCount: 0, place: "Boca Raton", area: "Palm Beach County", region: "Florida")
+            return TestFixtures.record(id: id,
+                                       labels: ["beach", "ocean", "sky"],
+                                       aesthetics: Float(index % 5) / 10.0,
+                                       date: date,
+                                       latitude: latitude,
+                                       longitude: longitude,
+                                       placeName: "Boca Raton",
+                                       area: "Palm Beach County",
+                                       region: "Florida",
+                                       country: "United States",
+                                       tags: tags)
         }
         let snapshot = TestFixtures.snapshot(records)
         let ids = records.map(\.id)
@@ -589,11 +594,14 @@ final class AlbumV106Tests: XCTestCase {
         XCTAssertEqual(afterEdit.photos.count, 49)
 
         // 5,000-photo library: every scroll frame only builds the small visible window.
-        let library = (0..<5000).map { index in
-            TestFixtures.record(id: String(format: "lib-%05d", index),
-                                labels: ["landscape", "sky"],
-                                date: now.addingTimeInterval(-Double(index) * 60),
-                                tags: TestFixtures.tags(subject: .landscape, peopleCount: 0, fingerprint: nil))
+        let library: [AssetRecord] = (0..<5000).map { (index: Int) -> AssetRecord in
+            let id = String(format: "lib-%05d", index)
+            let date = now.addingTimeInterval(-Double(index) * 60)
+            let tags = TestFixtures.tags(subject: .landscape, peopleCount: 0, fingerprint: nil)
+            return TestFixtures.record(id: id,
+                                       labels: ["landscape", "sky"],
+                                       date: date,
+                                       tags: tags)
         }
         let (plan, scroll) = AlbumPerformance.measureScroll(records: library, frames: 240, window: 18, step: 24)
         XCTAssertEqual(plan.orderedIDs.count, 5000)
