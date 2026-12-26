@@ -38,6 +38,7 @@ struct AlbumsView: View {
                             noteCard(note)
                         }
                         albumsSection
+                        PeopleSectionView()
                     }
                     .padding(.horizontal, Theme.Space.screen)
                     .padding(.top, Theme.Space.medium)

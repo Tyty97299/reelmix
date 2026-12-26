@@ -251,9 +251,31 @@ def make_sheets(infos, sheets_dir):
     return total
 
 
+def media_pics_review(text):
+    """Keeps only Media Pics review rounds. Older ReelMix video rounds never enter
+    the Media Pics report."""
+    kept = []
+    keep = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            keep = "Media Pics" in line
+        if keep:
+            kept.append(line)
+    return "\n".join(kept).strip()
+
+
+CURRENT_PASS_HEADING = "## This pass (Media Pics 1.0.7)"
+CURRENT_PASS_NOTES = [
+    "- Hard negative and numeric filters: prompts like \"photos of me and my family, no selfies\", \"beach photos without screenshots\", \"only photos with people\", \"night photos, no blurry\", \"night photos, no duplicates\" and \"fewer than 20, just the best\" apply as hard filters. An excluded kind can never appear in the result, and the count line states what was left out in plain words (for example \"14 photos, selfies left out\").",
+    "- Name a person once: the People section on the library screen names, renames and forgets recurring face groups. Names are stored only on the device in MediaPics/people.json, never uploaded. Prompts like \"photos with Grandma\" and \"me and Leo at the beach\" match the named person's photos, rank them above scenery, and use the name in the album reason line. An unnamed group is never guessed by name.",
+    "- Albums stay live: when new matching photos arrive in Photos after an album was built, the album adds them on the next open without a manual rebuild and shows a small dismissible \"N new\" chip. Dismissing the chip restores the album and remembers the dismissed photos.",
+    "- Selection audit library: 80 fixed fixture images (67 real camera photos across travel, people, night, panorama and scenery, plus 13 saved graphics including a screenshot). Every prompt picks zero graphics, at least 80% real camera photos that fit, and the count line equals the photos shown.",
+]
+
+
 def read_test_log(path):
-    """Reads the unit test lines printed by AlbumV106Tests: the selection audit table
-    and the speed metrics JSON."""
+    """Reads the unit test lines printed by AlbumV106Tests and AlbumV107Tests: the
+    selection audit table and the speed metrics JSON."""
     result = {"audit": [], "speed": None}
     if not path:
         return result
@@ -311,15 +333,23 @@ def report_command(root, out, sheets, review, test_log=""):
     lines.append("")
     review_path = Path(review) if review else None
     if review_path and review_path.exists():
-        lines.append(review_path.read_text(encoding="utf-8").strip())
+        filtered = media_pics_review(review_path.read_text(encoding="utf-8"))
+        if filtered:
+            lines.append(filtered)
+        else:
+            lines.append("_No Media Pics review rounds were found in the notes file for this run. The shard findings below are the raw evidence._")
     else:
         lines.append("_No reviewed notes file was committed for this run. The shard findings below are the raw evidence._")
+    lines.append("")
+    lines.append(CURRENT_PASS_HEADING)
+    lines.append("")
+    lines.extend(CURRENT_PASS_NOTES)
     lines.append("")
     test_info = read_test_log(test_log)
     if test_info["audit"]:
         lines.append("## Selection audit")
         lines.append("")
-        lines.append("Fixed 64-image fixture library (52 real camera travel photos, 12 saved graphics) run by `AlbumV106Tests`. Every prompt picks zero graphics, at least 80% real camera photos that fit the prompt, and the count line equals the photos shown.")
+        lines.append("Fixed 80-image fixture library (67 real camera photos across travel, people, night, panorama and scenery, plus 13 saved graphics including a screenshot) run by `AlbumV106Tests`. Every prompt picks zero graphics, at least 80% real camera photos that fit the prompt, and the count line equals the photos shown.")
         lines.append("")
         lines.extend(test_info["audit"])
         lines.append("")

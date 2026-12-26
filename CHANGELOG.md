@@ -2,6 +2,33 @@
 
 All notable changes to Media Pics (and, before it, ReelMix). Builds are unsigned IPAs on the GitHub releases page.
 
+## 1.0.7 (build 8) - 2026-12-26 - Media Pics
+
+Hard negative and numeric album filters, local People names, live albums and the 80-image selection audit.
+
+### Hard negative and numeric filters
+
+- **Excluded kinds never appear**: "no selfies", "without screenshots", "no graphics", "no blurry", "no duplicates" and "only photos with people" are parsed into `AlbumPromptParse` and applied as hard filters in `AlbumSelector` (`matchingRecords`), shared by album build and live refresh. A selfie is its own exclusion, no longer folded into "no faces". "fewer than 20" picks at most 19; "at most N" picks at most N.
+- **Plain count line**: every album stores a `filterNote` and shows `14 photos, selfies left out` (or "screenshots left out", "no-people photos left out", "blurry photos left out", "duplicates left out") while the count still equals the photos shown.
+- **80-image fixture library**: `SelectionAuditFixture` grows to 80 images (67 real camera photos, 13 saved graphics) with a screenshot graphic, a panorama, a blurry night shot, a burst duplicate pair and a no-face scenery shot, plus extra travel and people photos.
+
+### Name a person once
+
+- **People section**: the library screen lists the recurring face groups (`Person 1`, ...) with photo counts and lets the owner name, rename or forget a name.
+- **Local only**: names live in `MediaPics/people.json` in Application Support on the device; `PersonNameStore` has no network code, and a unit test checks the local file path, persistence across a fresh store, rename and forget.
+- **Named prompts**: "photos with Grandma" and "me and Leo at the beach" parse to `personQuery`; `AlbumSelector` matches `knownPeople` ids and local display names, ranks the named person's photos above scenery and other faces, and puts the name at the start of the reason line. An unnamed group is never guessed by name.
+
+### Albums stay live
+
+- **New matching photos on open**: `AlbumBuilder.refreshLive` compares the current index against the album's prompt and appends new matching photos when the album opens, without a manual rebuild.
+- **Dismissible "N new" chip**: the album header shows a small "N new" chip. Dismissing it removes the automatically added photos, restores the previous album and remembers them in `dismissedNewIDs` so they never return.
+
+### Report hygiene and tests
+
+- **Media Pics only**: `Tools/ui_evidence.py` keeps only Media Pics review rounds and adds a "This pass (Media Pics 1.0.7)" section, while keeping the selection audit table, speed measurements, screenshot totals and shard table. `docs/UI-TEST-REVIEW.md` no longer carries pre-rename ReelMix video rounds.
+- **Tests**: new `AlbumV107Tests` cover each negative and numeric phrase, selfie/people/ screenshot/graphic/blurry/duplicate hard filters, named ranking and reason lines, unnamed groups, local-only names, and live album add/reopen/dismiss/persist. `docs/CI-FAILURES.md` gains the missing run 51900073268 row.
+- **Release**: `MediaPics_v1.0.7.ipa` (build 8), tag `v1.0.7`, with hero screenshots, contact sheets, `UI-TEST-REPORT.md`, `UI-TEST-SUMMARY.json` and `UI-Test-Evidence.zip`.
+
 ## 1.0.6 (build 7) - 2026-12-26 - Media Pics
 
 Selection audit, people and faces grouping, wider place names and faster album open and scroll.

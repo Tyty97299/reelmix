@@ -60,6 +60,9 @@ struct AlbumGridView: View {
             }
             .navigationTitle(album?.name ?? "Album")
             .navigationBarTitleDisplayMode(.inline)
+            .task(id: albumID) {
+                await model.refreshLiveAlbum(albumID: albumID)
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Close album") { dismiss() }
@@ -116,10 +119,28 @@ struct AlbumGridView: View {
                     .accessibilityValue(album.understoodLine)
             }
             HStack(spacing: Theme.Space.tight) {
-                BadgePill(text: "\(photos.count) photos", systemImage: "photo.fill", tint: Theme.accent)
+                BadgePill(text: album.countLine, systemImage: "photo.fill", tint: Theme.accent)
                 BadgePill(text: album.orientation.label, systemImage: album.orientation.symbolName)
                 if album.remixCount > 0 {
                     BadgePill(text: "Remixed \(album.remixCount)×", systemImage: "arrow.triangle.2.circlepath")
+                }
+                if let newIDs = album.newPhotoIDs, !newIDs.isEmpty {
+                    Button {
+                        model.dismissNewPhotos(albumID: albumID)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("\(newIDs.count) new")
+                                .font(Theme.TypeScale.caption.weight(.semibold))
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Theme.accentSoft))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(newIDs.count) new, dismiss to keep the album as it was")
                 }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {

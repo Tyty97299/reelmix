@@ -76,10 +76,42 @@ enum AlbumSelector {
         PlaceResolver.matches(record: record, place: place)
     }
 
+    static func isSelfie(_ record: AssetRecord) -> Bool {
+        record.tags?.subject == .selfie || record.tags?.subjects.contains(.selfie) == true
+    }
+
+    static func isBlurry(_ record: AssetRecord) -> Bool {
+        guard let tags = record.tags else { return false }
+        if tags.quality.contains(.blurry) || tags.quality.contains(.motionBlur) { return true }
+        if tags.motionBlur == true { return true }
+        if let sharpness = tags.sharpness, sharpness < 0.28 { return true }
+        return false
+    }
+
+    /// Hard negative filters: an excluded kind can never appear in the result.
+    static func passesExcludedKinds(_ record: AssetRecord, parse: AlbumPromptParse) -> Bool {
+        for kind in parse.excludedKinds {
+            switch kind {
+            case "selfie":
+                if isSelfie(record) { return false }
+            case "screenshot":
+                if record.isScreenshot || record.tags?.subject == .screenshot || record.tags?.subjects.contains(.screenshot) == true { return false }
+            case "graphic":
+                if isSyntheticGraphic(record) || record.tags?.isGraphic == true { return false }
+            case "blurry":
+                if isBlurry(record) { return false }
+            default:
+                break
+            }
+        }
+        return true
+    }
+
     static func passesPeople(_ record: AssetRecord, parse: AlbumPromptParse) -> Bool {
         let hasPerson = LabelCatalog.containsPerson(record) || record.hasFace
         if parse.noPeople && hasPerson { return false }
         if parse.noFaces && LabelCatalog.containsFace(record) { return false }
+        if parse.noSelfies && isSelfie(record) { return false }
         if parse.onlySelfie {
             guard record.hasFace else { return false }
             let faceArea = record.tags?.faces ?? record.faceCount
@@ -162,6 +194,38 @@ enum AlbumSelector {
         return false
     }
 
+    // MARK: - Named people
+
+    /// Display names for the recurring face ids on a photo, in the same order as `knownPeople`.
+    static func personDisplayNames(_ record: AssetRecord) -> [String] {
+        guard let tags = record.tags else { return [] }
+        let ids = tags.knownPeople
+        let names = tags.knownPersonNames ?? []
+        return ids.enumerated().map { index, id in
+            if index < names.count, !names[index].isEmpty { return names[index] }
+            return id
+        }
+    }
+
+    /// The local display name when a prompt asks for a named person, or nil when the
+    /// person is not known. An unnamed face group is never guessed by name.
+    static func matchingPersonName(for record: AssetRecord, query: String?) -> String? {
+        guard let query = query?.trimmingCharacters(in: .whitespacesAndNewlines), !query.isEmpty else { return nil }
+        let needle = query.lowercased()
+        let ids = record.tags?.knownPeople ?? []
+        let names = personDisplayNames(record)
+        for (index, id) in ids.enumerated() {
+            let display = index < names.count ? names[index] : id
+            let idMatch = id.lowercased() == needle || id.lowercased().contains(needle) || needle.contains(id.lowercased())
+            let nameMatch = !display.isEmpty && (display.lowercased() == needle || display.lowercased().contains(needle) || needle.contains(display.lowercased()))
+            if idMatch || nameMatch { return display.isEmpty ? id : display }
+        }
+        for name in names where !name.isEmpty && (name.lowercased().contains(needle) || needle.contains(name.lowercased())) {
+            return name
+        }
+        return nil
+    }
+
     // MARK: - Scoring
 
     static func score(_ record: AssetRecord, parse: AlbumPromptParse, groups: [String]) -> Double {
@@ -196,10 +260,8 @@ enum AlbumSelector {
                 || tags?.subjects.contains(.person) == true || tags?.subjects.contains(.group) == true || tags?.subjects.contains(.selfie) == true
             let realPerson = !isSyntheticGraphic(record) && (record.hasFace || record.hasPerson || personSubject || (tags?.peopleCount ?? 0) > 0)
             if realPerson { value += 0.55 } else { value -= 0.15 }
-            if let query = parse.personQuery?.trimmingCharacters(in: .whitespacesAndNewlines), !query.isEmpty {
-                let needle = query.lowercased()
-                let names = (tags?.knownPeople ?? []).map { $0.lowercased() }
-                if names.contains(where: { $0 == needle || $0.contains(needle) || needle.contains($0) }) { value += 0.25 }
+            if matchingPersonName(for: record, query: parse.personQuery) != nil {
+                value += 0.25
             }
         }
         // A places or travel prompt ranks outdoor scenes, sunlight, water and skylines high
@@ -243,7 +305,12 @@ enum AlbumSelector {
                 else { parts.append("\(people) people") }
             }
             if parts.count == 1 { parts.append("clear photo") }
-            return Array(parts.prefix(4)).joined(separator: ", ")
+            var reasonParts = Array(parts.prefix(4))
+            if let name = matchingPersonName(for: record, query: parse.personQuery), !reasonParts.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+                reasonParts.insert(name, at: 0)
+                reasonParts = Array(reasonParts.prefix(4))
+            }
+            return reasonParts.joined(separator: ", ")
         }
         var parts: [String] = []
         if let label = LabelCatalog.readableLabels(record, limit: 1).first { parts.append(label) }
@@ -254,7 +321,12 @@ enum AlbumSelector {
         if let people = record.tags?.peopleCount {
             parts.append(people == 0 ? "no people" : (people == 1 ? "1 person" : "\(people) people"))
         }
-        return Array(parts.prefix(3)).joined(separator: ", ")
+        var reasonParts = Array(parts.prefix(3))
+        if let name = matchingPersonName(for: record, query: parse.personQuery), !reasonParts.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+            reasonParts.insert(name, at: 0)
+            reasonParts = Array(reasonParts.prefix(3))
+        }
+        return reasonParts.joined(separator: ", ")
     }
 
     // MARK: - Selection
@@ -349,6 +421,32 @@ enum AlbumSelector {
         collapseAndPick(candidates.map(\.record), limit: limit, vectors: vectors)
     }
 
+    /// All records that pass every hard filter and duplicate rule. Used by album build
+    /// and by the live album refresh so both apply the same negative and numeric filters.
+    static func matchingRecords(records: [AssetRecord], rules: AlbumRules, featureVectors: [String: [Float]] = [:]) -> [AssetRecord] {
+        let parse = rules.parse
+        let groups = parse.subjectGroups
+        let excluded = parse.excludedGroups
+        // Sort by id first so the result never depends on dictionary order.
+        let photoRecords = records.filter { isPhotoOnly($0) }.sorted { $0.id < $1.id }
+        let passing = photoRecords.filter { record in
+            if !rules.orientation.matches(record) { return false }
+            if !passesDate(record, start: parse.dateStart, end: parse.dateEnd) { return false }
+            if !passesPlace(record, place: parse.place) { return false }
+            if !passesPeople(record, parse: parse) { return false }
+            if !passesExcludedKinds(record, parse: parse) { return false }
+            if !passesGroups(record, groups: groups, excluded: excluded) { return false }
+            return true
+        }
+        if parse.excludedKinds.contains("duplicate") {
+            let rankedRecords = ranked(passing, parse: parse, groups: groups).map(\.record)
+            let kept = collapseBursts(rankedRecords, vectors: featureVectors)
+            let keepIDs = Set(kept.map(\.id))
+            return passing.filter { keepIDs.contains($0.id) }
+        }
+        return passing
+    }
+
     /// Runs the rules. Every filter is a hard rule: the album holds only matching photos.
     /// When fewer photos match than the requested lower bound, the matches are returned as
     /// the closest set with one plain line that says why.
@@ -357,16 +455,9 @@ enum AlbumSelector {
         let groups = parse.subjectGroups
         let excluded = parse.excludedGroups
 
-        // Sort by id first so the result never depends on dictionary order.
-        let photoRecords = records.filter { isPhotoOnly($0) }.sorted { $0.id < $1.id }
-        let matching = photoRecords.filter { record in
-            if !rules.orientation.matches(record) { return false }
-            if !passesDate(record, start: parse.dateStart, end: parse.dateEnd) { return false }
-            if !passesPlace(record, place: parse.place) { return false }
-            if !passesPeople(record, parse: parse) { return false }
-            if !passesGroups(record, groups: groups, excluded: excluded) { return false }
-            return true
-        }
+        _ = groups
+        _ = excluded
+        let matching = matchingRecords(records: records, rules: rules, featureVectors: featureVectors)
 
         // Every filter is a hard rule: the album holds only photos that pass them. A filter
         // with zero matches gives an empty album with one plain line, never unrelated photos.

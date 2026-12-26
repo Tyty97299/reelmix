@@ -15,6 +15,7 @@ enum RootTab: Hashable {
 final class AppModel: ObservableObject {
     let store: AssetIndexStore
     let albumStore: AlbumStore
+    let personNameStore: PersonNameStore
     let speedEstimator = TaggingSpeedEstimator()
     let tagCache = TagCacheStore()
 
@@ -23,6 +24,7 @@ final class AppModel: ObservableObject {
     @Published var photos: [PHAsset] = []
     @Published var records: [String: AssetRecord] = [:]
     @Published var albums: [Album] = []
+    @Published var personNames: [String: String] = [:]
     @Published var scanUpdate: ScanUpdate?
     @Published var isScanning = false
     @Published var lastScanDate: Date?
@@ -45,9 +47,10 @@ final class AppModel: ObservableObject {
     private var autoResumeAfterMemoryWarning = false
     private let albumOpenCache = AlbumOpenCache()
 
-    init(store: AssetIndexStore, albumStore: AlbumStore = AlbumStore()) {
+    init(store: AssetIndexStore, albumStore: AlbumStore = AlbumStore(), personNameStore: PersonNameStore = PersonNameStore()) {
         self.store = store
         self.albumStore = albumStore
+        self.personNameStore = personNameStore
         // Show the real progress line and time left at once on a second launch,
         // from the cached tags and speed saved on this iPhone.
         if let snapshot = tagCache.load() {
@@ -114,6 +117,7 @@ final class AppModel: ObservableObject {
         let status = PhotoLibraryService.readStatus
         authStatus = status
         await loadAlbums()
+        await loadPersonNames()
         refreshAIStatus()
         if status == .authorized || status == .limited {
             await refreshLibrary(autoScan: true)
@@ -341,13 +345,49 @@ final class AppModel: ObservableObject {
     /// on-device face feature prints. Photos with no face vector keep their tags unchanged.
     private func applyPersonGroups(to map: [String: AssetRecord]) async -> [String: AssetRecord] {
         let faceIDs = map.values.filter { $0.hasFace && $0.faceCount > 0 }.map(\.id)
-        guard !faceIDs.isEmpty else { return map }
+        guard !faceIDs.isEmpty else { return PersonNameBook.applying(names: personNames, to: map) }
         let vectors = await store.faceVectors(for: faceIDs)
-        guard !vectors.isEmpty else { return map }
+        guard !vectors.isEmpty else { return PersonNameBook.applying(names: personNames, to: map) }
         let grouped = PersonClusterer.groupedRecords(Array(map.values), faceVectors: vectors)
         var result = map
         for record in grouped { result[record.id] = record }
-        return result
+        return PersonNameBook.applying(names: personNames, to: result)
+    }
+
+    // MARK: - People (local names)
+
+    /// Face groups the app already made, with local names and photo counts.
+    var personGroups: [PersonGroup] {
+        PersonNameBook.groups(records: Array(records.values), names: personNames)
+    }
+
+    private func loadPersonNames() async {
+        personNames = await personNameStore.names()
+    }
+
+    private func applyPersonNamesToRecords() {
+        records = PersonNameBook.applying(names: personNames, to: records)
+        albumOpenCache.invalidate()
+    }
+
+    /// Gives one face group a local name. The name is stored only on this iPhone.
+    func setPersonName(personID: String, name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            forgetPersonName(personID: personID)
+            return
+        }
+        personNames[personID] = trimmed
+        applyPersonNamesToRecords()
+        Task { await personNameStore.setName(trimmed, for: personID) }
+    }
+
+    /// Forgets the local name. The face group keeps its stable id.
+    func forgetPersonName(personID: String) {
+        guard personNames[personID] != nil else { return }
+        personNames.removeValue(forKey: personID)
+        applyPersonNamesToRecords()
+        Task { await personNameStore.removeName(for: personID) }
     }
 
     /// Live view: resolves the album's photo IDs against the current index, in the
@@ -529,6 +569,26 @@ final class AppModel: ObservableObject {
     func deleteAlbum(id: String) {
         albums.removeAll { $0.id == id }
         persistAlbums()
+    }
+
+    /// Live albums: on open, adds new matching photos that arrived in Photos since the
+    /// album was built. The album shows a small "N new" chip until it is dismissed.
+    func refreshLiveAlbum(albumID: String) async {
+        await refreshRecords()
+        guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
+        let updated = AlbumBuilder.refreshLive(album: albums[index], records: records, now: Date(), calendar: .current)
+        guard updated != albums[index] else { return }
+        albums[index] = updated
+        persistAlbums()
+        albumOpenCache.invalidate(albumID: albumID)
+    }
+
+    /// Dismisses the "N new" chip and keeps the album exactly as it was before the new photos.
+    func dismissNewPhotos(albumID: String) {
+        guard let index = albums.firstIndex(where: { $0.id == albumID }) else { return }
+        albums[index] = AlbumBuilder.dismissNewPhotos(album: albums[index], records: records, now: Date(), calendar: .current)
+        persistAlbums()
+        albumOpenCache.invalidate(albumID: albumID)
     }
 
     // MARK: - Appearance and AI

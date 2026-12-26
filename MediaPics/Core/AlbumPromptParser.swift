@@ -79,15 +79,36 @@ enum AlbumPromptParser {
         result.noPeople = contains("\\bno\\b[^.;,]{0,36}\\b(people|persons?|humans?|anyone|anybody|someone|friends|crowds?)\\b", in: lowered)
             || contains("\\bwithout\\b[^.;,]{0,24}\\b(people|persons?|humans?|anyone|anybody)\\b", in: lowered)
             || contains("\\b(nobody|no one|no-one|people[- ]free|person[- ]free)\\b", in: lowered)
-        result.noFaces = contains("\\bno\\b[^.;,]{0,36}\\b(faces?|selfies?)\\b", in: lowered)
-            || contains("\\bwithout\\b[^.;,]{0,24}\\b(faces?|selfies?)\\b", in: lowered)
-            || contains("\\b(faceless|no selfies?)\\b", in: lowered)
+        let exclusionVerb = "(?:no|without|exclude|excluding|skip|skipping|leave out|leaving out|drop|dropping|omit|omitting)"
+        result.noSelfies = contains("\\b" + exclusionVerb + "\\b[^.;,]{0,30}\\bselfies?\\b", in: lowered)
+            || contains("\\bselfie[- ]free\\b", in: lowered)
+        result.noFaces = contains("\\bno\\b[^.;,]{0,36}\\bfaces?\\b", in: lowered)
+            || contains("\\bwithout\\b[^.;,]{0,24}\\bfaces?\\b", in: lowered)
+            || contains("\\bfaceless\\b", in: lowered)
+        var excludedKinds: [String] = []
+        if result.noSelfies { excludedKinds.append("selfie") }
+        if contains("\\b" + exclusionVerb + "\\b[^.;,]{0,30}\\bscreenshots?\\b", in: lowered)
+            || contains("\\b" + exclusionVerb + "\\b[^.;,]{0,30}\\bscreen shots?\\b", in: lowered)
+            || contains("\\bscreenshot[- ]free\\b", in: lowered) {
+            excludedKinds.append("screenshot")
+        }
+        if contains("\\b" + exclusionVerb + "\\b[^.;,]{0,30}\\b(graphics?|logos?|wallpapers?|illustrations?|memes?)\\b", in: lowered)
+            || contains("\\b(graphic|logo|wallpaper|illustration|meme)[- ]free\\b", in: lowered) {
+            excludedKinds.append("graphic")
+        }
+        if contains("\\b" + exclusionVerb + "\\b[^.;,]{0,30}\\b(blurry|blurred|out of focus|blur)\\b", in: lowered) {
+            excludedKinds.append("blurry")
+        }
+        if contains("\\b" + exclusionVerb + "\\b[^.;,]{0,30}\\b(duplicates?|bursts?|repeats?|near[- ]identical(?: shots?)?)\\b", in: lowered) {
+            excludedKinds.append("duplicate")
+        }
+        result.excludedKinds = excludedKinds
         // Any clear mention of selfies means selfies, with or without the word "only".
-        result.onlySelfie = !result.noPeople && !result.noFaces
+        result.onlySelfie = !result.noPeople && !result.noFaces && !result.noSelfies
             && (contains("\\b(only|just)\\b[^.;,]{0,20}\\bselfies?\\b", in: lowered)
                 || contains("\\bselfies?\\s+only\\b", in: lowered)
                 || contains("\\bselfies?\\b", in: lowered))
-        result.onlyPeople = !result.noPeople && !result.noFaces && !result.onlySelfie
+        result.onlyPeople = !result.noPeople && !result.noFaces && !result.noSelfies && !result.onlySelfie
             && (contains("\\b(only|just)\\b[^.;,]{0,20}\\b(people|persons?|humans?|friends|portraits?|me)\\b", in: lowered)
                 || contains("\\b(people|portraits?)\\s+only\\b", in: lowered))
         result.onlyGroup = !result.noPeople && !result.onlySelfie
@@ -97,14 +118,31 @@ enum AlbumPromptParser {
         // People words: "me", "my family", "my friends" or a named person. They rank
         // real photos of people above empty scenery; they never make a graphic eligible.
         var namedPerson: String? = nil
-        if let raw = capture("\\b(?:photos?|pictures?|pics?|album|shots?)\\s+of\\s+(person\\s*\\d+)\\b", in: lowered) {
-            namedPerson = raw.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
-        } else if let raw = capture("\\b(?:photos?|pictures?|pics?|album|shots?)\\s+of\\s+([a-z][a-z' -]{1,24}?)(?=$|\\s+(?:in|from|at|during|with|and|of)\\b|[,.]|\\d)", in: lowered) {
-            let genericNames: Set<String> = ["me", "us", "you", "my", "our", "the", "a", "an", "people", "person", "someone", "family", "friends", "everyone", "everybody", "them", "him", "her", "my family", "my friends", "my dog", "my cat"]
+        func titleCaseName(_ raw: String) -> String {
+            raw.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+        }
+        func cleanedPersonName(_ raw: String) -> String? {
+            let genericNames: Set<String> = ["me", "us", "you", "my", "our", "the", "a", "an", "people", "person", "persons", "someone", "anyone", "everyone", "everybody", "family", "families", "friends", "friend", "them", "him", "her", "kids", "children", "crowd", "guys", "girls", "boys", "photos", "pictures", "pics", "album", "shots", "my family", "my friends", "my dog", "my cat"]
             let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             if !cleaned.isEmpty && !genericNames.contains(cleaned) && !cleaned.hasPrefix("my ") && !cleaned.hasPrefix("the ") && !cleaned.hasPrefix("our ") {
-                namedPerson = cleaned.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+                return titleCaseName(cleaned)
             }
+            return nil
+        }
+        if let raw = capture("\\b(?:photos?|pictures?|pics?|album|shots?)\\s+of\\s+(person\\s*\\d+)\\b", in: lowered) {
+            namedPerson = titleCaseName(raw)
+        }
+        if namedPerson == nil, let raw = capture("\\b(?:photos?|pictures?|pics?|album|shots?)\\s+of\\s+([a-z][a-z' -]{1,24}?)(?=$|\\s+(?:in|from|at|during|with|and|of)\\b|[,.]|\\d)", in: lowered) {
+            namedPerson = cleanedPersonName(raw)
+        }
+        if namedPerson == nil, let raw = capture("\\b(?:photos?|pictures?|pics?|album|shots?)\\s+with\\s+([a-z][a-z' -]{1,24}?)(?=$|\\s+(?:in|from|at|during|and|of|on)\\b|[,.]|\\d)", in: lowered) {
+            namedPerson = cleanedPersonName(raw)
+        }
+        if namedPerson == nil, let raw = capture("\\b(?:me|us)\\s+and\\s+([a-z][a-z' -]{1,24}?)(?=$|\\s+(?:in|from|at|during|with|and|of|on)\\b|[,.]|\\d)", in: lowered) {
+            namedPerson = cleanedPersonName(raw)
+        }
+        if namedPerson == nil, let raw = capture("\\bwith\\s+([a-z][a-z' -]{1,24}?)(?=$|\\s+(?:in|from|at|during|and|of|on)\\b|[,.]|\\d)", in: lowered) {
+            namedPerson = cleanedPersonName(raw)
         }
         let mentionsPeople = namedPerson != nil
             || contains("\\b(me|us|my family|my friends|family|friends)\\b", in: lowered)
@@ -203,6 +241,19 @@ for (pattern, group, word) in subjectTable where contains("\\b(\(pattern))\\b", 
     static func clamp(_ value: Int) -> Int { max(1, min(500, value)) }
 
     static func parseQuantity(_ text: String) -> AlbumQuantity? {
+        // Plain numeric limits: "fewer than 20", "at most 10", "more than 5".
+        if let raw = capture("\\b(?:fewer|less)\\s+than\\s+(\\d{1,3})\\b", in: text), let value = Int(raw), value >= 2 {
+            let upper = clamp(value - 1)
+            return AlbumQuantity(lower: upper, upper: upper)
+        }
+        if let raw = capture("\\b(?:at most|up to|no more than|maximum(?: of)?)\\s+(\\d{1,3})\\b", in: text), let value = Int(raw), value >= 1 {
+            let upper = clamp(value)
+            return AlbumQuantity(lower: upper, upper: upper)
+        }
+        if let raw = capture("\\b(?:more than|over|at least)\\s+(\\d{1,3})\\b", in: text), let value = Int(raw), value >= 1 {
+            let lower = clamp(value + (text.contains("at least") ? 0 : 1))
+            return AlbumQuantity(lower: lower, upper: lower)
+        }
         // A range first: "30-50 pictures", "30 to 50 photos", "between 30 and 50".
         if let match = captures("\\b(\\d{1,3})\\s*(?:-|to|and)\\s*(\\d{1,3})\\b", in: text), match.count == 2,
            let a = Int(match[0]), let b = Int(match[1]), a >= 1, b >= 1 {

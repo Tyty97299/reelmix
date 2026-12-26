@@ -37,6 +37,17 @@ Every push runs 12 XCUITest shards on iPhone simulators (small, regular and larg
 - Vision tagging and an end-to-end run on a real photo library need a real iPhone. CI compiles every target, runs the pure unit tests and drives the app in the iPhone simulator.
 - Media Pics is portrait-only on iPhone.
 
+## Version 1.0.7 (build 8)
+
+Hard negative and numeric album filters, local People names, live albums and the 80-image selection audit.
+
+- **Negative and numeric filters are hard rules**: prompts like "photos of me and my family, no selfies", "beach photos without screenshots", "only photos with people", "night photos, no blurry", "night photos, no duplicates", "beach photos, no graphics" and "fewer than 20, just the best" can never include an excluded kind, even when that lowers the count. `AlbumSelector` applies them as hard filters; "fewer than 20" picks at most 19. The album count line states what was left out in plain words, for example "14 photos, selfies left out".
+- **Name a person once**: a small People section on the library screen lists the face groups the app already makes (`Person 1`, `Person 2`...) and lets you name, rename or forget a name. Names are stored only on the iPhone in `MediaPics/people.json`, never uploaded. Prompts like "photos with Grandma" or "me and Leo at the beach" match that person's photos, rank them above scenery, and use the name in the album reason line. An unnamed group is never guessed by name.
+- **Albums stay live**: when new matching photos arrive in Photos after an album was built, the album adds them on the next open without a manual rebuild and shows a small dismissible "N new" chip. Dismissing the chip restores the album as it was and remembers the dismissed photos, including after relaunch.
+- **80-image selection audit**: the fixed fixture library grows from 64 to 80 images: 67 real camera photos (adding a screenshot graphic, a panorama, a blurry night shot, a burst duplicate pair and a no-face scenery shot, plus extra travel and people photos) and 13 saved graphics. Five prompts run in `AlbumV106Tests`; new `AlbumV107Tests` cover every negative and numeric phrase, named people, local-only names and live albums. The audit table, speed numbers and screenshot totals stay in `UI-TEST-REPORT.md`.
+- **Report hygiene**: `UI-TEST-REPORT.md` includes only Media Pics rounds plus the current pass; pre-rename ReelMix video notes are removed from the review notes and generator. `docs/CI-FAILURES.md` stays the single CI log.
+- **Release**: `MediaPics_v1.0.7.ipa` (build 8), tag `v1.0.7`, with hero screenshots, contact sheets, `UI-TEST-REPORT.md`, `UI-TEST-SUMMARY.json` and `UI-Test-Evidence.zip`. Liquid Glass stays, all 12 UI shards stay, and older tags and releases are unchanged.
+
 ## Version 1.0.6 (build 7)
 
 Selection audit, people and faces, wider place names and faster album open and scroll.

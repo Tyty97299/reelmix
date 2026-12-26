@@ -10,8 +10,8 @@ struct AuditItem {
     let record: AssetRecord
 }
 
-/// A fixed library of 64 image fixtures: 52 real camera travel photos and 12 saved
-/// graphics that must never be picked by any album.
+/// A fixed library of 80 image fixtures: 67 real camera photos (travel, people, night,
+/// panorama and scenery) and 13 saved graphics that must never be picked by any album.
 enum SelectionAuditFixture {
     static let prompts: [String] = [
         "make an album of 30-50 pictures of my 2026 year",
@@ -22,10 +22,10 @@ enum SelectionAuditFixture {
     ]
 
     static let graphicCategories: Set<String> = [
-        "app-icon", "bull-logo", "scooter-illustration", "night-wallpaper", "abstract-art", "meme", "settings-screenshot"
+        "app-icon", "bull-logo", "scooter-illustration", "night-wallpaper", "abstract-art", "meme", "settings-screenshot", "screenshot"
     ]
 
-    static let travelCategories: Set<String> = ["beach", "sunset", "skyline", "landmark", "mountain"]
+    static let travelCategories: Set<String> = ["beach", "sunset", "skyline", "landmark", "mountain", "night", "panorama", "scenery"]
     static let peopleCategories: Set<String> = ["family-dinner", "selfie-portrait"]
 
     static let items: [AuditItem] = build()
@@ -88,6 +88,41 @@ enum SelectionAuditFixture {
             placeName = "Denver"; area = "Denver County"; region = "Colorado"
             country = "United States"; countryCode = "US"
             latitude = 39.739 + Double(index) * 0.003; longitude = -104.990 + Double(index) * 0.003
+        case "night":
+            evidence.labels = ["city", "night", "lights", "skyline", "sky"]
+            placeName = "New York"; area = "New York County"; region = "New York"
+            country = "United States"; countryCode = "US"
+            latitude = 40.713 + Double(min(index, 1)) * 0.001; longitude = -74.006 + Double(min(index, 1)) * 0.001
+            if index == 0 {
+                evidence.sharpness = 0.80
+                evidence.aestheticsScore = 0.35
+                evidence.fingerprint = "0000000000000001"
+            } else if index == 1 {
+                evidence.sharpness = 0.55
+                evidence.aestheticsScore = 0.25
+                evidence.fingerprint = "0000000000000003"
+            } else {
+                evidence.sharpness = 0.12
+                evidence.motionBlur = true
+                evidence.aestheticsScore = 0.10
+                evidence.fingerprint = "00000000000000ff"
+            }
+        case "panorama":
+            evidence.labels = ["mountain", "landscape", "sky", "panorama"]
+            placeName = "Denver"; area = "Denver County"; region = "Colorado"
+            country = "United States"; countryCode = "US"
+            latitude = 39.739; longitude = -104.990
+            evidence.pixelWidth = 6000
+            evidence.pixelHeight = 2000
+            evidence.sharpness = 0.80
+            evidence.aestheticsScore = 0.35
+        case "scenery":
+            evidence.labels = ["landscape", "lake", "mountain", "sky"]
+            placeName = "Denver"; area = "Denver County"; region = "Colorado"
+            country = "United States"; countryCode = "US"
+            latitude = 39.739; longitude = -104.990
+            evidence.sharpness = 0.80
+            evidence.aestheticsScore = 0.30
         case "family-dinner":
             evidence.labels = ["family", "dinner", "food", "meal", "people", "indoor", "smile"]
             evidence.hasFace = true
@@ -116,8 +151,8 @@ enum SelectionAuditFixture {
                                          date: date,
                                          latitude: latitude,
                                          longitude: longitude,
-                                         width: 3024,
-                                         height: 4032,
+                                         width: evidence.pixelWidth,
+                                         height: evidence.pixelHeight,
                                          placeName: placeName,
                                          area: area,
                                          region: region,
@@ -140,7 +175,7 @@ enum SelectionAuditFixture {
         evidence.labels = labels
         evidence.hasCameraMetadata = false
         evidence.isPNG = isPNG
-        evidence.isScreenshot = category == "settings-screenshot"
+        evidence.isScreenshot = category == "settings-screenshot" || category == "screenshot"
         evidence.flatColorShare = flat
         evidence.ocrText = ocr
         evidence.hasFace = face
@@ -162,7 +197,7 @@ enum SelectionAuditFixture {
                                          labels: labels,
                                          hasFace: face,
                                          hasPerson: face,
-                                         isScreenshot: category == "settings-screenshot",
+                                         isScreenshot: category == "settings-screenshot" || category == "screenshot",
                                          aesthetics: 0.95,
                                          date: date,
                                          latitude: 26.368,
@@ -180,8 +215,9 @@ enum SelectionAuditFixture {
 
     private static func build() -> [AuditItem] {
         let counts: [(String, Int)] = [
-            ("beach", 8), ("sunset", 8), ("skyline", 4), ("landmark", 3), ("mountain", 3),
-            ("family-dinner", 13), ("selfie-portrait", 13)
+            ("beach", 10), ("sunset", 10), ("skyline", 5), ("landmark", 4), ("mountain", 4),
+            ("family-dinner", 15), ("selfie-portrait", 14),
+            ("night", 3), ("panorama", 1), ("scenery", 1)
         ]
         var result: [AuditItem] = []
         var offset = 0
@@ -212,7 +248,8 @@ enum SelectionAuditFixture {
             ("abstract-art-0", "abstract-art", ["abstract art", "digital art", "pattern", "graphic", "green"], false, 0.69, false, 0, ""),
             ("meme-0", "meme", ["meme", "text", "dog", "funny"], false, 0.52, false, 0, "when the weekend starts"),
             ("settings-0", "settings-screenshot", ["screenshot", "settings", "text", "list"], true, 0.70, false, 0, ""),
-            ("settings-1", "settings-screenshot", ["screenshot", "settings", "text", "list"], true, 0.70, false, 0, "")
+            ("settings-1", "settings-screenshot", ["screenshot", "settings", "text", "list"], true, 0.70, false, 0, ""),
+            ("screenshot-0", "screenshot", ["screenshot", "beach", "text", "list"], true, 0.70, false, 0, "")
         ]
         for (index, item) in graphics.enumerated() {
             let date = TestCalendar.date(2026, 1 + (index % 11), 1 + ((offset + index) % 27), hour: 12)
@@ -274,9 +311,9 @@ final class AlbumV106Tests: XCTestCase {
 
     func testSelectionAuditFixtureLibraryPrompts() {
         let items = SelectionAuditFixture.items
-        XCTAssertEqual(items.count, 64, "the fixture library holds 52 real camera photos and 12 saved graphics")
-        XCTAssertEqual(items.filter { !$0.isGraphic }.count, 52)
-        XCTAssertEqual(items.filter { $0.isGraphic }.count, 12)
+        XCTAssertEqual(items.count, 80, "the fixture library holds 67 real camera photos and 13 saved graphics")
+        XCTAssertEqual(items.filter { !$0.isGraphic }.count, 67)
+        XCTAssertEqual(items.filter { $0.isGraphic }.count, 13)
         XCTAssertEqual(Set(items.filter { $0.isGraphic }.map(\.category)), SelectionAuditFixture.graphicCategories)
         let realCategories = Set(items.filter { !$0.isGraphic }.map(\.category))
         XCTAssertEqual(realCategories, SelectionAuditFixture.travelCategories.union(SelectionAuditFixture.peopleCategories))

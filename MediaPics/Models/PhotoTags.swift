@@ -138,6 +138,8 @@ struct PhotoTags: Codable, Hashable, Sendable {
     var subjects: [SubjectKind] = []
     var peopleCount: Int? = nil
     var knownPeople: [String] = []
+    /// Local display names for `knownPeople`, in the same order. Names live only on this iPhone.
+    var knownPersonNames: [String]? = nil
     var placeName: String? = nil
     var area: String? = nil
     var region: String? = nil

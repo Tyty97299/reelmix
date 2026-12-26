@@ -101,6 +101,12 @@ struct Album: Codable, Hashable, Identifiable, Sendable {
     var createdAt: Date
     var updatedAt: Date
     var remixCount: Int
+    /// Plain words for excluded kinds, for example "selfies left out".
+    var filterNote: String? = nil
+    /// Photo IDs added automatically on the latest live refresh, shown as a "N new" chip.
+    var newPhotoIDs: [String]? = nil
+    /// Photo IDs dismissed from the "N new" chip. They stay out of this album.
+    var dismissedNewIDs: [String]? = nil
     /// Photo IDs the owner removed from this album. They stay out after relaunch and after a remix.
     var excludedIDs: [String]? = nil
     /// Photo IDs the owner added by hand. They stay in even when they score low.
@@ -118,6 +124,16 @@ struct Album: Codable, Hashable, Identifiable, Sendable {
             quantityLower = newValue.lower
             quantityUpper = newValue.upper
         }
+    }
+
+    /// The count line shown to the owner. It always uses the photos shown and states
+    /// any excluded kind in plain words, for example "14 photos, selfies left out".
+    var countLine: String {
+        let base = "\(assetIDs.count) photos"
+        if let note = filterNote?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+            return base + ", " + note
+        }
+        return base
     }
 }
 
@@ -152,6 +168,10 @@ struct AlbumPromptParse: Equatable, Sendable {
     var personQuery: String? = nil
     var noPeople: Bool = false
     var noFaces: Bool = false
+    /// True for "no selfies" or "without selfies". Selfies only are excluded, not all faces.
+    var noSelfies: Bool = false
+    /// Excluded kinds as short keys: "selfie", "screenshot", "graphic", "blurry", "duplicate".
+    var excludedKinds: [String] = []
     var subjectGroups: [String] = []
     var subjectWords: [String] = []
     var excludedGroups: [String] = []
@@ -175,8 +195,46 @@ struct AlbumPromptParse: Equatable, Sendable {
         else if peopleFocus { parts.append("people") }
         if noPeople { parts.append("no people") }
         else if noFaces { parts.append("no faces") }
+        if !excludedKinds.isEmpty {
+            let words = excludedKinds.map { kind -> String in
+                switch kind {
+                case "selfie": return "selfies"
+                case "screenshot": return "screenshots"
+                case "graphic": return "graphics"
+                case "blurry": return "blurry photos"
+                case "duplicate": return "duplicates"
+                default: return kind
+                }
+            }
+            parts.append("no " + words.joined(separator: ", "))
+        }
         if !excludedGroups.isEmpty { parts.append("no " + excludedGroups.joined(separator: ", ")) }
         parts.append("\(orientation?.label ?? "Any") orientation")
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Plain words for the count line when filters leave kinds of photos out.
+    /// Example: "selfies left out" or "selfies and screenshots left out".
+    var filterNote: String? {
+        var words: [String] = []
+        for kind in excludedKinds {
+            switch kind {
+            case "selfie": if !words.contains("selfies") { words.append("selfies") }
+            case "screenshot": if !words.contains("screenshots") { words.append("screenshots") }
+            case "graphic": if !words.contains("graphics") { words.append("graphics") }
+            case "blurry": if !words.contains("blurry photos") { words.append("blurry photos") }
+            case "duplicate": if !words.contains("duplicates") { words.append("duplicates") }
+            default: break
+            }
+        }
+        if noPeople { words.append("people") }
+        if noFaces { words.append("faces") }
+        if onlyPeople && !noPeople && !noFaces { words.append("no-people photos") }
+        guard !words.isEmpty else { return nil }
+        let joined: String
+        if words.count == 1 { joined = words[0] }
+        else if words.count == 2 { joined = words[0] + " and " + words[1] }
+        else { joined = words.dropLast().joined(separator: ", ") + " and " + (words.last ?? "") }
+        return joined + " left out"
     }
 }
