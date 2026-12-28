@@ -62,7 +62,7 @@ final class AlbumV109Tests: XCTestCase {
         XCTAssertFalse(silent.hasAudio, "with no audio the video stays silent")
         XCTAssertEqual(silent.syncedBeatCount, 0)
 
-        let withText = AlbumVideoSettings(titleText: "Trip 2026", endCardText: "The End", secondsPerPhoto: 3.0)
+        let withText = AlbumVideoSettings(secondsPerPhoto: 3.0, titleText: "Trip 2026", endCardText: "The End")
         let timeline = AlbumVideoTimeline(photoCount: 3, settings: withText)
         XCTAssertFalse(timeline.isEndCardFrame(0))
         XCTAssertFalse(timeline.isEndCardFrame(timeline.totalFrames / 2))
