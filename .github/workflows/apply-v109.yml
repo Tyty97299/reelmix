@@ -1,0 +1,36 @@
+name: Apply v1.0.9 patch
+on:
+  workflow_dispatch:
+    inputs:
+      patch_url:
+        description: Raw patch url
+        required: true
+      patch_sha256:
+        description: sha256 of the patch
+        required: true
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download and verify the patch
+        run: |
+          set -euo pipefail
+          curl -fsSL "${{ inputs.patch_url }}" -o /tmp/v109.patch
+          wc -c /tmp/v109.patch
+          echo "${{ inputs.patch_sha256 }}  /tmp/v109.patch" | sha256sum -c -
+          if grep -n '\.github/workflows' /tmp/v109.patch; then echo 'patch touches workflows, refusing'; exit 1; fi
+      - name: Apply, commit and push
+        run: |
+          set -euo pipefail
+          git config user.name 'Tyty97299'
+          git config user.email 'tyty.dubois.972@gmail.com'
+          git apply --index /tmp/v109.patch
+          git commit -m 'Media Pics v1.0.9: video text, music, beat sync and gallery reload fix'
+          git push origin HEAD:main
