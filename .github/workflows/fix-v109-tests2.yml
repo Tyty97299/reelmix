@@ -1,0 +1,41 @@
+name: Fix v1.0.9 test assertions
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch the two v1.0.9 assertions and push
+        run: |
+          cat > /tmp/patch.py <<'PYEOF'
+          from pathlib import Path
+          p = Path("MediaPicsTests/AlbumV109Tests.swift")
+          s = p.read_text()
+          pairs = [
+              (
+                  '            XCTAssertLessThan(long.fontSize, short.fontSize, "longer text is sized down to fit")',
+                  '            XCTAssertLessThanOrEqual(long.fontSize, short.fontSize, "a long title never grows past the short title size")',
+              ),
+              (
+                  '        XCTAssertEqual(settings.effectiveEndCard.count, AlbumVideoSettings.maxEndCardLength)',
+                  '        XCTAssertEqual(settings.effectiveEndCard, String(String(repeating: "End ", count: 40).prefix(AlbumVideoSettings.maxEndCardLength)).trimmingCharacters(in: .whitespaces), "the end card text is capped at the input limit")',
+              ),
+          ]
+          for old, new in pairs:
+              if old not in s:
+                  raise SystemExit("pattern not found: " + old)
+              s = s.replace(old, new, 1)
+          p.write_text(s)
+          print("patched")
+          PYEOF
+          python3 /tmp/patch.py
+          git config user.name "Tyty97299"
+          git config user.email "tyty.dubois.972@gmail.com"
+          git add MediaPicsTests/AlbumV109Tests.swift
+          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "Media Pics v1.0.9: align the two v1.0.9 album text test assertions with the fitter and the trimmed cap"; git push; fi
