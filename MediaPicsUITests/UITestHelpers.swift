@@ -85,6 +85,35 @@ class MediaPicsUITestCase: XCTestCase {
         return gridTitle.waitForExistence(timeout: 5)
     }
 
+    /// Waits until the gallery reads the same album count on two checks in a row.
+    /// The gallery reloads from the store after an album closes, so a fixed sleep is
+    /// never enough on a slow simulator.
+    @discardableResult
+    func waitForAlbumCount(_ app: XCUIApplication, _ expected: Int, timeout: TimeInterval = 18) -> Bool {
+        let element = app.descendants(matching: .any)["mediapics.albumCount"].firstMatch
+        let target = "\(expected) albums"
+        let targetLive = "\(expected) live albums"
+        let deadline = Date().addingTimeInterval(timeout)
+        var stable = 0
+        while Date() < deadline {
+            if element.exists {
+                let value = (element.value as? String) ?? ""
+                let label = element.label
+                let matches = value.contains(target) || value.contains(targetLive) || label.contains(targetLive) || label.contains(target)
+                if matches {
+                    stable += 1
+                    if stable >= 2 { return true }
+                } else {
+                    stable = 0
+                }
+            } else {
+                stable = 0
+            }
+            UI.sleep(0.25)
+        }
+        return false
+    }
+
     /// Opens a photo tile by its accessibility identifier, never by screen position.
     @discardableResult
     func openPhoto(_ app: XCUIApplication, number: Int, label: String) -> Bool {

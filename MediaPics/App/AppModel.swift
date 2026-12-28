@@ -47,6 +47,7 @@ final class AppModel: ObservableObject {
     private var isObservingLibrary = false
     private var autoResumeAfterMemoryWarning = false
     private let albumOpenCache = AlbumOpenCache()
+    private var persistTask: Task<Void, Never>?
 
     init(store: AssetIndexStore, albumStore: AlbumStore = AlbumStore(), personNameStore: PersonNameStore = PersonNameStore()) {
         self.store = store
@@ -339,7 +340,21 @@ final class AppModel: ObservableObject {
 
     private func persistAlbums() {
         let snapshot = albums
-        Task { await albumStore.save(snapshot) }
+        let previous = persistTask
+        persistTask = Task {
+            if let previous {
+                await previous.value
+            }
+            await albumStore.save(snapshot)
+        }
+    }
+
+    /// Waits for the pending album save, then reloads the gallery from the store so a
+    /// new selection album and updated photo counts show at once when an album closes.
+    func reloadAlbumsFromStore() async {
+        await persistTask?.value
+        albums = await albumStore.albums()
+        albumOpenCache.invalidate()
     }
 
     /// Gives recurring faces the same stable person id ("Person 1", "Person 2"...) from the

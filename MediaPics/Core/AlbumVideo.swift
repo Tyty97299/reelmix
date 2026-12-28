@@ -3,6 +3,7 @@ import AVFoundation
 import UIKit
 import Photos
 import CoreGraphics
+import CoreMedia
 
 /// The three album video looks. Slow zoom is the default; soft crossfade blends each
 /// photo into the next; hard cut switches at the photo boundary. Every video is silent.
@@ -66,23 +67,56 @@ enum AlbumVideoSize: String, Codable, CaseIterable, Identifiable, Sendable {
 
 /// Settings for one album video export. The per-photo length is always clamped to
 /// 1.5...5 seconds; the defaults are slow zoom, 3 seconds and 1080 x 1920.
+/// Optional title and end card text stay inside the TikTok middle safe zone. Optional
+/// imported music is trimmed to the video length, faded in and out, and its beats can
+/// snap the photo changes. With no audio the video stays silent.
 struct AlbumVideoSettings: Codable, Hashable, Sendable {
     static let minSecondsPerPhoto: Double = 1.5
     static let maxSecondsPerPhoto: Double = 5.0
     static let defaultSecondsPerPhoto: Double = 3.0
     static let zoomAmount: Double = 0.08
     static let crossfadeSeconds: Double = 0.6
+    static let endCardSeconds: Double = 1.5
+    static let defaultMusicVolume: Double = 0.8
+    static let defaultFadeInSeconds: Double = 0.5
+    static let defaultFadeOutSeconds: Double = 0.8
+    static let maxTitleLength: Int = 80
+    static let maxEndCardLength: Int = 60
 
     var look: AlbumVideoLook
     var secondsPerPhoto: Double
     var size: AlbumVideoSize
+    var titleText: String
+    var endCardText: String
+    var audioURL: URL?
+    var musicVolume: Double
+    var musicFadeIn: Double
+    var musicFadeOut: Double
+    var beatTimes: [Double]
+    var beatSyncEnabled: Bool
 
     init(look: AlbumVideoLook = .slowZoom,
          secondsPerPhoto: Double = AlbumVideoSettings.defaultSecondsPerPhoto,
-         size: AlbumVideoSize = .portrait1080) {
+         size: AlbumVideoSize = .portrait1080,
+         titleText: String = "",
+         endCardText: String = "",
+         audioURL: URL? = nil,
+         musicVolume: Double = AlbumVideoSettings.defaultMusicVolume,
+         musicFadeIn: Double = AlbumVideoSettings.defaultFadeInSeconds,
+         musicFadeOut: Double = AlbumVideoSettings.defaultFadeOutSeconds,
+         beatTimes: [Double] = [],
+         beatSyncEnabled: Bool = true) {
         self.look = look
         self.secondsPerPhoto = AlbumVideoSettings.clampedSeconds(secondsPerPhoto)
         self.size = size
+        self.titleText = String(titleText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(AlbumVideoSettings.maxTitleLength))
+        self.endCardText = String(endCardText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(AlbumVideoSettings.maxEndCardLength))
+        self.audioURL = audioURL
+        self.musicVolume = min(max(musicVolume, 0.0), 1.0)
+        self.musicFadeIn = max(0.0, musicFadeIn)
+        self.musicFadeOut = max(0.0, musicFadeOut)
+        self.beatTimes = beatTimes.filter { $0.isFinite && $0 > 0 }.sorted()
+        self.beatSyncEnabled = beatSyncEnabled
     }
 
     static func clampedSeconds(_ value: Double) -> Double {
@@ -95,6 +129,29 @@ struct AlbumVideoSettings: Codable, Hashable, Sendable {
 
     var durationLine: String {
         String(format: "%.1f s per photo · %@", safeSecondsPerPhoto, look.label)
+    }
+
+    var hasAudio: Bool { audioURL != nil }
+
+    var effectiveTitle: String {
+        titleText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var effectiveEndCard: String {
+        endCardText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var syncedBeatCount: Int {
+        guard beatSyncEnabled, audioURL != nil else { return 0 }
+        return beatTimes.count
+    }
+
+    var beatSyncLine: String {
+        guard audioURL != nil else { return "Add music to find beats and sync photo changes." }
+        if !beatSyncEnabled { return "Beat sync off · photo changes stay on the timer." }
+        let count = beatTimes.count
+        guard count > 0 else { return "No beats found · photo changes stay on the timer." }
+        return "\(count) beats · Synced · photo changes snap to the beat"
     }
 }
 
@@ -109,9 +166,10 @@ struct AlbumVideoFrameState: Equatable, Sendable {
     let secondaryZoom: Double
 }
 
-/// The exact frame timeline for one album video: 30 fps, silent, every photo shown for
-/// the chosen per-photo length. First frame is the first photo at full opacity and the
-/// last frame is the last photo at full opacity.
+/// The exact frame timeline for one album video: 30 fps, every photo shown for the
+/// chosen per-photo length. When music is chosen and beats are found, the photo
+/// boundaries snap to those beats. First frame is the first photo and the last frame
+/// is the last photo.
 struct AlbumVideoTimeline: Equatable, Sendable {
     static let framesPerSecond: Int32 = 30
 
@@ -119,12 +177,18 @@ struct AlbumVideoTimeline: Equatable, Sendable {
     let secondsPerPhoto: Double
     let look: AlbumVideoLook
     let framesPerSecond: Int32
+    /// Photo boundary times in seconds. First is 0, last is the total duration.
+    let cuts: [Double]
 
     init(photoCount: Int, settings: AlbumVideoSettings, framesPerSecond: Int32 = AlbumVideoTimeline.framesPerSecond) {
         self.photoCount = max(0, photoCount)
         self.secondsPerPhoto = settings.safeSecondsPerPhoto
         self.look = settings.look
         self.framesPerSecond = max(1, framesPerSecond)
+        self.cuts = AlbumBeatSync.photoCuts(secondsPerPhoto: self.secondsPerPhoto,
+                                            photoCount: self.photoCount,
+                                            beats: settings.beatTimes,
+                                            enabled: settings.beatSyncEnabled && settings.audioURL != nil)
     }
 
     var totalDuration: Double {
@@ -145,16 +209,35 @@ struct AlbumVideoTimeline: Equatable, Sendable {
         return t * t * (3.0 - 2.0 * t)
     }
 
+    /// True on the last 1.5 seconds (or the last photo when it is shorter).
+    func isEndCardFrame(_ frame: Int) -> Bool {
+        guard photoCount > 0, totalDuration > 0 else { return false }
+        let time = Double(min(max(frame, 0), max(0, totalFrames - 1))) / Double(framesPerSecond)
+        return time >= max(0, totalDuration - min(AlbumVideoSettings.endCardSeconds, secondsPerPhoto))
+    }
+
     func frameState(atFrame frame: Int) -> AlbumVideoFrameState {
         guard photoCount > 0 else {
             return AlbumVideoFrameState(primaryIndex: 0, secondaryIndex: nil, secondaryAlpha: 0, primaryZoom: 1, secondaryZoom: 1)
         }
         let clampedFrame = min(max(frame, 0), max(0, totalFrames - 1))
         let time = Double(clampedFrame) / Double(framesPerSecond)
-        let rawIndex = Int(time / secondsPerPhoto)
-        let index = min(photoCount - 1, max(0, rawIndex))
-        let local = max(0, min(secondsPerPhoto, time - Double(index) * secondsPerPhoto))
-        let progress = secondsPerPhoto > 0 ? local / secondsPerPhoto : 0
+        var index = 0
+        if cuts.count > 1 {
+            for candidate in 0..<photoCount {
+                if candidate + 1 < cuts.count, time >= cuts[candidate + 1] {
+                    index = candidate + 1
+                }
+            }
+        } else {
+            index = Int(time / secondsPerPhoto)
+        }
+        index = min(photoCount - 1, max(0, index))
+        let start = cuts.indices.contains(index) ? cuts[index] : Double(index) * secondsPerPhoto
+        let end = cuts.indices.contains(index + 1) ? cuts[index + 1] : totalDuration
+        let photoDuration = max(0.001, end - start)
+        let local = min(max(0, time - start), photoDuration)
+        let progress = photoDuration > 0 ? local / photoDuration : 0
         let eased = AlbumVideoTimeline.smoothStep(progress)
         let primaryZoom = 1.0 + AlbumVideoSettings.zoomAmount * eased
 
@@ -162,9 +245,9 @@ struct AlbumVideoTimeline: Equatable, Sendable {
         var secondaryAlpha = 0.0
         var secondaryZoom = 1.0
         if look == .softCrossfade, index + 1 < photoCount {
-            let fade = transitionDuration
+            let fade = min(AlbumVideoSettings.crossfadeSeconds, photoDuration * 0.3)
             if fade > 0 {
-                let fadeStart = secondsPerPhoto - fade
+                let fadeStart = photoDuration - fade
                 if local >= fadeStart {
                     let fadeProgress = min(1.0, max(0.0, (local - fadeStart) / fade))
                     secondaryIndex = index + 1
@@ -198,6 +281,408 @@ struct AlbumVideoPlan: Equatable, Sendable {
     var durationSeconds: Double { timeline.totalDuration }
     var totalFrames: Int { timeline.totalFrames }
     var isEmpty: Bool { assetIDs.isEmpty }
+}
+
+/// Beat snapping: turns raw beat times into photo cuts. With no music or beats the
+/// cuts stay evenly spaced on the per-photo timer.
+enum AlbumBeatSync {
+    static func photoCuts(secondsPerPhoto: Double,
+                          photoCount: Int,
+                          beats: [Double],
+                          enabled: Bool) -> [Double] {
+        guard photoCount > 0 else { return [] }
+        let step = max(0.1, secondsPerPhoto)
+        let total = Double(photoCount) * step
+        guard enabled, !beats.isEmpty else {
+            return (0...photoCount).map { Double($0) * step }
+        }
+        let usable = beats.filter { $0.isFinite && $0 > 0 && $0 < total }.sorted()
+        guard !usable.isEmpty else {
+            return (0...photoCount).map { Double($0) * step }
+        }
+        let tolerance = max(0.35, step * 0.45)
+        var cuts: [Double] = [0]
+        for index in 1..<photoCount {
+            let target = Double(index) * step
+            let nearest = usable.min { abs($0 - target) < abs($1 - target) }
+            var cut = target
+            if let nearest, abs(nearest - target) <= tolerance {
+                cut = nearest
+            }
+            let minNext = (cuts.last ?? 0) + 0.25
+            let slotsLeft = photoCount - index
+            let maxNext = total - 0.25 * Double(slotsLeft)
+            cut = min(max(cut, minNext), max(minNext, maxNext))
+            cuts.append(cut)
+        }
+        cuts.append(total)
+        return cuts
+    }
+}
+
+/// One audio trim plan: start at the beginning, stop at the video length, fade in and
+/// out, and keep the volume in 0...1.
+struct AlbumAudioTrimPlan: Equatable, Sendable {
+    let start: Double
+    let duration: Double
+    let fadeIn: Double
+    let fadeOut: Double
+    let volume: Float
+
+    static func plan(audioDuration: Double,
+                     videoDuration: Double,
+                     volume: Double,
+                     fadeIn: Double,
+                     fadeOut: Double) -> AlbumAudioTrimPlan {
+        let audio = max(0, audioDuration.isFinite ? audioDuration : 0)
+        let video = max(0, videoDuration.isFinite ? videoDuration : 0)
+        let duration = min(audio, video)
+        let gain = Float(min(max(volume, 0.0), 1.0))
+        let fadeInClamped = min(max(0, fadeIn), duration / 2)
+        let fadeOutClamped = min(max(0, fadeOut), duration / 2)
+        return AlbumAudioTrimPlan(start: 0,
+                                  duration: duration,
+                                  fadeIn: fadeInClamped,
+                                  fadeOut: fadeOutClamped,
+                                  volume: gain)
+    }
+
+    var trimmedLine: String {
+        String(format: "Trimmed to %.1f s · fade in %.1f s · fade out %.1f s · volume %d%%",
+               duration, fadeIn, fadeOut, Int((Double(volume) * 100).rounded()))
+    }
+}
+
+/// Finds beats from audio samples. A beat is a sharp rise in short-time energy that is
+/// louder than its neighbours; beats closer than 0.22 s collapse into one.
+enum AlbumBeatDetector {
+    static func duration(of url: URL) async -> Double {
+        let asset = AVURLAsset(url: url)
+        guard let time = try? await asset.load(.duration) else { return 0 }
+        let seconds = time.seconds
+        return seconds.isFinite ? max(0, seconds) : 0
+    }
+
+    /// Reads the audio track as 22.05 kHz mono float samples, then finds beats.
+    static func detectBeats(in url: URL) async -> [Double] {
+        let asset = AVURLAsset(url: url)
+        guard let track = try? await asset.loadTracks(withMediaType: .audio).first,
+              let reader = try? AVAssetReader(asset: asset) else { return [] }
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+            AVSampleRateKey: 22_050,
+            AVNumberOfChannelsKey: 1
+        ]
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
+        guard reader.canAdd(output) else { return [] }
+        reader.add(output)
+        guard reader.startReading() else { return [] }
+        var samples: [Float] = []
+        let maxSamples = 22_050 * 180
+        while samples.count < maxSamples, let buffer = output.copyNextSampleBuffer() {
+            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+            var length = 0
+            var pointer: UnsafeMutablePointer<Int8>?
+            let status = CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &length, dataPointerOut: &pointer)
+            guard status == kCMBlockBufferNoErr, let pointer, length > 0 else { continue }
+            let count = length / MemoryLayout<Float>.size
+            pointer.withMemoryRebound(to: Float.self, capacity: count) { typed in
+                let room = maxSamples - samples.count
+                let take = min(count, room)
+                samples.append(contentsOf: UnsafeBufferPointer(start: typed, count: take))
+            }
+        }
+        reader.cancelReading()
+        return detectBeats(samples: samples, sampleRate: 22_050)
+    }
+
+    static func detectBeats(samples: [Float], sampleRate: Double) -> [Double] {
+        let rate = sampleRate.isFinite && sampleRate > 0 ? sampleRate : 44_100
+        let hop = max(1, Int(rate * 0.01))
+        let window = hop * 2
+        guard samples.count >= window * 4 else { return [] }
+        var energies: [Double] = []
+        var start = 0
+        while start + window <= samples.count {
+            var sum = 0.0
+            for offset in 0..<window {
+                let value = Double(samples[start + offset])
+                sum += value * value
+            }
+            energies.append(sum / Double(window))
+            start += hop
+        }
+        guard energies.count > 2 else { return [] }
+        var onsets = [Double](repeating: 0, count: energies.count)
+        for index in 1..<energies.count {
+            let rise = energies[index] - energies[index - 1]
+            if rise > 0 { onsets[index] = rise }
+        }
+        let frameDuration = Double(hop) / rate
+        let meanWindow = max(2, Int(0.30 / frameDuration))
+        let minGap = max(1, Int(0.22 / frameDuration))
+        var beats: [Double] = []
+        var lastIndex = -minGap
+        for index in 1..<onsets.count {
+            let value = onsets[index]
+            guard value > 0 else { continue }
+            let peakFrom = max(1, index - 2)
+            let peakTo = min(onsets.count - 1, index + 2)
+            var isPeak = true
+            for other in peakFrom...peakTo where other != index && onsets[other] > value {
+                isPeak = false
+                break
+            }
+            guard isPeak else { continue }
+            let low = max(1, index - meanWindow)
+            let high = min(onsets.count - 1, index + meanWindow)
+            var mean = 0.0
+            var count = 0
+            for other in low...high {
+                mean += onsets[other]
+                count += 1
+            }
+            mean = count > 0 ? mean / Double(count) : 0
+            let threshold = max(1e-7, mean * 2.0)
+            guard value > threshold, index - lastIndex >= minGap else { continue }
+            beats.append(Double(index) * frameDuration)
+            lastIndex = index
+        }
+        return beats
+    }
+}
+
+/// Copies a picked audio file into the app's temporary folder so the exporter can read
+/// it after the Files picker closes. No network code.
+enum AlbumAudioImporter {
+    static func copyToLocal(url: URL) throws -> URL {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let ext = url.pathExtension.isEmpty ? "m4a" : url.pathExtension
+        let target = FileManager.default.temporaryDirectory.appendingPathComponent("MediaPics-Music-\(UUID().uuidString).\(ext)")
+        try? FileManager.default.removeItem(at: target)
+        try FileManager.default.copyItem(at: url, to: target)
+        return target
+    }
+}
+
+/// Writes a short 120 BPM click track for the UI test fixture. It is a real WAV file,
+/// so the beat detector and audio mux run the same code as a track picked in Files.
+enum AlbumAudioFixture {
+    static func makeClickTrack(duration: Double = 6.0, bpm: Double = 120.0) throws -> URL {
+        let sampleRate = 44_100
+        let count = max(1, Int(duration * Double(sampleRate)))
+        let interval = 60.0 / max(30.0, bpm)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("MediaPics-ClickTrack-\(UUID().uuidString).wav")
+        var pcm = Data()
+        pcm.reserveCapacity(count * 2)
+        for index in 0..<count {
+            let time = Double(index) / Double(sampleRate)
+            let sinceBeat = time.truncatingRemainder(dividingBy: interval)
+            var value = 0.0
+            if sinceBeat < 0.035 {
+                let envelope = exp(-sinceBeat * 70.0)
+                value = sin(2.0 * Double.pi * 1_000.0 * sinceBeat) * envelope * 0.9
+            }
+            let sample = Int16(max(-1.0, min(1.0, value)) * 32_000.0)
+            var little = sample.littleEndian
+            withUnsafeBytes(of: &little) { pcm.append(contentsOf: $0) }
+        }
+        var data = Data()
+        func add32(_ value: UInt32) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        func add16(_ value: UInt16) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        data.append(contentsOf: Array("RIFF".utf8))
+        add32(UInt32(36 + pcm.count))
+        data.append(contentsOf: Array("WAVE".utf8))
+        data.append(contentsOf: Array("fmt ".utf8))
+        add32(16)
+        add16(1)
+        add16(1)
+        add32(UInt32(sampleRate))
+        add32(UInt32(sampleRate * 2))
+        add16(2)
+        add16(16)
+        data.append(contentsOf: Array("data".utf8))
+        add32(UInt32(pcm.count))
+        data.append(pcm)
+        try data.write(to: url, options: [.atomic])
+        return url
+    }
+}
+
+/// Adds the chosen music to the silent video: trimmed to the video length, with a
+/// fade in and a fade out and the chosen volume. With no audio the video is untouched.
+enum AlbumAudioMux {
+    static func mux(videoURL: URL, audioURL: URL, plan: AlbumAudioTrimPlan) async throws -> URL {
+        guard plan.duration > 0 else {
+            throw AlbumVideoExportError.writerFailed("The audio file has no sound for this video length.")
+        }
+        let videoAsset = AVURLAsset(url: videoURL)
+        let audioAsset = AVURLAsset(url: audioURL)
+        guard let videoSource = try await videoAsset.loadTracks(withMediaType: .video).first,
+              let audioSource = try await audioAsset.loadTracks(withMediaType: .audio).first else {
+            throw AlbumVideoExportError.writerFailed("The chosen file has no audio track.")
+        }
+        let videoTime = try await videoAsset.load(.duration)
+        let audioTime = try await audioAsset.load(.duration)
+        let videoSeconds = videoTime.seconds
+        let audioSeconds = audioTime.seconds
+        let usable = min(plan.duration, min(videoSeconds, audioSeconds))
+        guard usable > 0 else {
+            throw AlbumVideoExportError.writerFailed("The audio file is too short for this video.")
+        }
+        let composition = AVMutableComposition()
+        guard let videoTrack = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+              let audioTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+            throw AlbumVideoExportError.writerFailed("The video tracks could not be joined.")
+        }
+        try videoTrack.insertTimeRange(CMTimeRange(start: .zero, duration: videoTime), of: videoSource, at: .zero)
+        videoTrack.preferredTransform = try await videoSource.load(.preferredTransform)
+        let trimRange = CMTimeRange(start: .zero, duration: CMTime(seconds: usable, preferredTimescale: 600))
+        try audioTrack.insertTimeRange(trimRange, of: audioSource, at: .zero)
+
+        let mix = AVMutableAudioMix()
+        let parameters = AVMutableAudioMixInputParameters(track: audioTrack)
+        parameters.setVolume(plan.volume, at: .zero)
+        if plan.fadeIn > 0 {
+            parameters.setVolumeRamp(fromStartVolume: 0,
+                                     toEndVolume: plan.volume,
+                                     timeRange: CMTimeRange(start: .zero, duration: CMTime(seconds: plan.fadeIn, preferredTimescale: 600)))
+        }
+        if plan.fadeOut > 0 {
+            let start = max(0, usable - plan.fadeOut)
+            parameters.setVolumeRamp(fromStartVolume: plan.volume,
+                                     toEndVolume: 0,
+                                     timeRange: CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600),
+                                                            duration: CMTime(seconds: plan.fadeOut, preferredTimescale: 600)))
+        }
+        mix.inputParameters = [parameters]
+
+        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("MediaPics-AlbumVideo-Music-\(UUID().uuidString).mp4")
+        try? FileManager.default.removeItem(at: outputURL)
+        guard let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
+            throw AlbumVideoExportError.writerFailed("The audio mixer could not start.")
+        }
+        session.outputURL = outputURL
+        session.outputFileType = .mp4
+        session.audioMix = mix
+        session.shouldOptimizeForNetworkUse = false
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            session.exportAsynchronously {
+                continuation.resume()
+            }
+        }
+        guard session.status == .completed else {
+            throw AlbumVideoExportError.writerFailed(session.error?.localizedDescription ?? "The music could not be added to the video.")
+        }
+        return outputURL
+    }
+}
+
+/// One fitted text overlay drawn on a video frame. The text is always inside the
+/// TikTok middle safe zone and its font is the largest size that fits the whole text.
+struct AlbumVideoTextOverlay: Equatable, Sendable {
+    let text: String
+    let fontSize: CGFloat
+    let rect: CGRect
+    let isEndCard: Bool
+
+    var font: UIFont {
+        UIFont.systemFont(ofSize: fontSize, weight: isEndCard ? .heavy : .bold)
+    }
+}
+
+/// Places and sizes video text. The middle safe zone keeps text away from the top
+/// caption area, the bottom caption and controls, and the right-side TikTok buttons.
+enum AlbumVideoTextLayout {
+    static func safeRect(canvas: CGSize) -> CGRect {
+        let width = max(1, canvas.width)
+        let height = max(1, canvas.height)
+        if height > width * 1.2 {
+            return CGRect(x: width * 0.06, y: height * 0.20, width: width * 0.74, height: height * 0.46)
+        }
+        return CGRect(x: width * 0.06, y: height * 0.15, width: width * 0.74, height: height * 0.60)
+    }
+
+    static func measuredHeight(text: String, fontSize: CGFloat, weight: UIFont.Weight, width: CGFloat) -> CGFloat {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        paragraph.lineBreakMode = .byWordWrapping
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: fontSize, weight: weight),
+            .paragraphStyle: paragraph
+        ]
+        let bounds = (text as NSString).boundingRect(with: CGSize(width: max(1, width), height: .greatestFiniteMagnitude),
+                                                     options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                                     attributes: attributes,
+                                                     context: nil)
+        return ceil(bounds.height)
+    }
+
+    static func fittedFontSize(text: String, in box: CGSize, preferred: CGFloat, weight: UIFont.Weight) -> CGFloat {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, box.width > 0, box.height > 0 else { return 1 }
+        var low: CGFloat = 1
+        var high = max(1, preferred)
+        for _ in 0..<22 {
+            let mid = (low + high) / 2
+            let height = measuredHeight(text: clean, fontSize: mid, weight: weight, width: box.width)
+            if height <= box.height {
+                low = mid
+            } else {
+                high = mid
+            }
+        }
+        return max(1, floor(low * 10) / 10)
+    }
+
+    static func overlay(text: String,
+                        canvas: CGSize,
+                        preferredFontSize: CGFloat,
+                        isEndCard: Bool) -> AlbumVideoTextOverlay? {
+        let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(isEndCard ? AlbumVideoSettings.maxEndCardLength : AlbumVideoSettings.maxTitleLength))
+        guard !clean.isEmpty else { return nil }
+        let safe = safeRect(canvas: canvas)
+        let box = safe.insetBy(dx: safe.width * 0.04, dy: safe.height * 0.04)
+        let weight: UIFont.Weight = isEndCard ? .heavy : .bold
+        let size = fittedFontSize(text: clean, in: box.size, preferred: preferredFontSize, weight: weight)
+        let height = min(box.height, measuredHeight(text: clean, fontSize: size, weight: weight, width: box.width))
+        let y = isEndCard ? box.midY - height / 2 : box.minY + box.height * 0.04
+        let rect = CGRect(x: box.minX, y: min(max(y, box.minY), max(box.minY, box.maxY - height)), width: box.width, height: height)
+        return AlbumVideoTextOverlay(text: clean, fontSize: size, rect: rect, isEndCard: isEndCard)
+    }
+
+    static func draw(_ overlay: AlbumVideoTextOverlay, in context: CGContext) {
+        UIGraphicsPushContext(context)
+        let scrim = UIBezierPath(roundedRect: overlay.rect.insetBy(dx: -20, dy: -14), cornerRadius: 28)
+        UIColor.black.withAlphaComponent(0.38).setFill()
+        scrim.fill()
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        paragraph.lineBreakMode = .byWordWrapping
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: overlay.font,
+            .foregroundColor: UIColor.white,
+            .paragraphStyle: paragraph,
+            .strokeColor: UIColor.black.withAlphaComponent(0.55),
+            .strokeWidth: -2.0
+        ]
+        (overlay.text as NSString).draw(with: overlay.rect,
+                                        options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                        attributes: attributes,
+                                        context: nil)
+        UIGraphicsPopContext()
+    }
 }
 
 enum AlbumVideoExportError: LocalizedError, Equatable {
@@ -282,6 +767,15 @@ enum AlbumVideoExporter {
                                  maxPixelSize: CGFloat(max(plan.width, plan.height)))
         guard let firstImage = await loader.image(at: 0) else { throw AlbumVideoExportError.imageUnavailable }
         _ = firstImage
+        let canvas = CGSize(width: plan.width, height: plan.height)
+        let titleOverlay = AlbumVideoTextLayout.overlay(text: settings.effectiveTitle,
+                                                        canvas: canvas,
+                                                        preferredFontSize: CGFloat(plan.width) * 0.075,
+                                                        isEndCard: false)
+        let endCardOverlay = AlbumVideoTextLayout.overlay(text: settings.effectiveEndCard,
+                                                          canvas: canvas,
+                                                          preferredFontSize: CGFloat(plan.width) * 0.095,
+                                                          isEndCard: true)
 
         let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("MediaPics-AlbumVideo-\(UUID().uuidString).mp4")
         try? FileManager.default.removeItem(at: outputURL)
@@ -344,6 +838,7 @@ enum AlbumVideoExporter {
                 throw AlbumVideoExportError.writerFailed("A video frame buffer could not be made.")
             }
             CVPixelBufferLockBaseAddress(buffer, [])
+            let showEndCard = timeline.isEndCardFrame(frame)
             let drawn = drawFrame(into: buffer,
                                   width: plan.width,
                                   height: plan.height,
@@ -351,7 +846,9 @@ enum AlbumVideoExporter {
                                   primaryZoom: state.primaryZoom,
                                   secondary: secondary,
                                   secondaryAlpha: state.secondaryAlpha,
-                                  secondaryZoom: state.secondaryZoom)
+                                  secondaryZoom: state.secondaryZoom,
+                                  titleOverlay: showEndCard ? nil : titleOverlay,
+                                  endCardOverlay: showEndCard ? endCardOverlay : nil)
             CVPixelBufferUnlockBaseAddress(buffer, [])
             guard drawn else {
                 throw AlbumVideoExportError.writerFailed("A video frame could not be drawn.")
@@ -373,6 +870,17 @@ enum AlbumVideoExporter {
         guard writer.status == .completed else {
             throw AlbumVideoExportError.writerFailed(writer.error?.localizedDescription ?? "The video could not be finished.")
         }
+        if let audioURL = settings.audioURL {
+            let audioDuration = await AlbumBeatDetector.duration(of: audioURL)
+            let trim = AlbumAudioTrimPlan.plan(audioDuration: audioDuration,
+                                               videoDuration: timeline.totalDuration,
+                                               volume: settings.musicVolume,
+                                               fadeIn: settings.musicFadeIn,
+                                               fadeOut: settings.musicFadeOut)
+            let mixed = try await AlbumAudioMux.mux(videoURL: outputURL, audioURL: audioURL, plan: trim)
+            try? FileManager.default.removeItem(at: outputURL)
+            return mixed
+        }
         return outputURL
     }
 
@@ -383,7 +891,9 @@ enum AlbumVideoExporter {
                                   primaryZoom: Double,
                                   secondary: CGImage?,
                                   secondaryAlpha: Double,
-                                  secondaryZoom: Double) -> Bool {
+                                  secondaryZoom: Double,
+                                  titleOverlay: AlbumVideoTextOverlay?,
+                                  endCardOverlay: AlbumVideoTextOverlay?) -> Bool {
         guard let base = CVPixelBufferGetBaseAddress(buffer) else { return false }
         let bytesPerRow = CVPixelBufferGetBytesPerRow(buffer)
         let bitmapInfo = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
@@ -403,6 +913,12 @@ enum AlbumVideoExporter {
         draw(image: primary, in: context, width: width, height: height, zoom: primaryZoom, alpha: 1.0)
         if let secondary, secondaryAlpha > 0 {
             draw(image: secondary, in: context, width: width, height: height, zoom: secondaryZoom, alpha: secondaryAlpha)
+        }
+        if let titleOverlay {
+            AlbumVideoTextLayout.draw(titleOverlay, in: context)
+        }
+        if let endCardOverlay {
+            AlbumVideoTextLayout.draw(endCardOverlay, in: context)
         }
         context.restoreGState()
         return true

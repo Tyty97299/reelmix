@@ -1,3 +1,15 @@
+## Round 5 (Media Pics 1.0.9)
+
+Tested build: Media Pics 1.0.9 (build 1), photo-album app, bundle identifier `com.tyty97299.reelmix`.
+
+- Text on the video: optional title and end card, from the album name or own words. `AlbumVideoTextLayout` keeps text inside the TikTok middle safe zone and fits the font to the whole text, never clipped. The sheet shows a clear preview with the safe zone before export. Unit tests cover portrait and square safe zones, long text fitting, empty text and end card timing.
+- Music: an audio file imported from Files is copied on device, trimmed to the video length, faded in and out and controlled by a volume slider. With no audio the video stays silent. Unit tests cover trim, fade and volume clamping.
+- Beat sync: beat detection on device finds beats in the track and snaps photo changes to the nearest beat. The sheet shows the beat count and a Synced note, and beat sync can be turned off. Unit tests cover click-track beats, silence, snapping cuts and beat-snapped timeline changes.
+- Export sizes: 1080 x 1920 and 1080 x 1080 to Photos stay, with progress and done states and the denied-permission path. The new `video` UI shard covers the preview, title, end card, music, trim/fade/volume, beat count, Synced note, beat sync off/on, portrait export, square export, progress and done.
+- Issue fixed from run 51950332333: `FeatureV108Tests.swift:231` failed because the test read the gallery after a fixed 0.6 s sleep and the lazy album grid had not shown the new selection album. `AlbumsView` now reloads the album list from the store when an album closes, and `AppModel` serializes album saves and waits for the pending save before reloading. `FeatureV108Tests` now waits on a stable album count (`waitForAlbumCount`, two matching reads) before it scrolls for the new album card; it takes `features-gallery-count` and `features-gallery-after-add` shots.
+- Speed guard and audit stay: the cached 50-photo album open stays under 1000 ms (0.146 ms) and the 5,000-photo scroll slowest frame stays under 16 ms (0.058 ms). The 80-image selection audit table stays in `UI-TEST-REPORT.md`. The report keeps only Media Pics rounds, with no old ReelMix video rounds.
+- Housekeeping: `docs/CI-FAILURES-2026-12-26.md` merged into the top of `docs/CI-FAILURES.md` and deleted; the run 51976408516 rows from local commit 3b0e75a were appended at the end; the run 51950332333 rows exist once.
+
 ## Round 4 (Media Pics 1.0.8)
 
 Tested build: Media Pics 1.0.8 (build 1), photo-album app, bundle identifier `com.tyty97299.reelmix`.

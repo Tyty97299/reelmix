@@ -1,8 +1,11 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// Album video sheet: choose a look, a per-photo length and an export size, then export
-/// a silent video to Photos. Shows a progress state, a done state, and a clear message
-/// with a path to Settings when photo permission is denied.
+/// Album video sheet: choose a look, a per-photo length and an export size, optionally
+/// add a title and an end card, import music that is trimmed and faded with its beats
+/// synced to the photo changes, preview the result, then export to Photos. Shows a
+/// progress state, a done state, and a clear message with a path to Settings when photo
+/// permission is denied. With no audio the video stays silent.
 struct AlbumVideoSheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -13,6 +16,20 @@ struct AlbumVideoSheet: View {
     @State private var secondsPerPhoto: Double = AlbumVideoSettings.defaultSecondsPerPhoto
     @State private var size: AlbumVideoSize = .portrait1080
     @State private var phase: Phase = .idle
+
+    @State private var titleOn = false
+    @State private var titleText = ""
+    @State private var endCardOn = false
+    @State private var endCardText = ""
+    @State private var showAudioPicker = false
+    @State private var audioURL: URL?
+    @State private var audioName = ""
+    @State private var audioDuration: Double = 0
+    @State private var musicVolume: Double = AlbumVideoSettings.defaultMusicVolume
+    @State private var beatSyncOn = true
+    @State private var beats: [Double] = []
+    @State private var isLoadingAudio = false
+    @State private var audioError: String?
 
     enum Phase: Equatable {
         case idle
@@ -31,8 +48,30 @@ struct AlbumVideoSheet: View {
         return model.albumPhotos(album)
     }
 
+    private var resolvedTitle: String {
+        guard titleOn else { return "" }
+        let trimmed = titleText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? (album?.name ?? "Album") : trimmed
+    }
+
+    private var resolvedEndCard: String {
+        guard endCardOn else { return "" }
+        let trimmed = endCardText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? (album?.name ?? "Album") : trimmed
+    }
+
     private var settings: AlbumVideoSettings {
-        AlbumVideoSettings(look: look, secondsPerPhoto: secondsPerPhoto, size: size)
+        AlbumVideoSettings(look: look,
+                           secondsPerPhoto: secondsPerPhoto,
+                           size: size,
+                           titleText: resolvedTitle,
+                           endCardText: resolvedEndCard,
+                           audioURL: audioURL,
+                           musicVolume: musicVolume,
+                           musicFadeIn: AlbumVideoSettings.defaultFadeInSeconds,
+                           musicFadeOut: AlbumVideoSettings.defaultFadeOutSeconds,
+                           beatTimes: beats,
+                           beatSyncEnabled: beatSyncOn && audioURL != nil)
     }
 
     private var plan: AlbumVideoPlan {
@@ -42,6 +81,10 @@ struct AlbumVideoSheet: View {
     private var isExporting: Bool {
         if case .exporting = phase { return true }
         return false
+    }
+
+    private var usesAudioFixture: Bool {
+        ProcessInfo.processInfo.arguments.contains("-mediapics.audioFixture")
     }
 
     var body: some View {
@@ -54,6 +97,10 @@ struct AlbumVideoSheet: View {
                         lookCard
                         lengthCard
                         sizeCard
+                        previewCard
+                        textCard
+                        musicCard
+                        beatCard
                         exportCard
                     }
                     .padding(Theme.Space.screen)
@@ -76,6 +123,16 @@ struct AlbumVideoSheet: View {
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled(isExporting)
+        .fileImporter(isPresented: $showAudioPicker,
+                      allowedContentTypes: [.audio],
+                      allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first { importAudio(from: url) }
+            case .failure(let error):
+                audioError = error.localizedDescription
+            }
+        }
     }
 
     // MARK: - Header
@@ -93,7 +150,7 @@ struct AlbumVideoSheet: View {
                         .font(.system(.title2, design: .rounded, weight: .bold))
                         .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Make a silent video from the photos in this album. It is saved to Photos and never leaves this iPhone.")
+                    Text("Make a video from the photos in this album. Add text and your own music, or keep it silent. It is saved to Photos and never leaves this iPhone.")
                         .font(Theme.TypeScale.secondary)
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -102,7 +159,18 @@ struct AlbumVideoSheet: View {
             HStack(spacing: Theme.Space.tight) {
                 BadgePill(text: "\(photos.count) photos", systemImage: "photo.fill", tint: Theme.accent)
                 BadgePill(text: String(format: "%.1f s each", secondsPerPhoto), systemImage: "timer", tint: Theme.accent)
-                BadgePill(text: "Silent", systemImage: "speaker.slash.fill", tint: Theme.textSecondary)
+                BadgePill(text: audioURL == nil ? "Silent" : "Music",
+                          systemImage: audioURL == nil ? "speaker.slash.fill" : "music.note",
+                          tint: audioURL == nil ? Theme.textSecondary : Theme.accent)
+            }
+            if let audioURL {
+                let beatText = beatSyncOn && !beats.isEmpty ? "\(beats.count) beats · Synced" : (isLoadingAudio ? "Finding beats…" : "Music")
+                Text(audioURL.lastPathComponent.isEmpty ? "Music added" : beatText)
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityLabel("Music summary")
+                    .accessibilityValue(beatText)
+                    .accessibilityIdentifier("mediapics.videoMusicSummary")
             }
             Text("Video length: \(durationText) · \(size.label)")
                 .font(Theme.TypeScale.caption)
@@ -262,6 +330,273 @@ struct AlbumVideoSheet: View {
         .glassPanel(cornerRadius: Theme.Radius.card)
     }
 
+    // MARK: - Preview
+
+    private var previewCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            SectionHeader(title: "Preview", subtitle: "The dashed box is the TikTok middle safe zone. Text stays inside it, sized to fit.")
+            AlbumVideoPreview(size: size,
+                              title: resolvedTitle,
+                              endCard: resolvedEndCard,
+                              coverID: photos.first?.id,
+                              hasMusic: audioURL != nil)
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: Theme.Radius.card)
+    }
+
+    // MARK: - Text
+
+    private var textCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            SectionHeader(title: "Text on the video", subtitle: "Add a title, an end card, or both. Leave the words empty to use the album name.")
+            Toggle(isOn: $titleOn) {
+                Text("Title on the video")
+                    .font(Theme.TypeScale.bodyMedium)
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            .tint(Theme.accent)
+            .disabled(isExporting)
+            .accessibilityLabel("Title on the video")
+            .accessibilityIdentifier("mediapics.videoTitleToggle")
+            .onChange(of: titleOn) { _, _ in resetFinishedState() }
+            if titleOn {
+                TextField(album?.name ?? "Album name", text: $titleText)
+                    .font(Theme.TypeScale.bodyMedium)
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(12)
+                    .chipSurface(cornerRadius: Theme.Radius.control)
+                    .disabled(isExporting)
+                    .accessibilityLabel("Title words")
+                    .accessibilityIdentifier("mediapics.videoTitleField")
+                    .onChange(of: titleText) { _, newValue in
+                        if newValue.count > AlbumVideoSettings.maxTitleLength {
+                            titleText = String(newValue.prefix(AlbumVideoSettings.maxTitleLength))
+                        }
+                        resetFinishedState()
+                    }
+                Text("\(resolvedTitle.count) of \(AlbumVideoSettings.maxTitleLength) characters · fits inside the middle safe zone")
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("mediapics.videoTitleFit")
+            }
+            Toggle(isOn: $endCardOn) {
+                Text("End card")
+                    .font(Theme.TypeScale.bodyMedium)
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            .tint(Theme.accent)
+            .disabled(isExporting)
+            .accessibilityLabel("End card")
+            .accessibilityIdentifier("mediapics.videoEndCardToggle")
+            .onChange(of: endCardOn) { _, _ in resetFinishedState() }
+            if endCardOn {
+                TextField(album?.name ?? "Album name", text: $endCardText)
+                    .font(Theme.TypeScale.bodyMedium)
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(12)
+                    .chipSurface(cornerRadius: Theme.Radius.control)
+                    .disabled(isExporting)
+                    .accessibilityLabel("End card words")
+                    .accessibilityIdentifier("mediapics.videoEndCardField")
+                    .onChange(of: endCardText) { _, newValue in
+                        if newValue.count > AlbumVideoSettings.maxEndCardLength {
+                            endCardText = String(newValue.prefix(AlbumVideoSettings.maxEndCardLength))
+                        }
+                        resetFinishedState()
+                    }
+                Text("\(resolvedEndCard.count) of \(AlbumVideoSettings.maxEndCardLength) characters · shows on the last photo")
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("mediapics.videoEndCardFit")
+            }
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: Theme.Radius.card)
+    }
+
+    // MARK: - Music
+
+    private var musicCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            SectionHeader(title: "Music", subtitle: "Import a track from Files. It is trimmed to the video length, fades in and out, and stays on this iPhone.")
+            Button {
+                guard !isExporting else { return }
+                showAudioPicker = true
+            } label: {
+                Label(audioURL == nil ? "Choose music" : "Choose another track", systemImage: "music.note.list")
+                    .font(Theme.TypeScale.secondaryMedium)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.accent)
+            .disabled(isExporting)
+            .glassPanel(cornerRadius: Theme.Radius.control, shadow: false)
+            .accessibilityLabel("Choose music")
+            .accessibilityIdentifier("mediapics.videoChooseMusic")
+            if usesAudioFixture {
+                Button {
+                    guard !isExporting else { return }
+                    do {
+                        let url = try AlbumAudioFixture.makeClickTrack()
+                        importAudio(from: url)
+                    } catch {
+                        audioError = error.localizedDescription
+                    }
+                } label: {
+                    Label("Use test track (120 BPM)", systemImage: "waveform")
+                        .font(Theme.TypeScale.secondaryMedium)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.accent)
+                .disabled(isExporting || isLoadingAudio)
+                .glassPanel(cornerRadius: Theme.Radius.control, shadow: false)
+                .accessibilityLabel("Use test track")
+                .accessibilityIdentifier("mediapics.videoUseTestTrack")
+            }
+            if let audioError, !audioError.isEmpty {
+                Text(audioError)
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("mediapics.videoAudioError")
+            }
+            if audioURL != nil {
+                if isLoadingAudio {
+                    HStack(spacing: Theme.Space.small) {
+                        ProgressView().tint(Theme.accent)
+                        Text("Finding beats…")
+                            .font(Theme.TypeScale.secondary)
+                            .foregroundStyle(Theme.textSecondary)
+                            .accessibilityIdentifier("mediapics.videoFindingBeats")
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(audioName.isEmpty ? "Music track" : audioName, systemImage: "music.note")
+                            .font(Theme.TypeScale.bodyMedium)
+                            .foregroundStyle(Theme.textPrimary)
+                            .lineLimit(2)
+                            .accessibilityIdentifier("mediapics.videoAudioName")
+                        Text(String(format: "Audio %.1f s · trimmed to video length %.1f s", audioDuration, plan.durationSeconds))
+                            .font(Theme.TypeScale.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("mediapics.videoAudioTrim")
+                        Text("Fade in 0.5 s · fade out 0.8 s")
+                            .font(Theme.TypeScale.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .accessibilityIdentifier("mediapics.videoAudioFades")
+                    }
+                    HStack {
+                        Text("Volume")
+                            .font(Theme.TypeScale.bodyMedium)
+                            .foregroundStyle(Theme.textPrimary)
+                        Spacer(minLength: 8)
+                        Text("\(Int((musicVolume * 100).rounded()))%")
+                            .font(Theme.TypeScale.figure(.headline))
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityLabel("Music volume value")
+                            .accessibilityValue("\(Int((musicVolume * 100).rounded())) percent")
+                            .accessibilityIdentifier("mediapics.videoMusicVolumeValue")
+                    }
+                    Slider(value: $musicVolume, in: 0...1, step: 0.05) {
+                        Text("Music volume")
+                    }
+                    .tint(Theme.accent)
+                    .disabled(isExporting)
+                    .accessibilityLabel("Music volume")
+                    .accessibilityValue("\(Int((musicVolume * 100).rounded())) percent")
+                    .accessibilityIdentifier("mediapics.videoMusicVolume")
+                    .onChange(of: musicVolume) { _, _ in resetFinishedState() }
+                    Button("Remove music") {
+                        audioURL = nil
+                        audioName = ""
+                        audioDuration = 0
+                        beats = []
+                        audioError = nil
+                        beatSyncOn = true
+                        resetFinishedState()
+                    }
+                    .font(Theme.TypeScale.secondaryMedium)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(minHeight: 40)
+                    .disabled(isExporting)
+                    .accessibilityLabel("Remove music")
+                    .accessibilityIdentifier("mediapics.videoRemoveMusic")
+                }
+            } else {
+                Text("No music chosen. The video stays silent, as it is now.")
+                    .font(Theme.TypeScale.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("mediapics.videoSilentNote")
+            }
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: Theme.Radius.card)
+    }
+
+    // MARK: - Beat sync
+
+    private var beatCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            SectionHeader(title: "Beat sync", subtitle: "With music, Media Pics finds the beats and snaps each photo change to a beat.")
+            if audioURL == nil {
+                Text("Add music to find beats and sync photo changes.")
+                    .font(Theme.TypeScale.secondary)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("mediapics.videoBeatNote")
+            } else if isLoadingAudio {
+                Text("Finding beats in your track…")
+                    .font(Theme.TypeScale.secondary)
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("mediapics.videoBeatNote")
+            } else if beats.isEmpty {
+                Text("No beats found. Photo changes stay on the timer.")
+                    .font(Theme.TypeScale.secondary)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("mediapics.videoBeatNote")
+            } else {
+                HStack(spacing: Theme.Space.tight) {
+                    BadgePill(text: "\(beats.count) beats", systemImage: "waveform", tint: Theme.accent)
+                        .accessibilityLabel("Beat count")
+                        .accessibilityValue("\(beats.count) beats")
+                        .accessibilityIdentifier("mediapics.videoBeatCount")
+                    if beatSyncOn {
+                        BadgePill(text: "Synced", systemImage: "checkmark.circle.fill", tint: Theme.success)
+                            .accessibilityIdentifier("mediapics.videoSyncedBadge")
+                    }
+                }
+                Text(settings.beatSyncLine)
+                    .font(Theme.TypeScale.secondary)
+                    .foregroundStyle(beatSyncOn ? Theme.success : Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("mediapics.videoBeatNote")
+                Toggle(isOn: $beatSyncOn) {
+                    Text("Snap photo changes to beats")
+                        .font(Theme.TypeScale.bodyMedium)
+                        .foregroundStyle(Theme.textPrimary)
+                }
+                .tint(Theme.accent)
+                .disabled(isExporting)
+                .accessibilityLabel("Snap photo changes to beats")
+                .accessibilityIdentifier("mediapics.videoBeatToggle")
+                .onChange(of: beatSyncOn) { _, _ in resetFinishedState() }
+            }
+        }
+        .padding(Theme.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: Theme.Radius.card)
+    }
+
     // MARK: - Export and states
 
     private var exportCard: some View {
@@ -270,12 +605,12 @@ struct AlbumVideoSheet: View {
             case .idle:
                 PrimaryButton(title: "Export to Photos",
                               systemImage: "square.and.arrow.up",
-                              isEnabled: !photos.isEmpty) {
+                              isEnabled: !photos.isEmpty && !isLoadingAudio) {
                     startExport()
                 }
                 .accessibilityLabel("Export to Photos")
                 .accessibilityIdentifier("mediapics.videoExport")
-                Text(photos.isEmpty ? "This album has no photos to export yet." : "The video is silent and stays on this iPhone.")
+                Text(photos.isEmpty ? "This album has no photos to export yet." : (audioURL == nil ? "The video is silent and stays on this iPhone." : "The video has music and stays on this iPhone."))
                     .font(Theme.TypeScale.caption)
                     .foregroundStyle(Theme.textSecondary)
             case .exporting(let value):
@@ -293,7 +628,7 @@ struct AlbumVideoSheet: View {
                             .foregroundStyle(Theme.accent)
                     }
                     GlassProgressBar(value: value, height: 10)
-                    Text("Rendering \(photos.count) photos at \(size.label). Keep the app open until it finishes.")
+                    Text("Rendering \(photos.count) photos at \(size.label)\(audioURL == nil ? "" : " with music"). Keep the app open until it finishes.")
                         .font(Theme.TypeScale.caption)
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -313,7 +648,7 @@ struct AlbumVideoSheet: View {
                                 .font(Theme.TypeScale.bodyMedium)
                                 .foregroundStyle(Theme.textPrimary)
                                 .accessibilityIdentifier("mediapics.videoDone")
-                            Text("Your silent album video is in Photos. \(photos.count) photos · \(size.label) · \(durationText).")
+                            Text("Your album video is in Photos. \(photos.count) photos · \(size.label) · \(durationText)\(audioURL == nil ? " · silent" : " · music").")
                                 .font(Theme.TypeScale.caption)
                                 .foregroundStyle(Theme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -391,6 +726,37 @@ struct AlbumVideoSheet: View {
         .glassPanel(cornerRadius: Theme.Radius.nested, shadow: false)
     }
 
+    // MARK: - Audio actions
+
+    private func importAudio(from url: URL) {
+        guard !isExporting, !isLoadingAudio else { return }
+        audioError = nil
+        isLoadingAudio = true
+        beats = []
+        beatSyncOn = true
+        Task {
+            do {
+                let local = try AlbumAudioImporter.copyToLocal(url: url)
+                let duration = await AlbumBeatDetector.duration(of: local)
+                let detected = await AlbumBeatDetector.detectBeats(in: local)
+                await MainActor.run {
+                    audioURL = local
+                    audioName = url.lastPathComponent
+                    audioDuration = duration
+                    beats = detected
+                    isLoadingAudio = false
+                    resetFinishedState()
+                }
+            } catch {
+                await MainActor.run {
+                    isLoadingAudio = false
+                    audioError = "Could not open that audio file. Pick another file from Files."
+                    resetFinishedState()
+                }
+            }
+        }
+    }
+
     private func resetFinishedState() {
         switch phase {
         case .done, .denied, .failed:
@@ -401,7 +767,7 @@ struct AlbumVideoSheet: View {
     }
 
     private func startExport() {
-        guard !photos.isEmpty, !isExporting else { return }
+        guard !photos.isEmpty, !isExporting, !isLoadingAudio else { return }
         let ids = photos.map(\.id)
         let exportSettings = settings
         phase = .exporting(0)
@@ -429,5 +795,102 @@ struct AlbumVideoSheet: View {
                 }
             }
         }
+    }
+}
+
+/// A clear preview of the video frame: the chosen aspect ratio, the photo, the dashed
+/// TikTok middle safe zone, the title and the end card, sized the same way the export
+/// draws them.
+struct AlbumVideoPreview: View {
+    let size: AlbumVideoSize
+    let title: String
+    let endCard: String
+    let coverID: String?
+    let hasMusic: Bool
+
+    private var previewWidth: CGFloat { 190 }
+    private var previewHeight: CGFloat {
+        size == .portrait1080 ? previewWidth * 1920 / 1080 : previewWidth
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            HStack(alignment: .center, spacing: Theme.Space.medium) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.black)
+                    if let coverID {
+                        PhotoThumbView(assetID: coverID,
+                                       pixelSize: CGSize(width: 500, height: 700),
+                                       contentMode: .fill)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    } else {
+                        LinearGradient(colors: [Color(red: 0.17, green: 0.12, blue: 0.20), Color(red: 0.08, green: 0.06, blue: 0.12)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    GeometryReader { geo in
+                        let zone = AlbumVideoTextLayout.safeRect(canvas: CGSize(width: geo.size.width, height: geo.size.height))
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                            .foregroundStyle(Color.white.opacity(0.55))
+                            .frame(width: zone.width, height: zone.height)
+                            .position(x: zone.midX, y: zone.midY)
+                    }
+                    VStack(spacing: 6) {
+                        if !title.isEmpty {
+                            Text(title)
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.5)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.42)))
+                                .accessibilityIdentifier("mediapics.videoPreviewTitle")
+                        }
+                        if !endCard.isEmpty {
+                            Text(endCard)
+                                .font(.system(size: 14, weight: .heavy))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.5)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 6)
+                                .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.50)))
+                                .accessibilityIdentifier("mediapics.videoPreviewEndCard")
+                        }
+                    }
+                    .frame(width: AlbumVideoTextLayout.safeRect(canvas: CGSize(width: previewWidth, height: previewHeight)).width * 0.88)
+                }
+                .frame(width: previewWidth, height: previewHeight)
+                .clipped()
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Video preview")
+                .accessibilityIdentifier("mediapics.videoPreview")
+
+                VStack(alignment: .leading, spacing: Theme.Space.tight) {
+                    Text(size.label)
+                        .font(Theme.TypeScale.label)
+                        .foregroundStyle(Theme.textPrimary)
+                    Text(size == .portrait1080 ? "Vertical preview" : "Square preview")
+                        .font(Theme.TypeScale.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                    Label(title.isEmpty ? "No title" : "Title on", systemImage: title.isEmpty ? "textformat" : "checkmark.circle.fill")
+                        .font(Theme.TypeScale.caption)
+                        .foregroundStyle(title.isEmpty ? Theme.textSecondary : Theme.success)
+                    Label(endCard.isEmpty ? "No end card" : "End card on", systemImage: endCard.isEmpty ? "rectangle.and.text.magnifyingglass" : "checkmark.circle.fill")
+                        .font(Theme.TypeScale.caption)
+                        .foregroundStyle(endCard.isEmpty ? Theme.textSecondary : Theme.success)
+                    Label(hasMusic ? "Music on" : "Silent", systemImage: hasMusic ? "music.note" : "speaker.slash.fill")
+                        .font(Theme.TypeScale.caption)
+                        .foregroundStyle(hasMusic ? Theme.accent : Theme.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

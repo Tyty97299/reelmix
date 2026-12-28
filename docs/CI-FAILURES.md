@@ -2,6 +2,13 @@
 
 Every GitHub Actions failure notice is written here with what failed and how to fix it, then the email is deleted.
 
+## 2026-12-26 - v1.0.8 CI failure rows (run 51950332333)
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51950332333 (d1649a5) | 16:32 | Build, test and release | Deep UI test (features) | `FeatureV108Tests.swift:231` XCTAssertTrue failed: "the new album made from the selection did not show in the gallery" (test `testAlbumVideoAndMultiSelect`, 571 s, exit code 65). Fix: after the multi-select add-to-album action finishes, the gallery must reload and show the new album before the test reads it. Post the selection change and refresh the album list, and let the test wait on a stable album-count predicate before scrolling. |
+| 51950332333 (d1649a5) | 16:32 | Build, test and release | Deep UI test (prompts) | Hosted runner lost communication with the server after 3 h 41 m. This is infrastructure, not app code. Fix: re-run the failed jobs. If it repeats, split the prompts shard or lower its photo count so one job does not hold a runner for hours. |
+
 ## 2026-12-18 - branch main (v1.0.0 builds)
 
 | Run | UTC | Workflow | Failed step | What failed and how to fix |
@@ -580,3 +587,10 @@ Started 2026-12-24 01:12 UTC. Unit tests, agent-device drive, the IPA build and 
 | Run | UTC | Workflow | Failed job | What failed and how to fix |
 | --- | --- | --- | --- | --- |
 | 51946664502 | 12:18 | Log v1.0.7 CI rows (temp) (main, commit 7484ad1) | append | The helper finished green but committed only the removal of `.github/workflows/v107-log.yml`; the five rows did not reach docs/CI-FAILURES.md. Cause: the de-duplication marker took table row index 2 of each block, which is the header `| Run | ... |`, so the marker string was `Run`; that word already exists in the file, so every append was skipped. How to fix: use the unique `##` heading of each block as the marker and rerun the append helper. |
+
+## 2026-12-26 - v1.0.8 CI runner faults in unit tests and large shard
+
+| Run | UTC | Workflow | Failed job | What failed and how to fix |
+| --- | --- | --- | --- | --- |
+| 51976408516 (attempt 1) | 17:51 | Build, test and release (main, commit 6886aa7) | Unit tests | The job started at 16:36 UTC and was cancelled at the 75 minute job limit; check annotations read "The job has exceeded the maximum execution time of 1h15m0s" and "The operation was canceled." Step 7 "Boot the simulator" stayed in progress after the "Run the unit tests" step had started, so the simulator boot hung on the runner. The same unit test code passed in 8 minutes 24 seconds in run 51950332333; no app or test assertion failed. How to fix: rerun failed jobs after the UI matrix finishes; no code change. Attempt 2 passed unit tests, the large shard, UI test report and Publish v1.0.8 (569 screenshots, 0 issues), so run 51976408516 finished success. |
+| 51976408516 (attempt 1) | 18:54 | Build, test and release (main, commit 6886aa7) | Deep UI test (large) | The shard failed at `LayoutUITestCase.swift:170` after 1838.996 s with one issue: "large: the remix sheet did not close". The log shows a very slow simulator (accessibility snapshots took several seconds and taps were 10 s apart). The same large shard passed in run 51950332333 and in v1.0.7, and the remix sheet code did not change in v1.0.8. How to fix: rerun the failed job; no code change and no weaker assertion. Attempt 2 passed the large shard and the same run published v1.0.8. |

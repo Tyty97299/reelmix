@@ -1,7 +1,7 @@
 import SwiftUI
 import Photos
 
-struct AlbumRoute: Identifiable {
+struct AlbumRoute: Identifiable, Equatable {
     let id: String
 }
 
@@ -53,6 +53,11 @@ struct AlbumsView: View {
             .fullScreenCover(item: $openAlbum) { route in
                 AlbumGridView(albumID: route.id)
                     .environmentObject(model)
+            }
+            .onChange(of: openAlbum) { oldValue, newValue in
+                if oldValue != nil && newValue == nil {
+                    Task { await model.reloadAlbumsFromStore() }
+                }
             }
         }
     }
@@ -280,7 +285,19 @@ struct AlbumsView: View {
 
     private var albumsSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.small) {
-            SectionHeader(title: "Your albums", subtitle: model.albums.isEmpty ? "No albums yet." : "\(model.albums.count) live albums over your photo index.")
+            VStack(alignment: .leading, spacing: Theme.Space.hair) {
+                Text("Your albums")
+                    .font(Theme.TypeScale.section)
+                    .foregroundStyle(Theme.textPrimary)
+                Text(model.albums.isEmpty ? "No albums yet." : "\(model.albums.count) live albums over your photo index.")
+                    .font(Theme.TypeScale.secondary)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Album count")
+                    .accessibilityValue(model.albums.isEmpty ? "0 albums" : "\(model.albums.count) albums")
+                    .accessibilityIdentifier("mediapics.albumCount")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if model.albums.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Space.tight) {
                     Text("Nothing here yet")

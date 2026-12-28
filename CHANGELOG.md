@@ -2,6 +2,43 @@
 
 All notable changes to Media Pics (and, before it, ReelMix). Builds are unsigned IPAs on the GitHub releases page.
 
+## 1.0.9 (build 1) - 2026-12-26 - Media Pics
+
+Better album videos: optional text inside the safe zone, your own music with trim, fades and volume, beat-synced photo changes, and a gallery reload fix.
+
+### Text on the video
+
+- **Optional title and end card**: add a title and an end card from the album name or type your own words. Title text is capped at 80 characters and end card text at 60. Empty text makes no overlay.
+- **TikTok middle safe zone**: text is placed inside the middle safe zone, away from the top caption area, the bottom caption and controls, and the right-side buttons, for both 1080 x 1920 and 1080 x 1080.
+- **Sized to fit, never clipped**: `AlbumVideoTextLayout` finds the largest font size that fits the whole text inside the safe zone and draws a soft dark scrim behind it. The end card shows for the last 1.5 seconds on the last photo.
+- **Clear preview before export**: the sheet shows the chosen aspect ratio, the photo, the dashed middle safe zone, the title and the end card before export.
+
+### Your own music
+
+- **Import from Files**: pick an audio file with the Files picker. The file is copied into the app's temporary folder on the iPhone; no network calls.
+- **Trimmed to the video length**: the audio is cut to the video duration (or kept shorter when the track is shorter than the video).
+- **Fade in and fade out**: 0.5 s fade in and 0.8 s fade out, scaled down when the clip is short.
+- **Volume slider**: 0% to 100%, default 80%. With no audio the video stays silent, as before.
+
+### Beat sync
+
+- **On-device beat detection**: `AlbumBeatDetector` reads the track on the device and finds beats from sharp rises in short-time energy.
+- **Snap photo changes to beats**: with music chosen, photo boundaries snap to the nearest detected beat within tolerance, and the video still ends at the full length. Beat sync can be turned off.
+- **Beat count and Synced note**: the sheet shows the beat count and a short Synced note so the user knows it worked; no beats leaves the photo changes on the timer.
+
+### Exports and gallery reload
+
+- **Both exports stay**: 1080 x 1920 and 1080 x 1080 to Photos, with progress and done states and the denied-permission path with Open Settings.
+- **Gallery reload fix**: after a multi-select add to an album or a new selection album, `AlbumsView` reloads the album list from the store when the album closes, so the new album and updated counts show at once. `AppModel` serializes album saves and waits for the pending save before reloading.
+- **Stable count test**: `FeatureV108Tests` now waits for a stable album count (`waitForAlbumCount`) instead of a fixed sleep. This fixes the line 231 flake from run 51950332333.
+
+### Tests and release
+
+- **Unit tests**: new `AlbumV109Tests` cover text fitting inside the TikTok middle safe zone for portrait and square, 80/60 character caps, end card timing, audio trimming, fade and volume clamping, beat detection on a click track and silence, beat snapping cuts, beat-snapped timeline changes, and both export sizes. Existing speed guards (cached 50-photo album open under 1000 ms, 5,000-photo slowest scroll frame under 16 ms) stay in the tests.
+- **UI tests**: new `FeatureV109Tests` adds a `video` shard covering the preview, title, end card, music fixture track, trim/fade/volume, beat count, Synced note, beat sync off/on, portrait export, square export, progress and done. The existing `features` shard stays with the stable-count fix. The matrix has 14 shards and about 600 screenshots.
+- **Housekeeping**: `docs/CI-FAILURES-2026-12-26.md` merged into the top of `docs/CI-FAILURES.md` and deleted; the missing run 51976408516 rows were appended once; run 51950332333 rows are not duplicated.
+- **Release**: `MediaPics_v1.0.9.ipa`, tag `v1.0.9`, with hero screenshots, contact sheets, `UI-TEST-REPORT.md` (Media Pics rounds only, speed numbers, screenshot count and issues), `UI-TEST-SUMMARY.json` and `UI-Test-Evidence.zip`. Older tags and releases are unchanged.
+
 ## 1.0.7 (build 8) - 2026-12-26 - Media Pics
 
 Hard negative and numeric album filters, local People names, live albums and the 80-image selection audit.

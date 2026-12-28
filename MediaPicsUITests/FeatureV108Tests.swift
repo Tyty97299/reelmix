@@ -195,7 +195,13 @@ final class FeatureV108Tests: MediaPicsUITestCase {
 
         // 5. Open the new selection album and add a selected photo to the existing album.
         UI.toTop(app, passes: 6)
-        UI.sleep(0.6)
+        // The gallery reloads from the store when the album closes. Wait for a stable
+        // album count instead of a fixed sleep before looking for the new album card.
+        let countReady = waitForAlbumCount(app, 2, timeout: 18)
+        ev.shot("features-gallery-count", app: app)
+        if !countReady {
+            ev.issue("features: the gallery album count did not settle at 2 after making the selection album")
+        }
         let pickedCard = app.buttons.matching(NSPredicate(format: "label MATCHES[c] 'Picked Two, [0-9]+ photos'")).firstMatch
         // The album grid is lazy and sits below the Make card. Scroll down until the
         // new selection album card is on screen and hittable, then open it.
@@ -233,6 +239,11 @@ final class FeatureV108Tests: MediaPicsUITestCase {
                 }
             }
             closeAlbum(app, label: "features-picked")
+            if waitForAlbumCount(app, 2, timeout: 12) {
+                ev.shot("features-gallery-after-add", app: app)
+            } else {
+                ev.issue("features: the gallery did not keep the stable album count after adding to the album")
+            }
         } else {
             ev.issue("features: the new album made from the selection did not show in the gallery")
         }

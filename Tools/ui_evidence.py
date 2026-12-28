@@ -264,14 +264,14 @@ def media_pics_review(text):
     return "\n".join(kept).strip()
 
 
-CURRENT_PASS_HEADING = "## This pass (Media Pics 1.0.8)"
+CURRENT_PASS_HEADING = "## This pass (Media Pics 1.0.9)"
 CURRENT_PASS_NOTES = [
-    "- Merge people: the People section can join two face groups that are the same person into one group with one name. The merge and name are stored only on the device in MediaPics/people.json. The merged group's photos stay in named prompts, the reason line uses the merged name, the merge survives a relaunch, and a merge never loses an existing name.",
-    "- Multi-select in the gallery: long press a photo to start selecting, tap more photos to add them, then add the selection to an existing album or make a new album from it. The count shows while selecting, Cancel clears it, and a normal tap still opens the photo viewer. Hand-picked photos are pinned and are never dropped by a later remix.",
-    "- Album video looks: slow zoom (default), soft crossfade and hard cut, with a per-photo length slider from 1.5 s to 5 s (default 3 s). The video is silent, starts and ends cleanly, and the timeline works for 1, 20 and 200 photos.",
-    "- Export sizes and states: export to Photos at 1080 x 1920 or 1080 x 1080 with a progress state and a done state. A denied photo permission shows a clear message and an Open Settings button. The export stays on the device.",
-    "- Speed guard: the cached 50-photo album still opens under 1 second with no re-tagging, and the 5,000-photo library still scrolls inside a 16 ms frame budget. Measured numbers are in the Speed measurements table below.",
-    "- Selection audit library: 80 fixed fixture images (67 real camera photos across travel, people, night, panorama and scenery, plus 13 saved graphics including a screenshot). Every prompt picks zero graphics, at least 80% real camera photos that fit, and the count line equals the photos shown.",
+    "- Text on the video: an optional title and an optional end card come from the album name or your own words. Text stays inside the TikTok middle safe zone, is sized down to fit the whole text and is never clipped. A clear preview before export shows the chosen aspect ratio, the safe zone, the title and the end card.",
+    "- Your own music: an audio file imported from Files is copied on device, trimmed to the video length, faded in (0.5 s) and out (0.8 s), with a volume slider from 0% to 100%. With no audio the video stays silent.",
+    "- Beat sync: when music is chosen, on-device beat detection finds the beats and the photo changes snap to the nearest beat. The sheet shows the beat count and a short Synced note; beat sync can be turned off, and no beats leaves the photo changes on the timer.",
+    "- Exports stay: 1080 x 1920 and 1080 x 1080 to Photos with progress and done states, and a denied photo permission shows a clear message with Open Settings. All processing stays on the device.",
+    "- Gallery reload fix: after a multi-select add to an album, the gallery reloads from the store and shows the new selection album and the updated counts at once. FeatureV108Tests waits on a stable album count instead of a fixed sleep, so the line 231 flake from run 51950332333 cannot come back.",
+    "- Speed guard: the cached 50-photo album still opens under 1 second (measured 0.146 ms) and the 5,000-photo library scroll still keeps its slowest frame under 16 ms (measured 0.058 ms). The measured numbers and the 80-image selection audit table are below.",
 ]
 
 
