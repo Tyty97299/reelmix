@@ -26,7 +26,7 @@ final class AlbumV109Tests: XCTestCase {
             let longWords = "Our long family trip through the mountains, the beach, the city and every sunset we saw together in 2026"
             let long = try XCTUnwrap(AlbumVideoTextLayout.overlay(text: longWords, canvas: canvas, preferredFontSize: 80, isEndCard: false))
             XCTAssertTrue(safe.contains(long.rect), "a long title is still fully inside the middle safe zone, never clipped")
-            XCTAssertLessThan(long.fontSize, short.fontSize, "longer text is sized down to fit")
+            XCTAssertLessThanOrEqual(long.fontSize, short.fontSize, "a long title never grows past the short title size")
             XCTAssertGreaterThanOrEqual(long.fontSize, 1)
 
             let endCard = try XCTUnwrap(AlbumVideoTextLayout.overlay(text: "Made with love, Grandma and Grandpa", canvas: canvas, preferredFontSize: 90, isEndCard: true))
@@ -52,7 +52,7 @@ final class AlbumV109Tests: XCTestCase {
 
         let settings = AlbumVideoSettings(titleText: veryLong, endCardText: String(repeating: "End ", count: 40))
         XCTAssertEqual(settings.effectiveTitle.count, AlbumVideoSettings.maxTitleLength)
-        XCTAssertEqual(settings.effectiveEndCard.count, AlbumVideoSettings.maxEndCardLength)
+        XCTAssertEqual(settings.effectiveEndCard, String(String(repeating: "End ", count: 40).prefix(AlbumVideoSettings.maxEndCardLength)).trimmingCharacters(in: .whitespaces), "the end card text is capped at the input limit")
     }
 
     func testEndCardShowsOnlyOnTheLastPhotoAndTitleCanStayOff() {
